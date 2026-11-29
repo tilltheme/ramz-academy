@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # أكاديمية رمـز — تحديث الموقع بعد ما يندمج تعديل في main. لا يلمس خادم الويب ولا رمز.
-#   bash deploy/update.sh            # ينزّل آخر main وينقل الرابط إليه
+#   bash deploy/update.sh            # ينزّل آخر نسخة في فرع live وينقل الرابط إليها
 #   bash deploy/update.sh --back     # يرجع للإصدار اللي قبله
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO_TAR=https://github.com/tilltheme/ramz-academy/archive/refs/heads/main.tar.gz
+REPO_TAR=https://github.com/tilltheme/ramz-academy/archive/refs/heads/live.tar.gz
 cd /srv/academy/releases
 if [ "${1:-}" = --back ]; then
   cur=$(basename "$(readlink -f /srv/academy/site)"); prev=$(ls -1 | sort | grep -B1 "^$cur$" | head -1)

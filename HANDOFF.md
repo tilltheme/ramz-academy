@@ -24,6 +24,7 @@
 - خادم الويب **Caddy 2.6.2** (ليس nginx). Caddyfile فيه: `ramz.net.sa` → `reverse_proxy 127.0.0.1:4321`، و`www.ramz.net.sa`، و`links.ramz.net.sa` (ملفات من `/var/www/links`)، وفي آخره سطر `import /etc/caddy/academy.caddy` اللي أضفناه بموافقة المالك. نسخة احتياطية: `/etc/caddy/Caddyfile.bak-academy-20261126-024452`.
 - الملفات في `/srv/academy/releases/<وقت>/` و`/srv/academy/site` رابط لآخر إصدار. المستودع منسوخ على الخادم في `~/ramz-academy`، وخط الأساس لرمز في `~/academy-deploy/`.
 - DNS في **dnet.sa**: أضفنا سجل A فقط `academy.ramz.net.sa.` → `8.213.87.162`. لا تغيّر أي سجل آخر.
+- **النشر:** العمل على `main`؛ وبعد موافقة المالك: `git push origin main:live`. الخادم (مؤقت `academy-autoupdate` كل 5 دقايق) يسحب `live` وينشره بنفسه، ثم افحص https://academy.ramz.net.sa من عندك.
 - الأوامر على الخادم (من `~/ramz-academy` بعد `git pull`):
   - تحديث بعد اندماج تعديل في `main`: `bash deploy/update.sh` (والرجوع: `--back`)
   - فحص إن رمز ما تأثر: `bash deploy/check-ramz.sh`

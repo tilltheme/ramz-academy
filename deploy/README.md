@@ -4,7 +4,8 @@
 > 1. `bash deploy/1-inventory.sh` (تم).
 > 2. المالك يضيف سجل **A** للاسم `academy` على عنوان الخادم في لوحة DNS.
 > 3. `bash deploy/caddy-install.sh`: ينزّل الملفات إلى `/srv/academy`، ويضيف ملف `/etc/caddy/academy.caddy` وسطر `import` واحد في آخر `Caddyfile` (بعد نسخة احتياطية)، ثم `caddy validate` و`reload`. Caddy يجيب الشهادة لحاله.
-> 4. التحديث: `bash deploy/update.sh`. التراجع: `bash deploy/caddy-rollback.sh`.
+> 4. **النشر التلقائي** (مركّب مرة وحدة: `bash deploy/auto/install.sh`): الخادم يشيك على فرع **`live`** في GitHub كل 5 دقايق، وإذا تغيّر ينزّل نسخته إلى `/srv/academy` وينقل الموقع لها. لا Caddy ولا رمز ولا restart. العمل اليومي على `main`، والنشر = نقل `live` إلى `main` بعد موافقة المالك (`git push origin main:live`). السجل: `journalctl -u academy-autoupdate -n 20`. الإيقاف: `bash deploy/auto/install.sh --remove`.
+> 5. تحديث يدوي (من `live`): `bash deploy/update.sh`. التراجع: `bash deploy/caddy-rollback.sh`.
 >
 > سكربتات nginx تحت (`2-install.sh`، `3-certificate.sh`، `rollback.sh`) للخوادم اللي تشتغل بـnginx فقط.
 
