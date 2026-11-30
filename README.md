@@ -40,6 +40,7 @@ npm install && npx playwright install chromium
 npm run check              # كل صفحة على الكمبيوتر والجوال: لا أخطاء، الخط Alan Sans فقط، الصور والروابط سليمة، لا شيء من خارج الموقع
 npm run check-resume       # «كمّل من حيث وقفت» من البداية للنهاية
 npm run check-highlights   # التظليل والملاحظات: لابتوب ← كتاب ← جوال
+npm run check-phones       # كل صفحة على جوال 280–412px بخط عادي ومكبّر (سامسونج): لا سطر ناقص ولا مخفي
 npm run tour               # فيديو جولة الزائر في tools/out/tour.mp4
 ```
 

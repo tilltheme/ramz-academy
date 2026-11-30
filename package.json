@@ -8,6 +8,7 @@
     "share-card": "node tools/share-card.js",
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",
+    "check-phones": "node tools/check-phones.js",
     "tour": "node tools/record-tour.js"
   },
   "devDependencies": {
