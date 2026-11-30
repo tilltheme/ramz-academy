@@ -19,6 +19,8 @@ sudo install -m 644 "$HERE/academy-autoupdate.service" "$HERE/academy-autoupdate
 sudo systemctl daemon-reload
 sudo systemctl enable --now academy-autoupdate.timer
 echo "── أول تشغيل الحين:"; sudo systemctl start academy-autoupdate.service || true
-sudo journalctl -u academy-autoupdate.service -n 5 --no-pager -o cat
-systemctl list-timers academy-autoupdate.timer --no-pager | head -2
-bash "$HERE/../check-ramz.sh" || true
+sudo journalctl -u academy-autoupdate.service -n 5 --no-pager -o cat || true
+# sed (not head): head closes the pipe early, systemctl gets SIGPIPE, and pipefail + set -e
+# ended the script silently here, so the Ramz check below never ran.
+systemctl list-timers academy-autoupdate.timer --no-pager | sed -n 1,2p || true
+echo "── فحص رمز:"; bash "$HERE/../check-ramz.sh" || true
