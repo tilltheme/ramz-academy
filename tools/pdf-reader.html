@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عارض PDF — للفيديو</title>
+<!-- أكاديمية رمـز — a plain phone PDF reader, only for tools/record-pdf-video.js. It shows the real pages of the memo's PDF
+     (rendered to pictures by the recorder) so the video can show reading the file, zooming on a topic's key, and tapping the link.
+     Not published: it lives in tools/. Phones' own PDF apps look different. -->
+<link rel="stylesheet" href="/assets/fonts/alan-sans.css">
+<style>
+  :root { --paper:#F2EFE8; --ink:#141413; --ink-3:#2E2E2B; --muted:#78746B; --paper-muted:rgba(242,239,232,.62); --sand:#E5DFD3; --signal:#FF5A1F; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: auto; }
+  body { font-family: 'Alan Sans'; background: #CFCBC2; color: var(--ink); direction: rtl; -webkit-font-smoothing: antialiased; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 14px; background: var(--ink); color: var(--paper); }
+  .bar .back { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-3); flex: none; }
+  .bar b { display: block; font-size: 14px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: right; }
+  .bar small { display: block; font-size: 11px; font-weight: 600; color: var(--paper-muted); }
+  .bar > div { min-width: 0; flex: 1; }
+  main { padding: 70px 8px 90px; transform-origin: 50% 50%; transition: transform .7s cubic-bezier(.3,.7,.3,1); }
+  .pg { background: #fff; margin: 0 auto 10px; box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); }
+  .pg img { width: 100%; display: block; }
+  .pill { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; padding: 7px 14px 9px; border-radius: 999px; background: rgba(20,20,19,.82); color: var(--paper); font-size: 13px; font-weight: 800; direction: ltr; }
+  #end { position: fixed; inset: 0; z-index: 9; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 30px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .6s; }
+  #end.on { opacity: 1; }
+  #end img { width: 74px; }
+  #end h2 { font-size: 30px; font-weight: 800; }
+  #end ol { list-style: none; display: grid; gap: 8px; width: 100%; max-width: 330px; margin-top: 8px; }
+  #end li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--sand); font-size: 16px; font-weight: 800; text-align: right; }
+  #end li b { width: 30px; height: 30px; border-radius: 50%; background: var(--signal); color: var(--ink); display: grid; place-items: center; font-size: 14px; flex: none; }
+  #end li.d { background: var(--ink); color: var(--paper); }
+  #end .u { font-size: 15px; font-weight: 800; color: var(--signal); direction: ltr; }
+</style>
+</head>
+<body>
+<header class="bar"><span class="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+  <div><b id="fname"></b><small>عارض PDF في جوالك — شكله يختلف من جهاز لجهاز</small></div></header>
+<main id="pages"></main>
+<div class="pill" id="pnum"></div>
+<div id="end">
+  <img src="/assets/brand/ramz-mark-orange.png" alt="">
+  <h2>أكاديمية رمـز</h2>
+  <ol>
+    <li><b>1</b>حمّل الجزء الأول PDF</li>
+    <li><b>2</b>اقرأ واجمع حرف كل موضوع</li>
+    <li><b>3</b>افتح الرابط واكتب الكلمة</li>
+    <li class="d"><b>4</b>طبّق الخطوات على جوالك</li>
+  </ol>
+  <span class="u">academy.ramz.net.sa</span>
+</div>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search), doc = q.get('doc'), n = +q.get('n'), main = document.getElementById('pages');
+  document.getElementById('fname').textContent = q.get('file') || (doc + '.pdf');
+  main.innerHTML = Array.from({ length: n }, (_, i) => `<div class="pg" data-n="${i + 1}"><img src="/_out/pdf-pages/${doc}/page-${String(i + 1).padStart(String(n).length, '0')}.png" alt=""></div>`).join('');
+  const pgs = [...main.children], pnum = document.getElementById('pnum');
+  const count = () => { const mid = innerHeight / 2; let cur = 1; pgs.forEach((p) => { if (p.getBoundingClientRect().top < mid) cur = +p.dataset.n; }); pnum.textContent = `${cur} / ${n}`; };
+  addEventListener('scroll', count, { passive: true });
+  const ease = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const pt = (k, fy) => { const p = pgs[k - 1]; return p.offsetTop + p.offsetHeight * fy; };
+  window.V = {
+    // scroll so the point (page k, fraction fy of its height) sits at screen fraction at
+    go: (k, fy = 0, at = .12, ms = 1200) => new Promise((done) => {
+      const y0 = scrollY, y1 = Math.max(0, pt(k, fy) - innerHeight * at), t0 = performance.now();
+      const step = (now) => { const t = Math.min(1, (now - t0) / ms); scrollTo(0, y0 + (y1 - y0) * ease(t)); count(); t < 1 ? requestAnimationFrame(step) : done(); };
+      requestAnimationFrame(step); }),
+    // zoom around a point of page k (fx, fy as fractions); the page must already be on screen
+    zoom: (k, fx, fy, s = 2.6) => { const p = pgs[k - 1]; main.style.transformOrigin = `${p.offsetLeft + p.offsetWidth * fx}px ${pt(k, fy)}px`; main.style.transform = `scale(${s})`; },
+    unzoom: () => { main.style.transform = 'none'; },
+    // where a point of page k is on screen (for the tap ring)
+    at: (k, fx, fy) => { const r = pgs[k - 1].getBoundingClientRect(); return { x: r.left + r.width * fx, y: r.top + r.height * fy }; },
+    end: () => document.getElementById('end').classList.add('on')
+  };
+  Promise.all([document.fonts.ready, ...[...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))]).then(() => { count(); window.READY = true; });
+})();
+</script>
+</body>
+</html>

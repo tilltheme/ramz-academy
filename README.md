@@ -44,6 +44,7 @@ npm run check-phones       # كل صفحة على جوال 280–412px بخط ع
 npm run tour               # فيديو جولة الزائر في tools/out/tour.mp4
 npm run practice-video     # فيديو التطبيق العملي (عمودي 1080×1920) في tools/out/practice-video.mp4
 npm run gate-video         # تسجيل جوال لقفل التطبيق العملي: التنبيه ← القفل ← المواضيع الخمسة ← ينفتح (tools/out/practice-gate.mp4)
+npm run pdf-video          # فيديو طريق الـPDF: تحميله ← قراءته وجمع المفاتيح ← كتابة الكلمة ← التطبيق العملي (tools/out/practice-pdf.mp4)
 ```
 
 ## الخصوصية

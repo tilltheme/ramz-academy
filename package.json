@@ -11,6 +11,7 @@
     "check-phones": "node tools/check-phones.js",
     "practice-video": "node tools/practice-video.js",
     "gate-video": "node tools/record-gate.js",
+    "pdf-video": "node tools/record-pdf-video.js",
     "tour": "node tools/record-tour.js"
   },
   "devDependencies": {
