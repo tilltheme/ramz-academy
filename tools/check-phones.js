@@ -17,7 +17,8 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404, { 'content-type': TYPES['.html'] }); return res.end(fs.readFileSync(path.join(DIST, '404.html'))); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
-const PAGES = ['/', '/memos/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
+// part-1 twice: as a first visit (the practice still locked) and with the practice open (?open)
+const PAGES = ['/', '/memos/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
 const WIDTHS = [280, 320, 360, 384, 412], SCALES = [1, 1.15, 1.3];
 
 // runs in the page: every line of text that is cut off or can't be seen
@@ -80,6 +81,7 @@ server.listen(0, async () => {
       if (s > 1.15 && pg.endsWith('book.html')) continue;
       const p = await ctx.newPage(), errs = [];
       p.on('pageerror', (e) => errs.push(e.message));
+      if (pg.endsWith('?open')) await p.addInitScript(() => localStorage.setItem('ramz-academy:practiceOpen', 'true'));
       await p.goto(B + pg);
       if (!pg.endsWith('404.html')) await p.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 }).catch(() => errs.push('page never got ready'));
       if (s !== 1) {   // the phone's bigger text: every font on the page grows by s

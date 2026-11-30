@@ -157,6 +157,18 @@
           </div>
         </div>
 
+        <!-- the practice waits at the end: announced here, opens once the five topics are finished -->
+        <div class="gate-note" id="gateNote">
+          <span class="gi"><i data-ic="lock"></i></span>
+          <div class="gt">
+            <b>في نهاية الفصل: تطبيق عملي على جوالك</b>
+            <p class="g-locked">أول أتمتة تبنيها بنفسك في تطبيق «الاختصارات». ينفتح لك لما تخلص المواضيع الخمسة: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
+            <p class="g-open">خلّصت المواضيع الخمسة، والتطبيق العملي صار مفتوح لك.</p>
+            <a class="btn signal g-open" href="#practice">افتح التطبيق العملي<i data-ic="arrow"></i></a>
+          </div>
+          <span class="gate-count"><b class="p-count">0 من 5</b> مواضيع</span>
+        </div>
+
         <!-- 01 -->
         <div class="topic" id="t1" data-topic="1">
           <div class="topic-head"><span class="badge"><b>01</b>من 05</span><span class="kicker">مقدمة في أتمتة الأعمال <span class="latin">Introduction to Business Process Automation</span></span></div>
@@ -343,6 +355,13 @@
         <div class="topic practice" id="practice">
           <div class="topic-head"><span class="chip">التطبيق العملي</span><span class="kicker">تطبيق الاختصارات <span class="latin">Shortcuts</span></span></div>
           <h2>أول أتمتة <span class="hl">على جوالك</span></h2>
+          <div class="practice-lock">
+            <span class="gi"><i data-ic="lock"></i></span>
+            <b>ينفتح لك لما تخلص المواضيع الخمسة</b>
+            <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ». هذي المواضيع وين وصلت فيها:</p>
+            <ul class="gate-left" id="gateLeft"></ul>
+          </div>
+          <div class="practice-body">
           <p>عرفت أن كل أتمتة تبدأ بمحفّز وتنتهي بمخرج. الحين حوّل الفكرة إلى شيء يشتغل فعلًا: أتمتة صغيرة في تطبيق «الاختصارات» على الآيفون، <strong>تقرأ مواعيدك كل صباح عمل، وترسل لك ملخصها في إشعار قبل ما يبدأ يومك.</strong></p>
           <h3>ليش هذي المهمة تستحق الأتمتة؟</h3>
           <div class="tiles c4">
@@ -377,6 +396,7 @@
             <div class="card dark"><p><strong>طوّرها:</strong> بدّل «إظهار إشعار» بـ«نطق النص» <span class="latin">(Speak Text)</span> ليقرأ لك مواعيدك بصوت، أو غيّر المحفّز إلى «الوصول» <span class="latin">(Arrive)</span> لتشتغل أول ما توصل مكان عملك. نفس القطع الخمس، بمحفّز أو مخرج مختلف.</p></div>
           </div>
           <div class="keyline"><strong>قبل أي أتمتة تبنيها:</strong> ارسمها بالقطع الخمس أولًا، وبعدها افتح التطبيق. الوضوح قبل الأداة.</div>
+          </div>
         </div>
 
         <!-- end of the part -->
@@ -444,7 +464,9 @@
     cpu: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M10 2.5v3M14 2.5v3M10 18.5v3M14 18.5v3M2.5 10h3M2.5 14h3M18.5 10h3M18.5 14h3"/><circle cx="12" cy="12" r="2"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
-    pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3"/>'
+    pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    unlock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 7.7-1.6"/>'
   };
   const icon = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
   const paintIcons = (root = document) => $$('i[data-ic]', root).forEach((i) => { const big = i.closest('.ic'); i.outerHTML = icon(i.dataset.ic, big ? 24 : i.closest('.ok,.bx') ? 18 : 20); });
@@ -512,16 +534,34 @@
   const TOP = [['t1', 'مقدمة في أتمتة الأعمال'], ['t2', 'المهام المتكررة وفرص الأتمتة'], ['t3', 'مكونات سير العمل'], ['t4', 'أنواع الأتمتة'], ['t5', 'الفرق بين الأتمتة والذكاء الاصطناعي']];
   $('#opList').innerHTML = TOP.map(([, t], i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span>${t}</li>`).join('');
   $('#toc').innerHTML =
-    TOP.map(([id, t]) => `<li data-id="${id}"><a href="#${id}"><span class="bx"><i data-ic="check"></i></span>${t}</a></li>`).join('');
+    TOP.map(([id, t]) => `<li data-id="${id}"><a href="#${id}"><span class="bx"><i data-ic="check"></i></span>${t}</a></li>`).join('') +
+    '<li class="gate" id="tocGate"><a href="#practice"><span class="bx"></span>التطبيق العملي</a></li>';
   let done = store.get('done', {});
   TOP.forEach(([id]) => {
     const b = document.createElement('button'); b.className = 'done-btn'; b.dataset.id = id;
     b.innerHTML = '<span class="bx"><i data-ic="check"></i></span><span>أنهيت هذا الموضوع</span>';
-    b.addEventListener('click', () => { done[id] = !done[id]; store.set('done', done); progress(); });
+    b.addEventListener('click', () => { const was = practiceOpen; done[id] = !done[id]; store.set('done', done); progress(); if (practiceOpen && !was) gateToast(); });
     $('#' + id).appendChild(b);
   });
+  // the practice opens once the five topics are marked finished, and stays open after that (kept in this browser)
+  let practiceOpen = !!store.get('practiceOpen', false);
+  const gate = (n) => {
+    if (n === TOP.length && !practiceOpen) { practiceOpen = true; store.set('practiceOpen', true); }
+    $('#practice').classList.toggle('locked', !practiceOpen);
+    $('#gateNote').classList.toggle('open', practiceOpen);
+    $('#gateNote .gi').innerHTML = icon(practiceOpen ? 'unlock' : 'lock', 24);
+    $('#tocGate').classList.toggle('open', practiceOpen); $('#tocGate .bx').innerHTML = icon(practiceOpen ? 'unlock' : 'lock', 15);
+    $('#gateLeft').innerHTML = TOP.map(([id, t]) => `<li class="${done[id] ? 'done' : ''}"><a href="#${id}"><span class="bx">${icon('check', 16)}</span>${t}</a></li>`).join('');
+  };
+  const gateToast = () => {
+    const t = document.createElement('div'); t.className = 'gate-toast'; t.setAttribute('role', 'status');
+    t.innerHTML = `<span class="gi">${icon('unlock', 22)}</span><span>انفتح التطبيق العملي!</span><a href="#practice">افتحه</a>`;
+    document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 400); }, 5000);
+  };
   const progress = () => {
     const n = TOP.filter(([id]) => done[id]).length;
+    gate(n);
     $$('.p-count').forEach((e) => e.textContent = n + ' من 5');
     $('#pbar').style.width = (n / 5 * 100) + '%';
     $$('.ring-fill').forEach((c) => c.setAttribute('stroke-dasharray', `${(n / 5) * 53.4} 60`));

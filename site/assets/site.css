@@ -680,3 +680,55 @@
   .psteps b { font-size: 18.5px; }
   .psteps p { font-size: 16.5px; }
 }
+
+/* practice gate: announced at the start of the chapter, opens once the five topics are marked finished */
+.gate-note { margin-top: 44px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 22px 26px; border-radius: 28px; box-shadow: inset 0 0 0 2px var(--signal); }
+.gate-note .gi, .practice-lock .gi, .gate-toast .gi { width: 56px; height: 56px; border-radius: 18px; background: var(--ink); color: var(--signal); display: grid; place-items: center; flex: none; }
+.gate-note .gt b { display: block; font-size: 21px; font-weight: 800; line-height: 1.4; }
+.gate-note .gt p { font-size: 16.5px; color: var(--muted); font-weight: 600; line-height: 1.7; margin-top: 4px; }
+.gate-note .btn { margin-top: 14px; font-size: 16px; padding: 12px 20px 14px; }
+.gate-note .g-open { display: none; }
+.gate-note.open .g-locked { display: none; }
+.gate-note.open p.g-open { display: block; }
+.gate-note.open .btn.g-open { display: inline-flex; }
+.gate-note.open { background: var(--ink); color: var(--paper); box-shadow: none; }
+.gate-note.open .gt p { color: var(--paper-muted); }
+.gate-note.open .gi { background: var(--signal); color: var(--ink); }
+.gate-count { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px 11px; border-radius: 999px; background: var(--ink); color: var(--paper-muted); font-size: 15px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.gate-count b { color: var(--signal); }
+.gate-note.open .gate-count { background: var(--ink-3); }
+
+.practice-lock { display: none; margin-top: 26px; background: var(--ink); color: var(--paper); border-radius: 30px; padding: 30px 32px 32px; }
+.practice-lock .gi { background: var(--ink-3); }
+.practice-lock > b { display: block; font-size: 25px; font-weight: 800; line-height: 1.4; margin-top: 16px; }
+.practice-lock > p { font-size: 17px; color: var(--paper-muted) !important; margin: 6px 0 0 !important; }
+.gate-left { list-style: none; display: grid; gap: 8px; margin-top: 18px; }
+.gate-left a { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 16px; border-radius: 18px; background: var(--ink-3); color: var(--paper); font-size: 17px; font-weight: 700; line-height: 1.45; }
+.gate-left .bx { width: 30px; height: 30px; border-radius: 10px; border: 2px solid rgba(242,239,232,.28); display: grid; place-items: center; }
+.gate-left .bx svg { opacity: 0; color: var(--ink); }
+.gate-left li.done a { color: var(--paper-muted); }
+.gate-left li.done .bx { background: var(--signal); border-color: var(--signal); }
+.gate-left li.done .bx svg { opacity: 1; }
+.practice.locked .practice-lock { display: block; }
+.practice.locked .practice-body { display: none; }
+
+.toc li.gate { margin-top: 6px; border-top: 1px solid var(--paper-line); padding-top: 6px; }
+.toc li.gate .bx { border-style: dashed; color: var(--paper-muted); }
+.toc li.gate .bx svg { opacity: 1; color: inherit; }
+.toc li.gate.open .bx { border: 0; background: var(--signal); color: var(--ink); }
+.toc li.gate.open a { color: var(--paper); }
+
+.gate-toast { position: fixed; left: 16px; right: 16px; bottom: 26px; margin: 0 auto; width: max-content; z-index: 60; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 32px); padding: 10px 12px 10px 18px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 800; box-shadow: 0 18px 40px -16px rgba(0,0,0,.5); transform: translateY(30px); opacity: 0; transition: transform .35s, opacity .35s; }
+.gate-toast.on { transform: none; opacity: 1; }
+.gate-toast .gi { width: 40px; height: 40px; border-radius: 50%; background: var(--signal); color: var(--ink); }
+.gate-toast a { padding: 9px 16px 11px; border-radius: 999px; background: var(--signal); color: var(--ink); font-size: 15px; white-space: nowrap; }
+@media (max-width: 860px) {
+  .gate-note { grid-template-columns: 46px minmax(0, 1fr); gap: 14px; padding: 18px 18px 20px; border-radius: 24px; }
+  .gate-note .gi { width: 46px; height: 46px; border-radius: 15px; }
+  .gate-note .gate-count { grid-column: 2; justify-self: start; }
+  .gate-note .gt b { font-size: 19px; }
+  .practice-lock { padding: 24px 20px 24px; border-radius: 24px; }
+  .practice-lock > b { font-size: 21px; }
+  .gate-left a { font-size: 16px; padding: 11px 14px; }
+  .gate-toast { bottom: 92px; font-size: 16px; }
+}
