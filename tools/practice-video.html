@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>التطبيق العملي — فيديو</title>
+<!-- أكاديمية رمـز — the practice (Shortcuts morning summary) as a vertical video, 1080×1920.
+     Every frame is drawn by window.render(t); tools/practice-video.js captures them and encodes the MP4.
+     The phone screens are drawings in the academy's style, not screenshots of iOS: button names follow the memo. -->
+<link rel="stylesheet" href="../site/assets/fonts/alan-sans.css">
+<style>
+  :root { --paper:#F2EFE8; --ink:#141413; --ink-top:#262624; --ink-2:#232321; --ink-3:#2E2E2B; --muted:#78746B; --paper-muted:rgba(242,239,232,.62); --paper-line:rgba(242,239,232,.14); --sand:#E5DFD3; --signal:#FF5A1F; --line:rgba(20,20,19,.12); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--paper); }
+  body { font-family: 'Alan Sans'; color: var(--ink); direction: rtl; font-weight: 450; -webkit-font-smoothing: antialiased; }
+  .latin { direction: ltr; unicode-bidi: isolate; }
+  .hl { color: var(--signal); }
+  .sc { position: absolute; inset: 0; visibility: hidden; }
+  .num { direction: ltr; font-weight: 900; color: var(--signal); letter-spacing: -.02em; line-height: 1; }
+  .kicker { display: inline-flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 800; color: var(--signal); }
+  .kicker i { width: 16px; height: 16px; border-radius: 50%; background: var(--signal); display: block; }
+  .chip { display: inline-flex; align-items: center; gap: 12px; padding: 14px 28px 17px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 32px; font-weight: 800; line-height: 1; }
+  .pc { display: inline-flex; padding: 10px 22px 13px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 28px; font-weight: 800; line-height: 1; }
+  .brand { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 800; }
+  .brand img { width: 64px; display: block; }
+  .shape { position: absolute; isolation: isolate; }
+  .shape > svg.bg { position: absolute; inset: 0; z-index: -1; overflow: visible; }
+  .on-dark { color: var(--paper); }
+
+  /* ---------- intro ---------- */
+  #s-intro .brand { position: absolute; top: 90px; right: 70px; }
+  #s-intro .shape { left: 50px; top: 230px; width: 980px; height: 1610px; }
+  #s-intro .pocket { position: absolute; right: 0; top: 0; width: 640px; padding: 30px 20px 50px 40px; }
+  #s-intro h1 { font-size: 118px; line-height: 1.18; font-weight: 800; margin-top: 26px; }
+  #s-intro .corner { position: absolute; left: 40px; top: 70px; width: 260px; text-align: center; }
+  #s-intro .corner .num { font-size: 104px; }
+  #s-intro .corner small { display: block; font-size: 28px; font-weight: 700; color: var(--paper-muted); margin-top: 14px; }
+  #s-intro .low { position: absolute; right: 70px; left: 70px; top: 640px; }
+  #s-intro .low .t { font-size: 66px; font-weight: 800; line-height: 1.3; }
+  #s-intro .low .s { font-size: 36px; font-weight: 600; color: var(--paper-muted); margin-top: 30px; line-height: 1.6; }
+  #s-intro .dom { position: absolute; left: 70px; right: 70px; bottom: 90px; height: 330px; }
+
+  /* ---------- big titles ---------- */
+  .head { position: absolute; right: 70px; left: 70px; top: 120px; }
+  .head h2 { font-size: 86px; line-height: 1.2; font-weight: 800; margin-top: 22px; }
+  .head p { font-size: 40px; color: var(--muted); font-weight: 600; margin-top: 20px; line-height: 1.6; }
+
+  /* ---------- the five pieces ---------- */
+  .chain { position: absolute; right: 70px; left: 70px; top: 470px; display: flex; flex-direction: column; gap: 0; }
+  .link { display: grid; grid-template-columns: 110px 1fr; gap: 30px; align-items: center; background: var(--sand); border-radius: 44px; padding: 30px 36px; }
+  .link.first { background: var(--ink); color: var(--paper); }
+  .link .ic { width: 110px; height: 110px; border-radius: 34px; background: var(--ink); color: var(--signal); display: grid; place-items: center; }
+  .link.first .ic { background: var(--signal); color: var(--ink); }
+  .link .tt { font-size: 50px; font-weight: 800; line-height: 1.2; display: flex; align-items: baseline; gap: 16px; }
+  .link .tt .num { font-size: 32px; }
+  .link .ts { font-size: 34px; font-weight: 600; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+  .link.first .ts { color: var(--paper-muted); }
+  .arr { height: 62px; display: grid; place-items: center; color: var(--signal); }
+
+  /* ---------- steps ---------- */
+  #chrome { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+  #chrome .brand { position: absolute; top: 70px; right: 70px; font-size: 34px; }
+  #chrome .brand img { width: 52px; }
+  #chrome .chip { position: absolute; top: 72px; left: 70px; font-size: 28px; padding: 12px 24px 15px; }
+  #chrome .bars { position: absolute; top: 176px; right: 70px; left: 70px; display: flex; gap: 10px; direction: rtl; }
+  #chrome .bars i { flex: 1; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; display: block; position: relative; }
+  #chrome .bars b { position: absolute; top: 0; right: 0; bottom: 0; background: var(--signal); border-radius: 5px; }
+  .st-top { position: absolute; right: 70px; left: 70px; top: 236px; display: grid; grid-template-columns: auto 1fr; gap: 34px; align-items: center; }
+  .st-top .num { font-size: 150px; }
+  .st-top h3 { font-size: 70px; font-weight: 800; line-height: 1.15; }
+  .st-top .pc { margin-top: 16px; }
+  .st-do { position: absolute; right: 70px; left: 70px; top: 460px; font-size: 40px; font-weight: 700; line-height: 1.55; }
+  .st-do .en { display: block; font-size: 29px; color: var(--muted); font-weight: 700; margin-top: 10px; text-align: right; }
+  .note { position: absolute; bottom: 34px; right: 0; left: 0; text-align: center; font-size: 24px; font-weight: 700; color: var(--muted); }
+
+  /* the phone (a drawing in the academy's style) */
+  .phone { position: absolute; left: 50%; top: 690px; width: 620px; height: 1120px; margin-left: -310px; border-radius: 96px; background: var(--ink); padding: 18px; }
+  .phone .scr { position: relative; width: 100%; height: 100%; border-radius: 80px; background: var(--paper); overflow: hidden; }
+  .phone .notch { position: absolute; top: 22px; left: 50%; width: 170px; height: 44px; margin-left: -85px; border-radius: 24px; background: var(--ink); z-index: 5; }
+  .phone.dark .scr { background: linear-gradient(170deg, var(--ink-top), var(--ink)); }
+  .ui { position: absolute; inset: 0; padding: 110px 34px 30px; }
+  .ui .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .ui .nav .plus { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--signal); font-size: 54px; font-weight: 500; line-height: 1; }
+  .ui .nav .done { font-size: 32px; font-weight: 800; color: var(--signal); padding: 8px 16px; border-radius: 18px; }
+  .ui .nav .back { font-size: 30px; font-weight: 700; color: var(--muted); }
+  .ui h4 { font-size: 52px; font-weight: 800; margin-top: 14px; }
+  .ui .sub { font-size: 26px; font-weight: 700; color: var(--muted); margin-top: 8px; }
+  .row { display: flex; align-items: center; gap: 18px; background: var(--sand); border-radius: 26px; padding: 22px 24px; font-size: 30px; font-weight: 700; margin-top: 12px; transition: none; }
+  .row .ico { width: 54px; height: 54px; border-radius: 16px; background: var(--ink); color: var(--signal); display: grid; place-items: center; flex: none; }
+  .row .v { margin-right: auto; color: var(--muted); font-size: 28px; }
+  .row.on, .card.on, .btnx.on, .tab.on, .plus.on, .done.on, .day.on, .radio.on { box-shadow: inset 0 0 0 5px var(--signal); }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 20px; border-top: 2px solid var(--line); background: var(--paper); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 24px; font-weight: 800; color: var(--muted); padding: 8px 14px; border-radius: 20px; }
+  .tab .d { width: 44px; height: 44px; border-radius: 13px; background: var(--line); }
+  .tab.on { color: var(--signal); box-shadow: none; }
+  .tab.on .d { background: var(--signal); }
+  .empty { margin-top: 260px; text-align: center; font-size: 30px; font-weight: 700; color: var(--muted); line-height: 1.6; }
+  .time { margin-top: 18px; background: var(--sand); border-radius: 26px; padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; font-size: 30px; font-weight: 700; }
+  .time b { font-size: 50px; font-weight: 900; direction: ltr; }
+  .days { display: flex; gap: 8px; margin-top: 14px; justify-content: space-between; }
+  .day { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: var(--sand); font-size: 28px; font-weight: 800; color: var(--muted); }
+  .day.on { background: var(--signal); color: var(--ink); box-shadow: none; }
+  .radio { display: flex; align-items: center; gap: 16px; margin-top: 12px; background: var(--sand); border-radius: 26px; padding: 22px 24px; font-size: 30px; font-weight: 700; }
+  .radio i { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(20,20,19,.3); display: block; flex: none; }
+  .radio.on i { border: 11px solid var(--signal); }
+  .btnx { display: block; text-align: center; background: var(--ink); color: var(--paper); border-radius: 26px; padding: 26px; font-size: 32px; font-weight: 800; margin-top: 16px; }
+  .btnx.lite { background: var(--sand); color: var(--ink); }
+  .search { display: flex; align-items: center; gap: 14px; background: var(--sand); border-radius: 22px; padding: 18px 22px; font-size: 32px; font-weight: 700; min-height: 78px; margin-top: 18px; }
+  .search .ph { color: var(--muted); }
+  .card { background: var(--sand); border-radius: 26px; padding: 22px 24px; margin-top: 14px; font-size: 29px; font-weight: 700; line-height: 1.5; }
+  .card .h { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; }
+  .card .h .ico { width: 50px; height: 50px; border-radius: 15px; background: var(--ink); color: var(--signal); display: grid; place-items: center; flex: none; }
+  .card .f { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--muted); }
+  .tok { display: inline-flex; padding: 6px 16px 9px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 27px; font-weight: 800; }
+  .tok.o { background: var(--signal); color: var(--ink); }
+  .blk { margin-top: 14px; border-right: 6px solid var(--signal); padding-right: 18px; }
+  .blk .lbl { font-size: 30px; font-weight: 900; color: var(--signal); margin-top: 12px; }
+  .blk .card { margin-top: 10px; }
+  .txt { color: var(--ink); }
+
+  /* lock screen */
+  .lock { position: absolute; inset: 0; padding: 150px 30px 0; text-align: center; color: var(--paper); }
+  .lock .day { all: unset; display: block; font-size: 32px; font-weight: 700; color: var(--paper-muted); }
+  .lock .clk { font-size: 170px; font-weight: 300; line-height: 1.1; direction: ltr; }
+  .ntf { position: absolute; left: 26px; right: 26px; top: 470px; background: rgba(242,239,232,.95); color: var(--ink); border-radius: 40px; padding: 26px 28px 30px; text-align: right; }
+  .ntf .h { display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 800; color: var(--muted); }
+  .ntf .h .ico { width: 48px; height: 48px; border-radius: 14px; background: var(--ink); color: var(--signal); display: grid; place-items: center; }
+  .ntf .h .w { margin-right: auto; }
+  .ntf b { display: block; font-size: 34px; font-weight: 800; margin-top: 14px; }
+  .ntf p { font-size: 31px; font-weight: 600; line-height: 1.5; margin-top: 4px; color: #3B3A36; }
+  .yay { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; font-size: 56px; font-weight: 800; color: var(--signal); }
+
+  /* a tap: an orange ring that grows and fades */
+  .tap { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 7px solid var(--signal); background: rgba(255,90,31,.16); opacity: 0; z-index: 9; pointer-events: none; }
+
+  /* ---------- outro ---------- */
+  #s-outro .shape { left: 50px; top: 120px; width: 980px; height: 1080px; }
+  #s-outro .q { position: absolute; right: 80px; left: 80px; top: 150px; }
+  #s-outro .q .k { font-size: 34px; font-weight: 800; color: var(--paper-muted); }
+  #s-outro .q .t { font-size: 68px; font-weight: 800; line-height: 1.3; margin-top: 30px; }
+  #s-outro .q .s { font-size: 40px; font-weight: 600; color: var(--paper-muted); margin-top: 40px; line-height: 1.6; }
+  #s-outro .sign { position: absolute; right: 0; left: 0; top: 1330px; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
+  #s-outro .sign img { width: 150px; display: block; }
+  #s-outro .sign b { font-size: 64px; font-weight: 800; }
+  #s-outro .sign span { font-size: 34px; font-weight: 700; color: var(--muted); }
+  #s-outro .sign .latin { font-size: 34px; color: var(--signal); font-weight: 800; }
+</style>
+</head>
+<body>
+
+<!-- 0 · intro -->
+<section class="sc" id="s-intro" data-d="4.5">
+  <div class="brand" data-at="0"><img src="../site/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز</div>
+  <div class="shape" data-pocket="tr">
+    <div class="pocket">
+      <span class="chip" data-at=".25">التطبيق العملي</span>
+      <h1 data-at=".45">أول أتمتة<br><span class="hl">على جوالك</span></h1>
+    </div>
+    <div class="corner on-dark" data-at=".7"><span class="num">7:30</span><small>كل صباح عمل</small></div>
+    <div class="low on-dark">
+      <div class="t" data-at="1">ملخص مواعيدك يوصلك في إشعار، قبل ما يبدأ يومك.</div>
+      <div class="s" data-at="1.4">في تطبيق «الاختصارات» على الآيفون · من مذكرة «أتمتة الأعمال من الصفر» · الجزء الأول</div>
+    </div>
+    <svg class="dom" data-at="1.8" data-dom viewBox="0 0 840 330" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<!-- 1 · the idea -->
+<section class="sc" id="s-idea" data-d="7">
+  <div class="head">
+    <span class="kicker" data-at="0"><i></i>الفكرة</span>
+    <h2 data-at=".2">كل صباح عمل،<br>الساعة <span class="hl">7:30</span></h2>
+    <p data-at=".5">جوالك يقرأ تقويمك ويرسل لك مواعيد اليوم، بدون ما تفتح التقويم.</p>
+  </div>
+  <div class="phone dark" data-at=".8" style="top:720px">
+    <div class="scr"><i class="notch"></i>
+      <div class="lock"><span class="day">الأحد</span><div class="clk">7:30</div></div>
+      <div class="ntf" data-at="2" data-fx="down">
+        <div class="h"><span class="ico" data-ic="layers"></span>الاختصارات<span class="w">الآن</span></div>
+        <b>صباح الخير! مواعيدك اليوم:</b>
+        <p>اجتماع الفريق<br>مكالمة عميل</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · the five pieces -->
+<section class="sc" id="s-chain" data-d="10">
+  <div class="head">
+    <span class="kicker" data-at="0"><i></i>قبل الخطوات</span>
+    <h2 data-at=".2">القطع الخمس <span class="hl">في أتمتتك</span></h2>
+  </div>
+  <div class="chain">
+    <div class="link first" data-at=".8"><span class="ic" data-ic="cursor" data-s="58"></span><div><div class="tt"><span class="num">01</span>المحفّز</div><div class="ts">الساعة 7:30 صباحًا، من الأحد إلى الخميس</div></div></div>
+    <div class="arr" data-at="2.1" data-ic="downarrow" data-s="44"></div>
+    <div class="link" data-at="2.3"><span class="ic" data-ic="layers" data-s="58"></span><div><div class="tt"><span class="num">02</span>المدخلات</div><div class="ts">مواعيد اليوم من تطبيق التقويم</div></div></div>
+    <div class="arr" data-at="3.6" data-ic="downarrow" data-s="44"></div>
+    <div class="link" data-at="3.8"><span class="ic" data-ic="db" data-s="58"></span><div><div class="tt"><span class="num">03</span>الشروط</div><div class="ts">هل عندك مواعيد اليوم؟</div></div></div>
+    <div class="arr" data-at="5.1" data-ic="downarrow" data-s="44"></div>
+    <div class="link" data-at="5.3"><span class="ic" data-ic="list" data-s="58"></span><div><div class="tt"><span class="num">04</span>الإجراء</div><div class="ts">يجهّز رسالة بمواعيدك</div></div></div>
+    <div class="arr" data-at="6.6" data-ic="downarrow" data-s="44"></div>
+    <div class="link" data-at="6.8"><span class="ic" data-ic="target" data-s="58"></span><div><div class="tt"><span class="num">05</span>المخرج</div><div class="ts">إشعار على جوالك قبل الدوام</div></div></div>
+  </div>
+</section>
+
+<!-- the frame shared by the eight steps: brand, chip, progress -->
+<div id="chrome">
+  <div class="brand"><img src="../site/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز</div>
+  <span class="chip">التطبيق العملي</span>
+  <div class="bars"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+</div>
+
+<!-- step 1 -->
+<section class="sc step" data-d="6.5">
+  <div class="st-top" data-at="0"><span class="num">01</span><div><h3>افتح الأتمتة</h3></div></div>
+  <div class="st-do" data-at=".25">افتح «الاختصارات» واضغط «الأتمتة»، ثم «+».<span class="en latin">Shortcuts › Automation › +</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui">
+      <div class="nav"><span></span><span class="plus" data-on="3.3">+</span></div>
+      <h4>الأتمتة</h4>
+      <div class="empty">ما عندك أتمتة للحين.<br>اضغط «+» وابدأ أول وحدة.</div>
+    </div>
+    <div class="tabs"><span class="tab"><i class="d"></i>الاختصارات</span><span class="tab" data-on="1.9"><i class="d"></i>الأتمتة</span><span class="tab"><i class="d"></i>المعرض</span></div>
+    <i class="tap" data-tap="1.6" style="left:50%;top:1005px"></i>
+    <i class="tap" data-tap="3" style="left:82px;top:142px"></i>
+  </div></div>
+  <div class="note" data-at=".5">رسم توضيحي — شكل التطبيق في جوالك قد يختلف قليلًا</div>
+</section>
+
+<!-- step 2 -->
+<section class="sc step" data-d="7.5">
+  <div class="st-top" data-at="0"><span class="num">02</span><div><h3>اختر المحفّز</h3><span class="pc">المحفّز</span></div></div>
+  <div class="st-do" data-at=".25">«وقت اليوم» · 7:30 صباحًا · من الأحد إلى الخميس · «تشغيل فورًا»<span class="en latin">Time of Day · Weekly · Run Immediately</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui" data-off="2.4">
+      <div class="nav"><span class="back">إلغاء</span><span></span></div>
+      <h4>متى تشتغل؟</h4>
+      <div class="row" data-on="1.7"><span class="ico" data-ic="clock" data-s="30"></span>وقت اليوم</div>
+      <div class="row"><span class="ico" data-ic="bell" data-s="30"></span>المنبّه</div>
+      <div class="row"><span class="ico" data-ic="pin" data-s="30"></span>الوصول</div>
+      <div class="row"><span class="ico" data-ic="pin" data-s="30"></span>المغادرة</div>
+      <div class="row"><span class="ico" data-ic="bolt" data-s="30"></span>الشاحن</div>
+    </div>
+    <div class="ui" data-at="2.4" data-fx="none">
+      <div class="nav"><span class="back">رجوع</span><span class="done" data-on="6.1">التالي</span></div>
+      <h4>وقت اليوم</h4>
+      <div class="time">الوقت<b>7:30 ص</b></div>
+      <div class="sub" style="margin-top:22px">التكرار: أسبوعيًا</div>
+      <div class="days"><span class="day" data-on="3.2">ح</span><span class="day" data-on="3.4">ن</span><span class="day" data-on="3.6">ث</span><span class="day" data-on="3.8">ر</span><span class="day" data-on="4">خ</span><span class="day">ج</span><span class="day">س</span></div>
+      <div class="radio"><i></i>التشغيل بعد التأكيد</div>
+      <div class="radio" data-on="5"><i></i>تشغيل فورًا</div>
+    </div>
+    <i class="tap" data-tap="1.4" style="left:50%;top:330px"></i>
+    <i class="tap" data-tap="4.7" style="left:50%;top:735px"></i>
+    <i class="tap" data-tap="5.8" style="left:90px;top:142px"></i>
+  </div></div>
+</section>
+
+<!-- step 3 -->
+<section class="sc step" data-d="6">
+  <div class="st-top" data-at="0"><span class="num">03</span><div><h3>ابدأ أتمتة فارغة</h3></div></div>
+  <div class="st-do" data-at=".25">«أتمتة فارغة جديدة» ثم «إضافة إجراء».<span class="en latin">New Blank Automation › Add Action</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui" data-off="2.6">
+      <div class="nav"><span class="back">رجوع</span><span></span></div>
+      <h4>ابدأ من…</h4>
+      <span class="btnx" data-on="1.8">أتمتة فارغة جديدة</span>
+      <span class="btnx lite">اختصار جاهز</span>
+    </div>
+    <div class="ui" data-at="2.6" data-fx="none">
+      <div class="nav"><span class="back">رجوع</span><span class="done">تم</span></div>
+      <h4>الإجراءات</h4>
+      <div class="sub">وقت اليوم · 7:30 ص · الأحد إلى الخميس</div>
+      <span class="btnx" style="margin-top:60px" data-on="4.2">إضافة إجراء</span>
+    </div>
+    <i class="tap" data-tap="1.5" style="left:50%;top:300px"></i>
+    <i class="tap" data-tap="3.9" style="left:50%;top:420px"></i>
+  </div></div>
+</section>
+
+<!-- step 4 -->
+<section class="sc step" data-d="8">
+  <div class="st-top" data-at="0"><span class="num">04</span><div><h3>اجمع المدخلات</h3><span class="pc">المدخلات</span></div></div>
+  <div class="st-do" data-at=".25">«البحث عن أحداث التقويم» · تاريخ البدء: هو اليوم<span class="en latin">Find Calendar Events · Start Date is today</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui" data-off="3.6">
+      <div class="nav"><span class="back">إلغاء</span><span></span></div>
+      <div class="search"><span data-ic="search" data-s="34" style="color:var(--muted)"></span><span class="txt" data-type="التقويم" data-tat="1"></span></div>
+      <div class="row" data-at="2" data-on="3"><span class="ico" data-ic="cal" data-s="30"></span>البحث عن أحداث التقويم</div>
+      <div class="row" data-at="2.1"><span class="ico" data-ic="cal" data-s="30"></span>إضافة حدث جديد</div>
+    </div>
+    <div class="ui" data-at="3.6" data-fx="none">
+      <div class="nav"><span class="back">رجوع</span><span class="done">تم</span></div>
+      <h4>الإجراءات</h4>
+      <div class="card" data-on="4.4"><div class="h"><span class="ico" data-ic="cal" data-s="28"></span>البحث عن أحداث التقويم</div>
+        <div class="f" data-at="4.8">عامل التصفية: <span class="tok">تاريخ البدء</span><span class="tok o">هو اليوم</span></div></div>
+    </div>
+    <i class="tap" data-tap="2.7" style="left:50%;top:315px"></i>
+  </div></div>
+</section>
+
+<!-- step 5 -->
+<section class="sc step" data-d="7">
+  <div class="st-top" data-at="0"><span class="num">05</span><div><h3>ضع الشرط</h3><span class="pc">الشروط</span></div></div>
+  <div class="st-do" data-at=".25">«إذا» أحداث التقويم «لها أي قيمة» — يعني: عندك مواعيد اليوم؟<span class="en latin">If · has any value</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui">
+      <div class="nav"><span class="back">رجوع</span><span class="done">تم</span></div>
+      <h4>الإجراءات</h4>
+      <div class="card"><div class="h"><span class="ico" data-ic="cal" data-s="28"></span>البحث عن أحداث التقويم</div><div class="f">تاريخ البدء · هو اليوم</div></div>
+      <div class="blk" data-at="1.4">
+        <div class="card" data-on="2.4"><div class="h"><span class="ico" data-ic="db" data-s="28"></span>إذا</div>
+          <div class="f"><span class="tok">أحداث التقويم</span><span class="tok o" data-at="3">لها أي قيمة</span></div></div>
+        <div class="lbl">وإلا</div>
+        <div class="lbl">نهاية إذا</div>
+      </div>
+    </div>
+    <i class="tap" data-tap="2.6" style="left:50%;top:560px"></i>
+  </div></div>
+</section>
+
+<!-- step 6 -->
+<section class="sc step" data-d="8">
+  <div class="st-top" data-at="0"><span class="num">06</span><div><h3>جهّز الإجراء</h3><span class="pc">الإجراء</span></div></div>
+  <div class="st-do" data-at=".25">«إظهار إشعار» بين «إذا» و«وإلا»: «صباح الخير! مواعيدك اليوم:» + أحداث التقويم<span class="en latin">Show Notification</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui">
+      <div class="nav"><span class="back">رجوع</span><span class="done">تم</span></div>
+      <h4>الإجراءات</h4>
+      <div class="card"><div class="h"><span class="ico" data-ic="cal" data-s="28"></span>البحث عن أحداث التقويم</div></div>
+      <div class="blk">
+        <div class="card"><div class="h"><span class="ico" data-ic="db" data-s="28"></span>إذا</div><div class="f"><span class="tok">أحداث التقويم</span><span class="tok o">لها أي قيمة</span></div></div>
+        <div class="card" data-at="1.2" data-on="1.2"><div class="h"><span class="ico" data-ic="bell" data-s="28"></span>إظهار إشعار</div>
+          <div class="f" style="color:var(--ink)"><span data-type="صباح الخير! مواعيدك اليوم:" data-tat="2"></span><span class="tok" data-at="4.8" data-fx="pop">أحداث التقويم</span></div></div>
+        <div class="lbl">وإلا</div>
+        <div class="lbl">نهاية إذا</div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- step 7 -->
+<section class="sc step" data-d="7.5">
+  <div class="st-top" data-at="0"><span class="num">07</span><div><h3>جهّز الحالة الثانية</h3></div></div>
+  <div class="st-do" data-at=".25">تحت «وإلا»: إشعار ثاني، ثم «تم».<span class="en latin">Otherwise · Show Notification · Done</span></div>
+  <div class="phone" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="ui">
+      <div class="nav"><span class="back">رجوع</span><span class="done" data-on="6">تم</span></div>
+      <h4>الإجراءات</h4>
+      <div class="card"><div class="h"><span class="ico" data-ic="cal" data-s="28"></span>البحث عن أحداث التقويم</div></div>
+      <div class="blk">
+        <div class="card"><div class="h"><span class="ico" data-ic="db" data-s="28"></span>إذا · لها أي قيمة</div></div>
+        <div class="card"><div class="h"><span class="ico" data-ic="bell" data-s="28"></span>إظهار إشعار</div><div class="f">صباح الخير! مواعيدك اليوم: <span class="tok">أحداث التقويم</span></div></div>
+        <div class="lbl">وإلا</div>
+        <div class="card" data-at="1.2" data-on="1.2"><div class="h"><span class="ico" data-ic="bell" data-s="28"></span>إظهار إشعار</div>
+          <div class="f" style="color:var(--ink)"><span data-type="ما عندك مواعيد اليوم، ابدأ بأهم مهمة عندك." data-tat="2"></span></div></div>
+        <div class="lbl">نهاية إذا</div>
+      </div>
+    </div>
+    <i class="tap" data-tap="5.7" style="left:86px;top:142px"></i>
+  </div></div>
+</section>
+
+<!-- step 8 -->
+<section class="sc step" data-d="8.5">
+  <div class="st-top" data-at="0"><span class="num">08</span><div><h3>جرّبها وشوف المخرج</h3><span class="pc">المخرج</span></div></div>
+  <div class="st-do" data-at=".25">أضف موعدًا تجريبيًا، وخلّ وقت الأتمتة بعد دقيقتين… وانتظر.<span class="en latin">Test: set the time 2 minutes ahead</span></div>
+  <div class="phone dark" data-at=".5"><div class="scr"><i class="notch"></i>
+    <div class="lock"><span class="day">الأحد</span>
+      <div class="clk" data-swap="0:10:14|2:10:15|3.5:10:16">10:14</div></div>
+    <div class="ntf" data-at="3.7" data-fx="down">
+      <div class="h"><span class="ico" data-ic="layers" data-s="28"></span>الاختصارات<span class="w">الآن</span></div>
+      <b>صباح الخير! مواعيدك اليوم:</b>
+      <p>موعد تجريبي</p>
+    </div>
+    <div class="yay on-dark" data-at="4.8" data-fx="pop">أتمتتك تشتغل!</div>
+  </div></div>
+  <div class="note" data-at="5.5">رجّع الوقت 7:30، ومن بكرة يوصلك الملخص كل صباح عمل بنفسه.</div>
+</section>
+
+<!-- outro -->
+<section class="sc" id="s-outro" data-d="6.5">
+  <div class="shape" data-pocket="none">
+    <div class="q on-dark">
+      <div class="k" data-at=".2">قبل أي أتمتة تبنيها</div>
+      <div class="t" data-at=".5">ارسمها بالقطع الخمس أولًا،<br>وبعدها افتح التطبيق.</div>
+      <div class="s" data-at="1"><span style="color:var(--signal)">الوضوح قبل الأداة.</span><br>المحفّز · المدخلات · الشروط · الإجراء · المخرج</div>
+    </div>
+  </div>
+  <div class="sign" data-at="1.6">
+    <img src="../site/assets/brand/ramz-mark-orange.png" alt="">
+    <b>أكاديمية رمـز</b>
+    <span>مذكرة «أتمتة الأعمال من الصفر» · الجزء الأول</span>
+    <span class="latin">academy.ramz.net.sa</span>
+  </div>
+</section>
+
+<script src="../site/assets/organic.js"></script>
+<script>
+(function () {
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // ---------- icons (the academy's stroke set) ----------
+  const P = {
+    cursor: '<path d="M5 4l6.5 16 2.2-6.8L20.5 11z"/><path d="M14 14l5 5"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+    db: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+    list: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    pin: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/>',
+    bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+    downarrow: '<path d="M12 4v15M6 13l6 6 6-6"/>'
+  };
+  $$('[data-ic]').forEach((e) => { const s = +(e.dataset.s || 30);
+    e.innerHTML = `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[e.dataset.ic]}</svg>`; });
+
+  // ---------- the dark shape: same drawing as the site (RamzOrganic.smoothPoly), without the grain ----------
+  const paint = (host, i) => {
+    const W = host.clientWidth, H = host.clientHeight, hr = host.getBoundingClientRect(), mode = host.dataset.pocket;
+    const O = Math.max(46, Math.min(150, W * 0.11)), I = O * 0.72, pk = host.querySelector('.pocket');
+    let pts;
+    if (mode === 'none' || !pk) pts = [[0, 0, O], [W, 0, O], [W, H, O], [0, H, O]];
+    else { const r = pk.getBoundingClientRect(), ph = r.bottom - hr.top, x = r.left - hr.left;
+      pts = [[0, 0, O], [x, 0, O * .8], [x, ph, I], [W, ph, O * .8], [W, H, O], [0, H, O * 1.15]]; }
+    const d = window.RamzOrganic.smoothPoly(pts, 0.4);
+    host.insertAdjacentHTML('afterbegin', `<svg class="bg" width="${W}" height="${H}"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#262624"/><stop offset="1" stop-color="#141413"/></linearGradient></defs><path d="${d}" fill="url(#g${i})"/></svg>`);
+  };
+
+  // ---------- dominoes (as on the site): dark tiles in a row, the first two orange and tipping ----------
+  const domino = (svg) => {
+    const [, , VW, VH] = svg.getAttribute('viewBox').split(' ').map(Number), n = 8;
+    const rr = (x, y, w, h, r) => window.RamzOrganic.smoothPoly([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]], 0.42);
+    let g = '<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A37"/><stop offset="1" stop-color="#242422"/></linearGradient><linearGradient id="og" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#E64A12"/></linearGradient></defs>';
+    const w = VW / (n + 1.6), h = VH * .62, base = VH * .9;
+    g += `<path d="M${w * .2},${base} L${VW - w * .2},${base - VH * .1}" stroke="#FF5A1F" stroke-width="4" stroke-linecap="round" opacity=".85"/>`;
+    for (let i = 0; i < n; i++) {
+      const x = w * .4 + i * w * 1.12, y = base - h - (i / n) * VH * .1, lit = i >= n - 2;
+      const tilt = lit ? (i === n - 1 ? 24 : 9) : 0;
+      g += `<g transform="rotate(${tilt} ${x + w * .7} ${y + h})"><path d="${rr(x, y, w * .74, h, 22)}" fill="url(#${lit ? 'og' : 'dg'})"/></g>`;
+    }
+    svg.innerHTML = g;
+  };
+
+  // ---------- timeline ----------
+  let T = 0; const SC = $$('.sc').map((el) => { const s = T, d = +el.dataset.d; T += d; return { el, s, e: T }; });
+  const steps = SC.filter((x) => x.el.classList.contains('step')), S0 = steps[0].s, S1 = steps[steps.length - 1].e;
+  window.TOTAL = T;
+  const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (p) => 1 - Math.pow(1 - p, 3);
+  const bars = $$('#chrome .bars b'), chrome = document.getElementById('chrome');
+
+  window.render = (t) => {
+    for (const { el, s, e } of SC) {
+      if (t < s - .001 || t > e + .001) { el.style.visibility = 'hidden'; continue; }
+      const lt = t - s; el.style.visibility = 'visible';
+      el.style.opacity = Math.min(ease(clamp(lt / .35)), ease(clamp((e - t) / .35)));
+      for (const x of $$('[data-at]', el)) {
+        const p = ease(clamp((lt - +x.dataset.at) / .5)), off = x.dataset.off ? ease(clamp((lt - +x.dataset.off) / .3)) : 0, fx = x.dataset.fx || 'up';
+        x.style.opacity = p * (1 - off);
+        x.style.transform = fx === 'up' ? `translateY(${(1 - p) * 44}px)` : fx === 'down' ? `translateY(${-(1 - p) * 140}px)` : fx === 'pop' ? `scale(${.8 + .2 * p})` : '';
+      }
+      for (const x of $$('[data-off]:not([data-at])', el)) x.style.opacity = 1 - ease(clamp((lt - +x.dataset.off) / .3));
+      for (const x of $$('[data-on]', el)) x.classList.toggle('on', lt >= +x.dataset.on);
+      for (const x of $$('[data-type]', el)) { const txt = x.dataset.type, n = Math.max(0, Math.min(txt.length, Math.floor((lt - +x.dataset.tat) * 14))); x.textContent = txt.slice(0, n); }
+      for (const x of $$('[data-swap]', el)) { let v = x.textContent; x.dataset.swap.split('|').forEach((k) => { const i = k.indexOf(':'); if (lt >= +k.slice(0, i)) v = k.slice(i + 1); }); x.textContent = v; }
+      for (const x of $$('.tap', el)) { const a = +x.dataset.tap, p = clamp((lt - a) / .6); x.style.opacity = lt >= a && p < 1 ? (1 - p) : 0; x.style.transform = `translate(-50%,-50%) scale(${.45 + .85 * ease(p)})`; }
+    }
+    // the shared frame of the steps
+    const on = t >= S0 - .001 && t <= S1 + .001;
+    chrome.style.visibility = on ? 'visible' : 'hidden';
+    chrome.style.opacity = on ? Math.min(ease(clamp((t - S0) / .35)), ease(clamp((S1 - t) / .35))) : 0;
+    steps.forEach((st, i) => { bars[i].style.width = (clamp((t - st.s) / (st.e - st.s)) * 100) + '%'; });
+  };
+
+  document.fonts.ready.then(() => Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })))).then(() => {
+    $$('.sc').forEach((el) => { el.style.visibility = 'visible'; });   // measure with every scene laid out
+    $$('.shape').forEach(paint); $$('svg[data-dom]').forEach(domino);
+    window.render(0); window.READY = true;
+  });
+})();
+</script>
+</body>
+</html>

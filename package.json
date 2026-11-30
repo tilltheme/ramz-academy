@@ -9,6 +9,7 @@
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",
     "check-phones": "node tools/check-phones.js",
+    "practice-video": "node tools/practice-video.js",
     "tour": "node tools/record-tour.js"
   },
   "devDependencies": {

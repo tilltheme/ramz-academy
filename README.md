@@ -42,6 +42,7 @@ npm run check-resume       # «كمّل من حيث وقفت» من البداي
 npm run check-highlights   # التظليل والملاحظات: لابتوب ← كتاب ← جوال
 npm run check-phones       # كل صفحة على جوال 280–412px بخط عادي ومكبّر (سامسونج): لا سطر ناقص ولا مخفي
 npm run tour               # فيديو جولة الزائر في tools/out/tour.mp4
+npm run practice-video     # فيديو التطبيق العملي (عمودي 1080×1920) في tools/out/practice-video.mp4
 ```
 
 ## الخصوصية
