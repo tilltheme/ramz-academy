@@ -33,6 +33,11 @@ window.CATALOG = {
           n: 1, name: 'الجزء الأول',
           chapters: ['من المهمة المتكررة إلى الأتمتة'],
           pages: 19,
+          // estimated: ~1,750 words to read (≈150 words a minute, with diagrams) and the 8 steps of the practice on the phone
+          minutes: 15, practiceMinutes: 10,
+          // what the reader can do after this part — one line per topic, then the practice
+          skills: ['تحديد المهام التي تستحق الأتمتة', 'فهم القطع الخمس لسير العمل', 'قراءة المخطط الانسيابي وأشكاله',
+            'التمييز بين أنواع الأتمتة', 'التفريق بين الأتمتة والذكاء الاصطناعي والتحوّل الرقمي', 'بناء أول أتمتة على جوالك'],
           read: 'memos/automation-from-zero/part-1/index.html',
           book: 'memos/automation-from-zero/part-1/book.html',
           pdf: 'memos/automation-from-zero/part-1/automation-from-zero-part-1.pdf'

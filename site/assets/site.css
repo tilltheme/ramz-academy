@@ -758,3 +758,13 @@
   .gate-code label { font-size: 15px; }
   .gc-row input { font-size: 18px; }
 }
+
+/* memo page: level, estimated time, size — then the skills */
+.learn-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+.learn-meta div { background: var(--ink); color: var(--paper); border-radius: 24px; padding: 18px 22px 20px; }
+.learn-meta small { display: block; font-size: 14px; font-weight: 800; color: var(--signal); }
+.learn-meta b { display: block; font-size: 20px; font-weight: 800; line-height: 1.45; margin-top: 4px; }
+@media (max-width: 860px) { .learn-meta { grid-template-columns: minmax(0, 1fr); gap: 8px; } .learn-meta div { padding: 14px 18px 16px; } .learn-meta b { font-size: 18px; } }
+#learnList .tile { flex-direction: row; align-items: center; gap: 16px; padding: 18px 20px; }
+#learnList .tile .ic { width: 44px; height: 44px; border-radius: 14px; flex: none; }
+@media (max-width: 860px) { #learnList { gap: 8px; } #learnList .tile { padding: 14px 16px; border-radius: 20px; } #learnList .tile .tt { font-size: 17px; } }

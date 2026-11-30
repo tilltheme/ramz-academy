@@ -533,6 +533,7 @@
 
   // ---------- the memo's parts (from assets/catalog.js) ----------
   const MEMO = (window.CATALOG.memos || []).find((m) => m.slug === 'automation-from-zero'), PART = MEMO.parts[0];
+  if (PART.minutes) $('.hero-pocket .hero-meta').insertAdjacentHTML('beforeend', `<span>${Site.minsWord(PART.minutes)} قراءة + ${Site.minsWord(PART.practiceMinutes)} تطبيق</span>`);
   $('#chapters').innerHTML = MEMO.parts.map((p) => `<li class="ch${p === PART ? ' open' : ''}"><span class="num">${String(p.n).padStart(2, '0')}</span><span class="n">${p.name}${p.chapters ? ': ' + p.chapters.join(' · ') : ''}</span><span class="st">${p === PART ? 'في هذا الجزء' : p.read ? '' : 'قريبًا'}</span></li>`).join('');
   $$('.ch.open').forEach((c) => c.addEventListener('click', () => location.hash = '#ch1'));
 

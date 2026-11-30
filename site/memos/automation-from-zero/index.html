@@ -42,6 +42,13 @@
     <div id="about"></div>
   </section>
 
+  <!-- ================= what the reader learns: level, estimated time, skills ================= -->
+  <section class="block" id="learn">
+    <div><span class="kicker"><i class="dot"></i>المهارات المكتسبة</span><h2 class="h2">ماذا ستتعلم <span class="hl" id="learnPart"></span></h2></div>
+    <div class="learn-meta" id="learnMeta"></div>
+    <div class="tiles c3" id="learnList"></div>
+  </section>
+
   <!-- ================= the parts ================= -->
   <section class="block" id="parts">
     <div class="sec-head"><div><span class="kicker"><i class="dot"></i>أجزاء المذكرة</span><h2 class="h2">ثلاثة أجزاء، <span class="hl">اقرأ أو تصفّح أو حمّل</span></h2></div></div>
@@ -65,7 +72,7 @@
     <h1><span>${a.title}</span><span class="hl">${a.titleHl}</span></h1>
     <p class="lead">${a.sub}</p>
     <div class="byline" style="margin-top:14px"><i data-ic="pen"></i>بقلم <b>${a.author}</b></div>
-    <div class="chips light" style="margin-top:16px"><span>${a.level}</span><span>${Site.partsWord(a.parts.length)}</span></div>
+    <div class="chips light" style="margin-top:16px"><span>${a.level}</span><span>${Site.partsWord(a.parts.length)}</span>${first && Site.partMins(first) ? `<span>${first.name}: ${Site.minsWord(Site.partMins(first))} تقريبًا</span>` : ''}</div>
     <div class="hero-cta">
       ${first ? `<a class="btn ink" href="${R + first.read}">ابدأ القراءة<i data-ic="arrow"></i></a><a class="btn line" href="#parts">الأجزاء<i data-ic="layers"></i></a>` : ''}
     </div>`;
@@ -74,6 +81,12 @@
   document.getElementById('steps').innerHTML = a.steps.map(([t, s], i) => `<div class="step"><span class="ic"><i data-ic="${['search', 'nodes', 'play'][i] || 'arrow'}"></i></span><div class="t"><span class="num">${Site.pad(i + 1)}</span>${t}</div><div class="s">${s}</div></div>`).join('');
   document.getElementById('about').innerHTML = a.about.map((p) => `<p>${p}</p>`).join('');
   document.getElementById('partList').innerHTML = a.parts.map((p) => Site.partRow(a, p)).join('');
+  if (first && first.skills) {
+    document.getElementById('learnPart').textContent = `في ${first.name}؟`;
+    document.getElementById('learnMeta').innerHTML = [['المستوى', a.level.replace('مستوى ', '')], ['المدة التقديرية', `${Site.minsWord(first.minutes)} قراءة + ${Site.minsWord(first.practiceMinutes)} تطبيق عملي`], ['الحجم', `${first.pages} صفحة`]]
+      .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+    document.getElementById('learnList').innerHTML = first.skills.map((s, i) => `<div class="tile${i === first.skills.length - 1 ? ' dark' : ''}"><span class="ic"><i data-ic="check"></i></span><span class="tt">${s}</span></div>`).join('');
+  } else document.getElementById('learn').remove();
   Site.ready();
 </script>
 </body>

@@ -23,6 +23,7 @@ window.Site = (function () {
     copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>', nodes: '<circle cx="12" cy="5.5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8v4M12 12l-5 4.2M12 12l5 4.2"/>',
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/>', list: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'
   };
   const icon = (n, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -57,6 +58,9 @@ window.Site = (function () {
   const cover = (a, href, cls = '') => `<a class="cover-card ${cls}" href="${href}" style="background-image:url('${root() + a.cover}')" aria-label="${a.title} ${a.titleHl}"><span class="tape"></span></a>`;
   const partsWord = (n) => n === 1 ? 'جزء واحد' : n === 2 ? 'جزآن' : n + ' أجزاء';
   const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+  // «10 دقائق», «15 دقيقة»; a part's estimated time = reading + its practice
+  const minsWord = (n) => `${n} ${n >= 3 && n <= 10 ? 'دقائق' : 'دقيقة'}`;
+  const partMins = (p) => (p.minutes || 0) + (p.practiceMinutes || 0);
   const memoRow = (a) => {
     const R = root(), first = pub(a)[0], url = `${R}memos/${a.slug}/index.html`;
     return `<div class="shape arow" data-pocket="none"><div class="memo-grid on-dark">
@@ -66,7 +70,7 @@ window.Site = (function () {
         <h3><a href="${url}">${a.title} <span class="hl">${a.titleHl}</span></a></h3>
         <p class="lead">${a.sub}</p>
         <div class="byline"><i data-ic="pen"></i>بقلم <b>${a.author}</b></div>
-        <div class="chips"><span>${a.level}</span><span>${partsWord(a.parts.length)}</span></div>
+        <div class="chips"><span>${a.level}</span><span>${partsWord(a.parts.length)}</span>${first && partMins(first) ? `<span>${first.name}: ${minsWord(partMins(first))} تقريبًا</span>` : ''}</div>
         <div class="memo-cta">
           <a class="btn signal" href="${url}">افتح المذكرة<i data-ic="arrow"></i></a>
           ${first ? `<a class="btn line-d" href="${R + first.read}">ابدأ القراءة<i data-ic="book"></i></a>` : ''}
@@ -80,7 +84,7 @@ window.Site = (function () {
     return `<div class="prow">
       <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
       <div class="pinfo"><b>${p.name}</b><span>${p.chapters.map((c, i) => `الفصل ${ORD[i] || i + 1}: ${c}`).join(' · ')}</span>
-        <div class="pmeta"><span>${p.pages} صفحة</span></div></div>
+        <div class="pmeta"><span>${p.pages} صفحة</span>${p.minutes ? `<span>${minsWord(p.minutes)} قراءة</span>` : ''}${p.practiceMinutes ? `<span>${minsWord(p.practiceMinutes)} تطبيق عملي</span>` : ''}</div></div>
       <div class="pact">
         <a class="btn ink" href="${R + p.read}">اقرأ<i data-ic="arrow"></i></a>
         <a class="btn line" href="${R + p.book}">كتاب<i data-ic="book"></i></a>
@@ -152,8 +156,11 @@ window.Site = (function () {
     const L = C().links || {};
     $$('a[data-link]').forEach((a) => { const u = L[a.dataset.link]; if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; } else a.remove(); });
     $$('.links').forEach((g) => { if (!g.querySelector('a')) g.remove(); });
+    // «ابدأ رحلة التعلم»: the first published part of the first memo that has one
+    const firstMemo = C().memos.find((m) => pub(m).length);
+    if (firstMemo) $$('a[data-start]').forEach((a) => { a.href = root() + pub(firstMemo)[0].read; });
     const imgs = $$('img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
     Promise.all([document.fonts.ready, ...imgs]).then(() => { const go = () => $$('.shape').forEach(paint); go(); new ResizeObserver(go).observe(document.body); document.body.dataset.ready = '1'; });
   };
-  return { $, $$, C, root, mark, pad, pub, partsWord, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
+  return { $, $$, C, root, mark, pad, pub, partsWord, minsWord, partMins, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
 })();
