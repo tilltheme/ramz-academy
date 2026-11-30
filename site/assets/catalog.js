@@ -32,7 +32,7 @@ window.CATALOG = {
         {
           n: 1, name: 'الجزء الأول',
           chapters: ['من المهمة المتكررة إلى الأتمتة'],
-          pages: 20,
+          pages: 19,
           read: 'memos/automation-from-zero/part-1/index.html',
           book: 'memos/automation-from-zero/part-1/book.html',
           pdf: 'memos/automation-from-zero/part-1/automation-from-zero-part-1.pdf'

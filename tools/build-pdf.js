@@ -58,6 +58,22 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'tools', 'out'));
   fs.copyFileSync(path.join(OUT, 'ramz-academy-part1.pdf'), path.join(PART, 'automation-from-zero-part-1.pdf'));
   if (fs.existsSync(path.join(OUT, 'book', 'page-01.png'))) fs.copyFileSync(path.join(OUT, 'book', 'page-01.png'), path.join(PART, '..', 'cover.png'));
   console.log('copied into the site: part-1 PDF, article cover');
+
+  // 5) the practice on its own (book.html?practice): offered on the site once the reader opens it.
+  //    The memo's PDF above carries the locked page instead.
+  const pp = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  await pp.goto(PAGE + '?practice'); await pp.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 20000 });
+  const pover = await pp.evaluate(() => [...document.querySelectorAll('#store .page')].map((pg, i) => {
+    const b = pg.querySelector('.pbody') || pg; return b.scrollHeight - b.clientHeight > 1 ? `${i + 1} (+${b.scrollHeight - b.clientHeight}px)` : null; }).filter(Boolean));
+  if (pover.length) { console.log('PRACTICE OVERFLOW on pages ' + pover.join(', ')); bad = true; }
+  await pp.emulateMedia({ media: 'print' });
+  const PPDF = path.join(OUT, 'ramz-academy-part1-practice.pdf');
+  await pp.pdf({ path: PPDF, preferCSSPageSize: true, printBackground: true });
+  const pmeta = await pp.evaluate(() => ({ t: document.title, a: (document.querySelector('meta[name=author]') || {}).content || '', n: document.querySelectorAll('#store .page').length }));
+  try { require('child_process').execFileSync('python3', ['-c', 'import sys\nfrom pypdf import PdfReader, PdfWriter\nr=PdfReader(sys.argv[1]); w=PdfWriter(clone_from=r)\nw.add_metadata({"/Title": sys.argv[2], "/Author": sys.argv[3]})\nw.write(sys.argv[1])', PPDF, pmeta.t, pmeta.a]); }
+  catch (e) { console.log('pypdf not available: practice PDF metadata skipped'); }
+  fs.copyFileSync(PPDF, path.join(PART, 'automation-from-zero-part-1-practice.pdf'));
+  console.log('practice pdf written,', pmeta.n, 'pages, copied into the site');
   await b.close();
   if (bad) process.exit(1);
 })();

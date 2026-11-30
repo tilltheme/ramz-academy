@@ -41,6 +41,18 @@
   .pbody { flex: 1; min-height: 0; overflow: hidden; margin-top: 26px; display: flex; flex-direction: column; }
   .pfoot { display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--line); padding-top: 10px; margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--muted); }
   .pfoot .pn { direction: ltr; font-size: 14px; font-weight: 900; color: var(--signal); }
+  .pkey { display: inline-flex; align-items: center; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 11.5px; font-weight: 800; line-height: 1; }
+  .pkey b { width: 24px; height: 24px; border-radius: 50%; background: var(--signal); color: var(--ink); display: grid; place-items: center; font-size: 14px; font-weight: 900; }
+  .lockbig { width: 96px; height: 96px; border-radius: 30px; background: var(--signal); color: var(--ink); display: grid; place-items: center; }
+  .kh { font-size: 14px; font-weight: 800; color: var(--paper-muted); }
+  .klist { list-style: none; display: grid; gap: 6px; }
+  .klist li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: var(--ink-3); border-radius: 14px; padding: 10px 14px; font-size: 14.5px; font-weight: 700; color: var(--paper); }
+  .klist .num { font-size: 14px; }
+  .klist .kp { font-size: 12.5px; color: var(--paper-muted); }
+  .klist .kp b { color: var(--signal); direction: ltr; display: inline-block; }
+  .klink { display: flex; align-items: center; gap: 10px; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 11px 14px; font-size: 12.5px; font-weight: 800; }
+  .klink svg { color: var(--signal); flex: none; }
+  .knote { font-size: 13px; color: var(--paper-muted) !important; margin: 0 !important; }
 
   .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--signal); line-height: 1.4; }
   .kicker i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
@@ -489,7 +501,7 @@
   </section>
 
   <!-- 9 · topic 1 (cont.) -->
-  <section class="page" data-sec="الفصل الأول / 01">
+  <section class="page" data-keyn="01" data-key="ا" data-sec="الفصل الأول / 01">
     <h3 style="margin-top:0">لماذا نستخدم الأتمتة؟</h3>
     <p>الفكرة باختصار: بدل أن تنفّذ الخطوات المتكررة بنفسك كل مرة، تُعدّ النظام لينفّذها عنك. <strong>وهذا يساعد على:</strong></p>
     <div class="tiles c4">
@@ -525,7 +537,7 @@
   </section>
 
   <!-- 11 · topic 2 (cont.) -->
-  <section class="page" data-sec="الفصل الأول / 02">
+  <section class="page" data-keyn="02" data-key="ن" data-sec="الفصل الأول / 02">
     <span class="tag-c" style="margin-top:0"><i data-ic="life"></i>مثال من الحياة</span>
     <div class="card sand">
       <h4>هذه نورة تعيد نفس الشغلة كل يوم!</h4>
@@ -583,7 +595,7 @@
   </section>
 
   <!-- 13 · topic 3 (cont.) flowchart symbols -->
-  <section class="page" data-sec="الفصل الأول / 03">
+  <section class="page" data-keyn="03" data-key="ط" data-sec="الفصل الأول / 03">
     <span class="kicker"><i class="dot"></i>دليل عملي | قراءة مخططات سير العمل</span>
     <h2>لكل شكل <span class="hl">معنى!</span></h2>
     <p class="lead" style="margin-top:6px">كيف نعبّر عن عملية كاملة باستخدام أشكال بسيطة؟ يساعدنا المخطط الانسيابي <span class="latin">(Flowchart)</span>.</p>
@@ -615,7 +627,7 @@
   </section>
 
   <!-- 15 · topic 4 (cont.) -->
-  <section class="page" data-sec="الفصل الأول / 04">
+  <section class="page" data-keyn="04" data-key="ل" data-sec="الفصل الأول / 04">
     <span class="tag-c dark" style="margin-top:0"><i data-ic="code"></i>الحل</span>
     <div class="card dark"><h4>أتمتة العمليات الروبوتية <span class="latin">(RPA)</span>.</h4><p>لأنها تتيح لبرنامج آلي محاكاة خطوات الموظف على الحاسوب، مثل فتح ملف <span class="latin">Excel</span>، وقراءة بيانات العملاء، ثم إدخالها في النظام القديم تلقائيًا، دون الحاجة إلى ربط مباشر بين النظامين.</p></div>
     <span class="tag-c out"><i data-ic="alert"></i>تنبيه</span>
@@ -636,7 +648,7 @@
   </section>
 
   <!-- 16 · topic 5 (cont.) -->
-  <section class="page" data-sec="الفصل الأول / 05">
+  <section class="page" data-keyn="05" data-key="ق" data-sec="الفصل الأول / 05">
     <span class="tag-c" style="margin-top:0"><i data-ic="book"></i>مفهوم</span>
     <div class="defs">
       <div class="def"><div class="term"><b>الأتمتة</b><span class="latin">Automation</span></div><div class="desc">استخدام الأنظمة لتنفيذ المهام والإجراءات تلقائيًا، وفق خطوات وقواعد محددة، مع تقليل التدخل البشري.</div></div>
@@ -678,7 +690,7 @@
   </section>
 
   <!-- 18 · practice: a first automation on the phone -->
-  <section class="page" data-sec="التطبيق العملي">
+  <section class="page" data-practice data-sec="التطبيق العملي">
     <div class="head-row"><span class="chip">التطبيق العملي</span><span class="kicker">تطبيق الاختصارات <span class="latin">Shortcuts</span></span></div>
     <h2>أول أتمتة <span class="hl">على جوالك</span></h2>
     <p style="margin-top:6px">عرفت أن كل أتمتة تبدأ بمحفّز وتنتهي بمخرج. الحين حوّل الفكرة إلى شيء يشتغل فعلًا: أتمتة صغيرة في تطبيق «الاختصارات» على الآيفون، <strong>تقرأ مواعيدك كل صباح عمل، وترسل لك ملخصها في إشعار قبل ما يبدأ يومك.</strong></p>
@@ -703,7 +715,7 @@
   </section>
 
   <!-- 19 · practice: the steps -->
-  <section class="page" data-sec="التطبيق العملي">
+  <section class="page" data-practice data-sec="التطبيق العملي">
     <div class="head-row"><span class="chip">التطبيق العملي</span><span class="kicker">الخطوات</span></div>
     <h2>من الفكرة <span class="hl">إلى الإشعار</span></h2>
     <p class="lead" style="margin-top:4px">ثماني خطوات، وكل خطوة معلَّمة بالقطعة اللي تبنيها.</p>
@@ -719,6 +731,34 @@
     </ol>
     <span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span>
     <div class="card dark"><p><strong style="color:var(--paper)">طوّرها:</strong> بدّل «إظهار إشعار» بـ«نطق النص» <span class="latin">(Speak Text)</span> ليقرأ لك مواعيدك بصوت، أو غيّر المحفّز إلى «الوصول» <span class="latin">(Arrive)</span> لتشتغل أول ما توصل مكان عملك. نفس القطع الخمس، بمحفّز أو مخرج مختلف.</p></div>
+  </section>
+
+  <!-- 17 · the practice, locked: collect the five keys, then open it on the site -->
+  <section class="page" data-sec="التطبيق العملي">
+    <div class="shape op" data-pocket="tr">
+      <div class="op-top">
+        <div class="pocket op-pk">
+          <span class="chip">التطبيق العملي</span>
+          <h2>أول أتمتة <span class="hl">على جوالك</span></h2>
+          <p class="lead" style="color:var(--muted)">أتمتة تبنيها بنفسك في تطبيق «الاختصارات». مقفلة لين تخلص المواضيع الخمسة.</p>
+        </div>
+        <div class="op-num on-dark"><span class="lockbig"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span><small>مقفل</small></div>
+      </div>
+      <div class="op-body on-dark">
+        <div class="kh">المفاتيح الخمسة: حرف في أسفل آخر صفحة من كل موضوع</div>
+        <ol class="klist">
+          <li><span class="num">01</span><span>مقدمة في أتمتة الأعمال</span><span class="kp">صفحة <b data-keyref="01"></b></span></li>
+          <li><span class="num">02</span><span>المهام المتكررة وفرص الأتمتة</span><span class="kp">صفحة <b data-keyref="02"></b></span></li>
+          <li><span class="num">03</span><span>مكونات سير العمل</span><span class="kp">صفحة <b data-keyref="03"></b></span></li>
+          <li><span class="num">04</span><span>أنواع الأتمتة</span><span class="kp">صفحة <b data-keyref="04"></b></span></li>
+          <li><span class="num">05</span><span>الفرق بين الأتمتة والذكاء الاصطناعي</span><span class="kp">صفحة <b data-keyref="05"></b></span></li>
+        </ol>
+        <div class="op-quote"><small>كيف تفتحه؟</small>اجمع الحروف الخمسة بالترتيب، وافتح التطبيق العملي في الموقع، واكتب الكلمة.</div>
+        <a class="klink" href="https://academy.ramz.net.sa/memos/automation-from-zero/part-1/#practice"><i data-ic="arrow"></i><span class="latin">academy.ramz.net.sa/memos/automation-from-zero/part-1/#practice</span></a>
+        <p class="knote">تقرأ في الموقع؟ ينفتح لك بنفسه لما تعلّم المواضيع الخمسة «منتهية».</p>
+        <div class="op-dom"><img data-dom="1" data-vb="600 130" alt=""></div>
+      </div>
+    </div>
   </section>
 
   <!-- 21 · next chapter -->
@@ -777,7 +817,7 @@
     pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3"/>', nodes: '<circle cx="12" cy="5.5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8v4M12 12l-5 4.2M12 12l5 4.2"/>',
     print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
-    down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>'
+    down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>', lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'
   };
   const icon = (n, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
   $$('i[data-ic]').forEach((i) => { i.outerHTML = icon(i.dataset.ic, i.closest('.ic') ? 18 : i.closest('.ok') ? 14 : i.closest('.bar,.nav') ? 18 : 15); });
@@ -826,6 +866,12 @@
   };
   $$('img[data-dom]').forEach((im) => { const [w, h] = im.dataset.vb.split(' ').map(Number); im.src = dominoSVG(w, h, +im.dataset.dom); });
 
+  // ---------- the practice: its two sheets print on their own (book.html?practice → the practice PDF, offered once it opens);
+  //            the book and the memo's PDF carry the locked page instead ----------
+  const PRACTICE = new URLSearchParams(location.search).has('practice');
+  $$('#store .page').forEach((pg) => { if (pg.hasAttribute('data-practice') !== PRACTICE) pg.parentNode.removeChild(pg); });
+  if (PRACTICE) document.title = 'التطبيق العملي · ' + document.title;
+
   // ---------- running head / foot on every sheet ----------
   const pages = $$('#store .page');
   pages.forEach((pg, i) => {
@@ -834,8 +880,10 @@
     while (pg.firstChild) body.appendChild(pg.firstChild);
     pg.innerHTML = `<div class="run"><span>أكاديمية رمـز / أتمتة الأعمال من الصفر</span><img src="../../../assets/brand/ramz-mark-orange.png" alt=""></div><div class="run-line"></div>`;
     pg.appendChild(body);
-    pg.insertAdjacentHTML('beforeend', `<div class="pfoot"><span>${pg.dataset.sec || ''}</span><span class="pn">${pad(i + 1)}</span></div>`);
+    const key = pg.dataset.key ? `<span class="pkey">مفتاح الموضوع ${pg.dataset.keyn}<b>${pg.dataset.key}</b></span>` : '';
+    pg.insertAdjacentHTML('beforeend', `<div class="pfoot"><span>${pg.dataset.sec || ''}</span>${key}<span class="pn">${pad(i + 1)}</span></div>`);
   });
+  $$('[data-keyref]').forEach((b) => { b.textContent = pad(pages.findIndex((p) => p.dataset.keyn === b.dataset.keyref) + 1); });
 
   // ---------- the dark shape, measured on the unscaled sheet and painted as a picture ----------
   const paint = (host) => {

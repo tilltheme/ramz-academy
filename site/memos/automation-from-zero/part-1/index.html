@@ -162,7 +162,7 @@
           <span class="gi"><i data-ic="lock"></i></span>
           <div class="gt">
             <b>في نهاية الفصل: تطبيق عملي على جوالك</b>
-            <p class="g-locked">أول أتمتة تبنيها بنفسك في تطبيق «الاختصارات». ينفتح لك لما تخلص المواضيع الخمسة: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
+            <p class="g-locked">أول أتمتة تبنيها بنفسك في تطبيق «الاختصارات». كل موضوع تخلصه يعطيك حرف، والحروف الخمسة تفتح التطبيق العملي: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
             <p class="g-open">خلّصت المواضيع الخمسة، والتطبيق العملي صار مفتوح لك.</p>
             <a class="btn signal g-open" href="#practice">افتح التطبيق العملي<i data-ic="arrow"></i></a>
           </div>
@@ -358,8 +358,13 @@
           <div class="practice-lock">
             <span class="gi"><i data-ic="lock"></i></span>
             <b>ينفتح لك لما تخلص المواضيع الخمسة</b>
-            <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ». هذي المواضيع وين وصلت فيها:</p>
+            <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ» ويطلع لك حرفه. هذي المواضيع وين وصلت فيها:</p>
             <ul class="gate-left" id="gateLeft"></ul>
+            <form class="gate-code" id="gateCode" novalidate>
+              <label for="gateWord">قرأت من الكتاب أو الـPDF؟ اكتب كلمة المفاتيح الخمسة (حرف في أسفل آخر صفحة من كل موضوع):</label>
+              <div class="gc-row"><input id="gateWord" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="الحروف الخمسة بالترتيب"><button class="btn signal" type="submit">افتح</button></div>
+              <p class="gc-msg" id="gateMsg" role="status"></p>
+            </form>
           </div>
           <div class="practice-body">
           <p>عرفت أن كل أتمتة تبدأ بمحفّز وتنتهي بمخرج. الحين حوّل الفكرة إلى شيء يشتغل فعلًا: أتمتة صغيرة في تطبيق «الاختصارات» على الآيفون، <strong>تقرأ مواعيدك كل صباح عمل، وترسل لك ملخصها في إشعار قبل ما يبدأ يومك.</strong></p>
@@ -396,6 +401,7 @@
             <div class="card dark"><p><strong>طوّرها:</strong> بدّل «إظهار إشعار» بـ«نطق النص» <span class="latin">(Speak Text)</span> ليقرأ لك مواعيدك بصوت، أو غيّر المحفّز إلى «الوصول» <span class="latin">(Arrive)</span> لتشتغل أول ما توصل مكان عملك. نفس القطع الخمس، بمحفّز أو مخرج مختلف.</p></div>
           </div>
           <div class="keyline"><strong>قبل أي أتمتة تبنيها:</strong> ارسمها بالقطع الخمس أولًا، وبعدها افتح التطبيق. الوضوح قبل الأداة.</div>
+          <a class="btn line" href="automation-from-zero-part-1-practice.pdf" download>حمّل التطبيق العملي PDF<i data-ic="down"></i></a>
           </div>
         </div>
 
@@ -537,7 +543,12 @@
     TOP.map(([id, t]) => `<li data-id="${id}"><a href="#${id}"><span class="bx"><i data-ic="check"></i></span>${t}</a></li>`).join('') +
     '<li class="gate" id="tocGate"><a href="#practice"><span class="bx"></span>التطبيق العملي</a></li>';
   let done = store.get('done', {});
-  TOP.forEach(([id]) => {
+  // each topic gives one letter of the word that opens the practice (the book and the PDF print it in the foot of the topic's last page)
+  const KEYS = ['ا', 'ن', 'ط', 'ل', 'ق'];
+  TOP.forEach(([id], i) => {
+    const k = document.createElement('div'); k.className = 'tkey'; k.dataset.id = id;
+    k.innerHTML = `<span class="kc"></span><div><b>مفتاح الموضوع ${String(i + 1).padStart(2, '0')}</b><span class="ks"></span></div>`;
+    $('#' + id).appendChild(k);
     const b = document.createElement('button'); b.className = 'done-btn'; b.dataset.id = id;
     b.innerHTML = '<span class="bx"><i data-ic="check"></i></span><span>أنهيت هذا الموضوع</span>';
     b.addEventListener('click', () => { const was = practiceOpen; done[id] = !done[id]; store.set('done', done); progress(); if (practiceOpen && !was) gateToast(); });
@@ -551,7 +562,10 @@
     $('#gateNote').classList.toggle('open', practiceOpen);
     $('#gateNote .gi').innerHTML = icon(practiceOpen ? 'unlock' : 'lock', 24);
     $('#tocGate').classList.toggle('open', practiceOpen); $('#tocGate .bx').innerHTML = icon(practiceOpen ? 'unlock' : 'lock', 15);
-    $('#gateLeft').innerHTML = TOP.map(([id, t]) => `<li class="${done[id] ? 'done' : ''}"><a href="#${id}"><span class="bx">${icon('check', 16)}</span>${t}</a></li>`).join('');
+    $('#gateLeft').innerHTML = TOP.map(([id, t], i) => `<li class="${done[id] ? 'done' : ''}"><a href="#${id}"><span class="bx">${done[id] ? KEYS[i] : ''}</span>${t}</a></li>`).join('');
+    TOP.forEach(([id], i) => { const k = $(`.tkey[data-id="${id}"]`); k.classList.toggle('on', !!done[id]);
+      k.querySelector('.kc').innerHTML = done[id] ? KEYS[i] : icon('lock', 18);
+      k.querySelector('.ks').textContent = done[id] ? 'حرف هذا الموضوع. اجمع الحروف الخمسة بالترتيب.' : 'علّم الموضوع كمنتهٍ ويطلع لك حرفه'; });
   };
   const gateToast = () => {
     const t = document.createElement('div'); t.className = 'gate-toast'; t.setAttribute('role', 'status');
@@ -559,6 +573,13 @@
     document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
     setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 400); }, 5000);
   };
+  // read from the book or the PDF: the five letters open it too
+  const norm = (w) => w.replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/[^\u0621-\u064A]/g, '');
+  $('#gateCode').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (norm($('#gateWord').value) === KEYS.join('')) { practiceOpen = true; store.set('practiceOpen', true); progress(); gateToast(); }
+    else $('#gateMsg').textContent = 'الكلمة مو صحيحة. الحروف في أسفل آخر صفحة من كل موضوع، بالترتيب من 01 إلى 05.';
+  });
   const progress = () => {
     const n = TOP.filter(([id]) => done[id]).length;
     gate(n);

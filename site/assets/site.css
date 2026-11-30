@@ -732,3 +732,29 @@
   .gate-left a { font-size: 16px; padding: 11px 14px; }
   .gate-toast { bottom: 92px; font-size: 16px; }
 }
+
+/* topic keys: each finished topic shows its letter; the five letters open the practice (also typed by book / PDF readers) */
+.tkey { display: flex; align-items: center; gap: 14px; margin-top: 34px; padding: 14px 18px; border-radius: 22px; box-shadow: inset 0 0 0 2px var(--line); max-width: 520px; }
+.tkey .kc { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--sand); color: var(--muted); font-size: 24px; font-weight: 900; line-height: 1; }
+.tkey b { display: block; font-size: 16px; font-weight: 800; line-height: 1.4; }
+.tkey .ks { display: block; font-size: 14.5px; font-weight: 600; color: var(--muted); line-height: 1.5; }
+.tkey.on { box-shadow: inset 0 0 0 2px var(--signal); }
+.tkey.on .kc { background: var(--signal); color: var(--ink); }
+.tkey + .done-btn { margin-top: 14px; }
+.gate-left .bx { color: var(--ink); font-size: 17px; font-weight: 900; line-height: 1; }
+.gate-code { margin-top: 22px; border-top: 1px solid var(--paper-line); padding-top: 20px; }
+.gate-code label { display: block; font-size: 16px; font-weight: 700; color: var(--paper-muted); line-height: 1.6; }
+.gc-row { display: flex; gap: 10px; margin-top: 12px; }
+.gc-row input { flex: 1; min-width: 0; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: .06em; color: var(--ink); background: var(--paper); border: 0; border-radius: 16px; padding: 12px 16px; outline: none; }
+.gc-row input:focus { box-shadow: inset 0 0 0 3px var(--signal); }
+.gc-row input::placeholder { color: var(--muted); font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.gc-row .btn { flex: none; font-size: 17px; padding: 12px 22px 14px; }
+.gc-msg { font-size: 15px; color: var(--signal) !important; margin: 10px 0 0 !important; min-height: 0; }
+.gc-msg:empty { display: none; }
+.practice-body > .btn.line { margin-top: 10px; }
+@media (max-width: 860px) {
+  .tkey { padding: 12px 14px; gap: 12px; }
+  .tkey .kc { width: 42px; height: 42px; font-size: 22px; }
+  .gate-code label { font-size: 15px; }
+  .gc-row input { font-size: 18px; }
+}
