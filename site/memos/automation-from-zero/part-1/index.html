@@ -339,6 +339,46 @@
           </div>
         </div>
 
+        <!-- practice: a first automation on the phone (Shortcuts) -->
+        <div class="topic practice" id="practice">
+          <div class="topic-head"><span class="chip">التطبيق العملي</span><span class="kicker">تطبيق الاختصارات <span class="latin">Shortcuts</span></span></div>
+          <h2>أول أتمتة <span class="hl">على جوالك</span></h2>
+          <p>عرفت أن كل أتمتة تبدأ بمحفّز وتنتهي بمخرج. الحين حوّل الفكرة إلى شيء يشتغل فعلًا: أتمتة صغيرة في تطبيق «الاختصارات» على الآيفون، <strong>تقرأ مواعيدك كل صباح عمل، وترسل لك ملخصها في إشعار قبل ما يبدأ يومك.</strong></p>
+          <h3>ليش هذي المهمة تستحق الأتمتة؟</h3>
+          <div class="tiles c4">
+            <div class="tile"><span class="ic"><i data-ic="repeat"></i></span><span class="tt">التكرار</span><span class="ts">كل صباح، من الأحد إلى الخميس</span></div>
+            <div class="tile"><span class="ic"><i data-ic="nodes"></i></span><span class="tt">وضوح الخطوات</span><span class="ts">افتح التقويم، شوف مواعيدك، تذكّرها</span></div>
+            <div class="tile"><span class="ic"><i data-ic="db"></i></span><span class="tt">توفر البيانات</span><span class="ts">مواعيدك أصلًا في تطبيق التقويم</span></div>
+            <div class="tile"><span class="ic"><i data-ic="chart"></i></span><span class="tt">الجدوى</span><span class="ts">دقيقة كل يوم، وما يفوتك موعد</span></div>
+          </div>
+          <h3>القطع الخمس في أتمتتك</h3>
+          <div class="chain">
+            <div class="link first"><span class="ic"><i data-ic="cursor"></i></span><span class="txt"><span class="num">01</span><span class="tt">المحفّز</span><span class="ts">الساعة 7:30 صباحًا، من الأحد إلى الخميس</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="layers"></i></span><span class="txt"><span class="num">02</span><span class="tt">المدخلات</span><span class="ts">مواعيد اليوم من تطبيق التقويم</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="db"></i></span><span class="txt"><span class="num">03</span><span class="tt">الشروط</span><span class="ts">هل عندك مواعيد اليوم؟</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="list"></i></span><span class="txt"><span class="num">04</span><span class="tt">الإجراء</span><span class="ts">يجهّز رسالة بمواعيدك</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="target"></i></span><span class="txt"><span class="num">05</span><span class="tt">المخرج</span><span class="ts">إشعار على جوالك قبل الدوام</span></span></div>
+          </div>
+          <div class="callout"><span class="tag-c out"><i data-ic="alert"></i>قبل ما تبدأ</span>
+            <div class="card out-ink"><p>تحتاج آيفون أو آيباد فيه تطبيق «الاختصارات» <span class="latin">(Shortcuts)</span>، وهو من Apple ويجي مع الجهاز؛ ولو حذفته تلقاه مجانًا في App Store. كتبنا اسم كل زر بالعربي، وبين القوسين اسمه بالإنجليزي، وقد يختلف قليلًا حسب إصدار iOS ولغة جوالك.</p></div>
+          </div>
+          <h3>الخطوات</h3>
+          <ol class="psteps">
+            <li><span class="num">01</span><div><b>افتح الأتمتة</b><p>افتح تطبيق «الاختصارات»، واضغط «الأتمتة» <span class="latin">(Automation)</span> أسفل الشاشة، ثم زر «+».</p></div></li>
+            <li><span class="num">02</span><div><b>اختر المحفّز <span class="pc">المحفّز</span></b><p>اختر «وقت اليوم» <span class="latin">(Time of Day)</span>، واضبط الوقت على 7:30 صباحًا، والتكرار «أسبوعيًا» <span class="latin">(Weekly)</span> من الأحد إلى الخميس. ثم اختر «تشغيل فورًا» <span class="latin">(Run Immediately)</span> واضغط «التالي» <span class="latin">(Next)</span>.</p></div></li>
+            <li><span class="num">03</span><div><b>ابدأ أتمتة فارغة</b><p>اختر «أتمتة فارغة جديدة» <span class="latin">(New Blank Automation)</span>، ثم «إضافة إجراء» <span class="latin">(Add Action)</span>.</p></div></li>
+            <li><span class="num">04</span><div><b>اجمع المدخلات <span class="pc">المدخلات</span></b><p>اكتب «التقويم» في البحث، واختر «البحث عن أحداث التقويم» <span class="latin">(Find Calendar Events)</span>، واجعل عامل التصفية: «تاريخ البدء» «هو اليوم» <span class="latin">(Start Date is today)</span>.</p></div></li>
+            <li><span class="num">05</span><div><b>ضع الشرط <span class="pc">الشروط</span></b><p>ابحث عن «إذا» <span class="latin">(If)</span> وأضفه تحت الإجراء السابق، واجعل الشرط: «أحداث التقويم» «لها أي قيمة» <span class="latin">(has any value)</span>. يعني: هل عندك مواعيد اليوم؟</p></div></li>
+            <li><span class="num">06</span><div><b>جهّز الإجراء <span class="pc">الإجراء</span></b><p>أضف «إظهار إشعار» <span class="latin">(Show Notification)</span> واسحبه بين «إذا» و«وإلا» <span class="latin">(Otherwise)</span>. اكتب فيه: «صباح الخير! مواعيدك اليوم:» ثم أضف بعدها المتغيّر «أحداث التقويم» من الشريط فوق لوحة المفاتيح.</p></div></li>
+            <li><span class="num">07</span><div><b>جهّز الحالة الثانية</b><p>تحت «وإلا» أضف إشعارًا ثانيًا: «ما عندك مواعيد اليوم، ابدأ بأهم مهمة عندك.» ثم اضغط «تم» <span class="latin">(Done)</span>.</p></div></li>
+            <li><span class="num">08</span><div><b>جرّبها وشوف المخرج <span class="pc">المخرج</span></b><p>أضف موعدًا تجريبيًا لليوم في تطبيق «التقويم»، ثم غيّر وقت الأتمتة إلى ما بعد دقيقتين وانتظر. يوصلك إشعار فيه موعدك؟ أتمتتك تشتغل! رجّع الوقت 7:30، ومن بكرة يوصلك الملخص كل صباح عمل بنفسه.</p></div></li>
+          </ol>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span>
+            <div class="card dark"><p><strong>طوّرها:</strong> بدّل «إظهار إشعار» بـ«نطق النص» <span class="latin">(Speak Text)</span> ليقرأ لك مواعيدك بصوت، أو غيّر المحفّز إلى «الوصول» <span class="latin">(Arrive)</span> لتشتغل أول ما توصل مكان عملك. نفس القطع الخمس، بمحفّز أو مخرج مختلف.</p></div>
+          </div>
+          <div class="keyline"><strong>قبل أي أتمتة تبنيها:</strong> ارسمها بالقطع الخمس أولًا، وبعدها افتح التطبيق. الوضوح قبل الأداة.</div>
+        </div>
+
         <!-- end of the part -->
         <div class="shape next" data-pocket="tl">
           <div class="next-grid">
