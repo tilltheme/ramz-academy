@@ -43,6 +43,7 @@ npm run check-highlights   # التظليل والملاحظات: لابتوب �
 npm run check-phones       # كل صفحة على جوال 280–412px بخط عادي ومكبّر (سامسونج): لا سطر ناقص ولا مخفي
 npm run tour               # فيديو جولة الزائر في tools/out/tour.mp4
 npm run practice-video     # فيديو التطبيق العملي (عمودي 1080×1920) في tools/out/practice-video.mp4
+npm run gate-video         # تسجيل جوال لقفل التطبيق العملي: التنبيه ← القفل ← المواضيع الخمسة ← ينفتح (tools/out/practice-gate.mp4)
 ```
 
 ## الخصوصية
