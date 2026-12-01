@@ -6,6 +6,7 @@
 #   bash deploy/subscribe/install.sh --add-user         # أضف شخص: اسم مستخدم وكلمة سر خاصة فيه
 #   bash deploy/subscribe/install.sh --remove-user NAME # شيل دخول شخص (الباقين ما يتأثرون)
 #   bash deploy/subscribe/install.sh --password         # غيّر كلمة سر أي مستخدم
+#   bash deploy/subscribe/install.sh --rename-user      # غيّر اسم مستخدم (كلمة سره تبقى نفسها)
 #   bash deploy/subscribe/install.sh --remove           # إيقاف المستقبِل وشيله (البيانات تبقى في /var/lib/private/academy-subscribe)
 # What it adds (and nothing else):
 #   /opt/academy-subscribe/app.py                    the receiver + admin page (Python standard library, no pip)
@@ -98,7 +99,7 @@ if [ "${1:-}" = --remove ]; then
 fi
 
 case "${1:-}" in
-  --users|--add-user|--remove-user|--password)
+  --users|--add-user|--remove-user|--password|--rename-user)
     { sudo test -f "$SNIP" && sudo test -f "$TOKEN"; } || { echo "صفحة الإدارة مو مركّبة. شغّل: bash deploy/subscribe/install.sh"; exit 1; }
     users_init ;;
 esac
@@ -126,6 +127,16 @@ case "${1:-}" in
     ask "غيّر كلمة سر «$NAME_IN» (الباقين ما يتأثرون)، ثم validate وreload"
     ask_hash; T=$(mktemp); sudo awk -v u="$NAME_IN" -v h="$HASH_IN" '$1 == u {print u, h; next} {print}' "$ADMINS" > "$T"
     apply_users "$T"; echo "تم. «$NAME_IN» يدخل بكلمة السر الجديدة."; exit 0 ;;
+  --rename-user)
+    if [ "$(users | wc -l)" -eq 1 ]; then old=$(users); echo "اسم المستخدم الحالي: $old"
+    else echo "المستخدمين: $(users | tr '\n' ' ')"; ask_name "   اسم المستخدم اللي تبي تغيّره: "; old=$NAME_IN; fi
+    users | grep -qxF "$old" || { echo "   «$old» مو موجود."; exit 1; }
+    ask_name "   الاسم الجديد (حروف إنجليزية وأرقام): "
+    [ "$NAME_IN" != "$old" ] || { echo "   نفس الاسم — ما تغيّر شي."; exit 0; }
+    users | grep -qxF "$NAME_IN" && { echo "   «$NAME_IN» موجود من قبل — اختر اسم ثاني."; exit 1; }
+    ask "غيّر اسم المستخدم «$old» إلى «$NAME_IN» (كلمة السر نفسها، والباقين ما يتأثرون)، ثم validate وreload"
+    T=$(mktemp); sudo awk -v o="$old" -v n="$NAME_IN" '$1 == o {print n, $2; next} {print}' "$ADMINS" > "$T"
+    apply_users "$T"; echo "تم. ادخل الحين باسم «$NAME_IN» وبنفس كلمة السر (إذا المتصفح يطلب الدخول مرة ثانية، هذا طبيعي)."; exit 0 ;;
 esac
 
 # ---------- checks first (read only) ----------
