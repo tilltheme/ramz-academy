@@ -1,6 +1,6 @@
 /* أكاديمية رمـز — shared site styles (Alan Sans only; tokens from ramz-weekly/BRAND.md) */
 @import url("fonts/alan-sans.css");
-  :root { --paper: #F2EFE8; --ink: #141413; --ink-top: #262624; --ink-2: #232321; --ink-3: #2E2E2B; --muted: #78746B; --paper-muted: rgba(242,239,232,.62); --paper-line: rgba(242,239,232,.14); --sand: #E5DFD3; --signal: #FF5A1F; --line: rgba(20,20,19,.12); }
+  :root { --paper: #F2EFE8; --ink: #141413; --ink-top: #262624; --ink-2: #232321; --ink-3: #2E2E2B; --muted: #66625A; --paper-muted: rgba(242,239,232,.62); --paper-line: rgba(242,239,232,.14); --sand: #E5DFD3; --signal: #FF5A1F; --line: rgba(20,20,19,.12); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; scroll-padding-top: 24px; }
   body { font-family: 'Alan Sans'; background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 19px; line-height: 1.85; font-weight: 450; overflow-x: hidden; }
@@ -579,7 +579,7 @@
 /* footer */
 .site-foot { margin: 96px 0 40px; }
 .fgrid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 34px; padding: 54px 56px 30px; }
-.fcol h4 { font-size: 15px; font-weight: 800; color: var(--signal); margin-bottom: 12px; }
+.fcol h3, .fcol h4 { font-size: 15px; font-weight: 800; color: var(--signal); margin-bottom: 12px; }
 .fcol a { display: block; font-size: 16px; font-weight: 700; color: var(--paper-muted); padding: 5px 0; }
 .fcol a:hover { color: var(--paper); }
 .fbrand .brand .ar { color: var(--paper); }
@@ -768,3 +768,28 @@
 #learnList .tile { flex-direction: row; align-items: center; gap: 16px; padding: 18px 20px; }
 #learnList .tile .ic { width: 44px; height: 44px; border-radius: 14px; flex: none; }
 @media (max-width: 860px) { #learnList { gap: 8px; } #learnList .tile { padding: 14px 16px; border-radius: 20px; } #learnList .tile .tt { font-size: 17px; } }
+
+/* ---------- usability pass (1 Dec 2026): keyboard focus, tap targets, the phone table of contents ---------- */
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 6px; }
+.btn:focus-visible, .chip:focus-visible, .q-memo:focus-visible, .done-btn:focus-visible, .gate-toast a:focus-visible { border-radius: 999px; }
+/* tap targets of 44px or more, looking the same */
+.crumbs { margin: -14px 0 8px; }
+.crumbs a { display: inline-block; padding: 8px 0; }
+.fcol a { padding: 7px 0; }
+.seg button { min-height: 44px; min-width: 44px; }
+.q-memo { position: relative; }
+.q-memo::after { content: ""; position: absolute; inset: -4px 0; }
+.q-dots { gap: 0; }
+.q-dots button, .q-dots button.on { width: auto; min-width: 26px; height: 44px; padding: 0 6px; border-radius: 0; background: none; display: grid; place-items: center; }
+.q-dots button::before { content: ""; display: block; width: 10px; height: 10px; border-radius: 5px; background: rgba(20,20,19,.18); transition: width .3s, background .3s; }
+.q-dots button.on::before { width: 30px; background: var(--signal); }
+/* the reading page on phones: «المواضيع» in the sticky progress bar opens the topics */
+.toc-toggle { display: none; }
+@media (max-width: 1080px) {
+  html { scroll-padding-top: 96px; }
+  .aside .pt { align-items: center; gap: 10px; }
+  .toc-toggle { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; min-height: 44px; margin-block: -12px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--paper); background: var(--ink-3); }
+  .toc-toggle svg { color: var(--signal); transition: transform .2s; }
+  .aside.toc-open .toc-toggle svg { transform: rotate(180deg); }
+  .aside.toc-open .toc { display: block; max-height: 60vh; overflow-y: auto; margin-top: 12px; }
+}

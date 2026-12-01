@@ -36,7 +36,7 @@ window.Site = (function () {
     const R = root(), l = latest(), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['team', 'من نحن', R + 'index.html#team']];
     el.className = 'top';
     el.innerHTML = `<a class="brand" href="${R}index.html" id="top"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
-      <nav class="nav">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
+      <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
       ${l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
     if (window.Resume) Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
   };
@@ -47,9 +47,9 @@ window.Site = (function () {
     el.innerHTML = `<div class="fgrid on-dark">
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
           <p>مبادرة تعليمية من رمـز لأتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
-        <div class="fcol"><h4>الأكاديمية</h4><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a></div>
-        <div class="fcol"><h4>المذكرات</h4><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
-        <div class="fcol"><h4>تابعنا</h4>${follow}</div>` : ''}
+        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a></div>
+        <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
+        <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
       <div class="fbottom on-dark"><span>© أكاديمية رمـز</span><span>مبادرة تعليمية من رمـز لأتمتة الأعمال</span></div>`;
   };

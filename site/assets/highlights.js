@@ -28,7 +28,7 @@ window.Highlights = (function () {
   .hl-ui{font-family:'Alan Sans';direction:rtl}
   .hl-bar{position:fixed;z-index:80;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:#141413;color:#F2EFE8;box-shadow:0 16px 32px -12px rgba(0,0,0,.55);opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .15s,transform .15s}
   .hl-bar.on{opacity:1;pointer-events:auto;transform:none}
-  .hl-bar button{display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;background:transparent;color:#F2EFE8;font:800 14px/1 'Alan Sans';padding:9px 12px 10px;border-radius:999px}
+  .hl-bar button{display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;background:transparent;color:#F2EFE8;font:800 14px/1 'Alan Sans';padding:9px 12px 10px;border-radius:999px;min-height:44px}
   .hl-bar button:hover{background:#2E2E2B}
   .hl-bar button svg{color:#FF5A1F}
   .hl-dot{width:22px;height:22px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 2px rgba(242,239,232,.25)}
@@ -37,8 +37,8 @@ window.Highlights = (function () {
   .hl-back.on{opacity:1;pointer-events:auto}
   .hl-sheet{width:min(560px,100%);max-height:min(78vh,720px);overflow:auto;background:#F2EFE8;color:#141413;border-radius:30px;padding:24px 24px 20px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
   .hl-sheet h3{font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.25}
-  .hl-sheet h3 small{font-size:14px;font-weight:700;color:#78746B;margin-right:8px}
-  .hl-sheet .x{background:none;border:0;cursor:pointer;color:#78746B;padding:6px}
+  .hl-sheet h3 small{font-size:14px;font-weight:700;color:#66625A;margin-right:8px}
+  .hl-sheet .x{background:none;border:0;cursor:pointer;color:#66625A;padding:6px}
   .hl-q{margin-top:14px;border-right:4px solid #FF5A1F;padding:4px 14px 4px 0;font-size:17px;font-weight:600;line-height:1.75}
   .hl-q.y{border-color:#F4C743}
   .hl-ta{width:100%;margin-top:14px;border:0;border-radius:18px;background:#E5DFD3;padding:14px 16px;font:500 16px/1.7 'Alan Sans';color:#141413;resize:vertical;min-height:96px;outline:none;direction:rtl}
@@ -48,7 +48,7 @@ window.Highlights = (function () {
   .hl-btn svg{color:#FF5A1F}
   .hl-btn.ink{background:#141413;color:#F2EFE8}
   .hl-btn.sig{background:#FF5A1F;color:#141413}.hl-btn.sig svg{color:#141413}
-  .hl-btn.ghost{background:transparent;color:#78746B}
+  .hl-btn.ghost{background:transparent;color:#66625A}
   .hl-pick{display:flex;gap:8px;margin-inline-start:auto}
   .hl-pick button{width:34px;height:34px;border-radius:50%;border:0;cursor:pointer}
   .hl-pick button.o{background:#FF7A45}.hl-pick button.y{background:#F4C743}
@@ -57,8 +57,8 @@ window.Highlights = (function () {
   .hl-item .hl-iq{border-right:4px solid #FF5A1F;padding-right:10px;font-size:15.5px;font-weight:600;line-height:1.65}
   .hl-item.y .hl-iq{border-color:#F4C743}
   .hl-item .hl-in{grid-column:1/-1;font-size:14.5px;font-weight:700;color:#3B3A36;background:#F2EFE8;border-radius:12px;padding:8px 12px;line-height:1.6}
-  .hl-item .gone{grid-column:1/-1;font-size:13px;color:#78746B;font-weight:700}
-  .hl-empty{margin-top:14px;font-size:16px;color:#78746B;font-weight:600;line-height:1.8}
+  .hl-item .gone{grid-column:1/-1;font-size:13px;color:#66625A;font-weight:700}
+  .hl-empty{margin-top:14px;font-size:16px;color:#66625A;font-weight:600;line-height:1.8}
   .hl-fab{position:fixed;left:22px;bottom:84px;z-index:60;display:inline-flex;align-items:center;gap:10px;padding:12px 18px 14px;border-radius:999px;background:#F2EFE8;color:#141413;font:800 15px/1 'Alan Sans';border:0;cursor:pointer;box-shadow:0 14px 30px -14px rgba(0,0,0,.45),inset 0 0 0 2px rgba(20,20,19,.12);direction:rtl}
   .hl-fab b{background:#FF5A1F;color:#141413;border-radius:999px;padding:4px 8px 5px;font-size:13px}
   .hl-fab.hide{display:none}
@@ -178,7 +178,7 @@ window.Highlights = (function () {
         <div style="display:flex;gap:4px">${h.missing ? '' : `<button class="hl-btn" data-go="${h.id}" style="padding:9px 14px 11px">${icon('go')}اذهب</button>`}<button class="hl-btn ghost" data-note="${h.id}" aria-label="ملاحظة" style="padding:9px">${icon('note')}</button></div>
         ${h.note ? `<div class="hl-in">${esc(h.note)}</div>` : ''}${h.missing ? '<div class="gone">هذا السطر مو موجود في هذه النسخة</div>' : ''}</div>`).join('')
         : `<p class="hl-empty">حدّد أي سطر في المذكرة واختر «ظلّل»، أو أضف عليه ملاحظة. تنحفظ هنا على جهازك.</p>`}
-      ${items.length && cfg.share ? `<div class="hl-row"><button class="hl-btn sig" data-share>${icon('send')}انقلها لجهاز ثاني</button><span style="font-size:14px;color:#78746B;font-weight:600">تنتقل مع رابط مكانك</span></div>` : ''}`);
+      ${items.length && cfg.share ? `<div class="hl-row"><button class="hl-btn sig" data-share>${icon('send')}انقلها لجهاز ثاني</button><span style="font-size:14px;color:#66625A;font-weight:600">تنتقل مع رابط مكانك</span></div>` : ''}`);
     s.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { closeSheet(); goTo(b.dataset.go); }));
     s.querySelectorAll('[data-note]').forEach((b) => b.addEventListener('click', () => openNote(b.dataset.note)));
     const sh = s.querySelector('[data-share]'); if (sh) sh.addEventListener('click', () => { closeSheet(); cfg.share(); });

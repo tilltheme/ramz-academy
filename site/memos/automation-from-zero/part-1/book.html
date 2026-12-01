@@ -22,7 +22,7 @@
 <meta name="author" content="مهجه الصبحي">
 <link rel="stylesheet" href="../../../assets/fonts/alan-sans.css">
 <style>
-  :root { --paper: #F2EFE8; --ink: #141413; --ink-2: #232321; --ink-3: #2E2E2B; --muted: #78746B; --paper-muted: rgba(242,239,232,.62); --paper-line: rgba(242,239,232,.14); --sand: #E5DFD3; --signal: #FF5A1F; --line: rgba(20,20,19,.12); --pw: 210mm; --ph: 297mm; }
+  :root { --paper: #F2EFE8; --ink: #141413; --ink-2: #232321; --ink-3: #2E2E2B; --muted: #66625A; --paper-muted: rgba(242,239,232,.62); --paper-line: rgba(242,239,232,.14); --sand: #E5DFD3; --signal: #FF5A1F; --line: rgba(20,20,19,.12); --pw: 210mm; --ph: 297mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body { font-family: 'Alan Sans'; color: var(--ink); -webkit-font-smoothing: antialiased; background: #1B1B1A; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -298,6 +298,7 @@
   .bbtn.signal svg { color: var(--ink); }
   .bbtn:hover { background: rgba(242,239,232,.14); }
   .bbtn.signal:hover { background: #FF7A45; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
   .stage-wrap { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; }
   .scaler { position: absolute; left: 50%; top: calc(50% - 12px); transform-origin: 0 0; }
   .book { position: relative; perspective: 3200px; transition: transform .7s cubic-bezier(.3,.1,.2,1); }
@@ -329,9 +330,15 @@
     /* phones: the toolbar turns into icons so it fits the screen (text stays for screen readers) */
     .bar .brand { font-size: 0; gap: 0; }
     .bar .act { gap: 4px; }
-    .bbtn { font-size: 0; gap: 0; width: 38px; height: 38px; padding: 0; justify-content: center; position: relative; }
+    .bbtn { font-size: 0; gap: 0; width: 44px; height: 44px; padding: 0; justify-content: center; position: relative; }
     .bbtn #hlCount { position: absolute; top: -4px; left: -4px; }
     .nav .count { min-width: 0; }
+  }
+  /* the narrowest phones (280–340px): six 44px buttons and the mark don't fit — the mark is on the cover anyway */
+  @media (max-width: 340px) {
+    .bar .brand { display: none; }
+    .bar .act { gap: 2px; margin-inline: auto; }
+    .bbtn { width: 40px; }
   }
 
   /* ================= print / save as PDF: just the sheets ================= */
@@ -353,14 +360,14 @@
   <header class="bar">
     <a class="brand" href="../../../index.html"><img src="../../../assets/brand/ramz-mark-orange.png" alt="رمـز">أكاديمية رمـز<small>أتمتة الأعمال من الصفر · الجزء الأول</small></a>
     <div class="act">
-      <a class="bbtn" href="../index.html"><i data-ic="home"></i><span class="t-long">صفحة المذكرة</span></a><a class="bbtn" href="index.html"><i data-ic="book"></i><span class="t-long">اقرأ في الموقع</span></a>
-      <a class="bbtn" href="automation-from-zero-part-1.pdf" download><i data-ic="down"></i><span class="t-long">حمّل</span> PDF</a>
-      <button class="bbtn" id="hlBtn"><i data-ic="pen"></i><span class="t-long">تظليلاتي</span><b id="hlCount" style="background:var(--signal);color:var(--ink);border-radius:999px;padding:3px 8px 4px;font-size:12px;display:none"></b></button>
-      <button class="bbtn" id="saveBtn"><i data-ic="bookmark"></i><span class="t-long">احفظ مكاني</span></button>
+      <a class="bbtn" href="../index.html" aria-label="صفحة المذكرة"><i data-ic="home"></i><span class="t-long">صفحة المذكرة</span></a><a class="bbtn" href="index.html" aria-label="اقرأ في الموقع"><i data-ic="book"></i><span class="t-long">اقرأ في الموقع</span></a>
+      <a class="bbtn" href="automation-from-zero-part-1.pdf" download aria-label="حمّل PDF"><i data-ic="down"></i><span class="t-long">حمّل</span> PDF</a>
+      <button class="bbtn" id="hlBtn" aria-label="تظليلاتي"><i data-ic="pen"></i><span class="t-long">تظليلاتي</span><b id="hlCount" style="background:var(--signal);color:var(--ink);border-radius:999px;padding:3px 8px 4px;font-size:12px;display:none"></b></button>
+      <button class="bbtn" id="saveBtn" aria-label="احفظ مكاني"><i data-ic="bookmark"></i><span class="t-long">احفظ مكاني</span></button>
       <button class="bbtn signal" id="print"><i data-ic="print"></i>اطبع<span class="t-long"> / احفظ PDF</span></button>
     </div>
   </header>
-  <div class="stage-wrap" id="stageWrap">
+  <main class="stage-wrap" id="stageWrap">
     <div class="scaler" id="scaler">
       <div class="book" id="book">
         <div class="slot r" id="slotR"></div>
@@ -369,8 +376,8 @@
       </div>
     </div>
     <div class="hint">اضغط على الصفحة اليسرى أو اسحبها لتقلب · الأسهم في لوحة المفاتيح تشتغل بعد</div>
-  </div>
-  <nav class="nav">
+  </main>
+  <nav class="nav" aria-label="تقليب الصفحات">
     <button class="rd prev" id="prev" aria-label="الصفحة السابقة"><i data-ic="arrow"></i></button>
     <span class="count" id="count"></span>
     <input type="range" id="jump" min="0" value="0" aria-label="انتقل إلى صفحة">

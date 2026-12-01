@@ -23,11 +23,11 @@ window.Resume = (function () {
   .rz-banner .ic{width:44px;height:44px;border-radius:14px;background:#141413;color:#FF5A1F;display:grid;place-items:center;flex:none}
   .rz-banner .tx{flex:1;min-width:0;line-height:1.45}
   .rz-banner .tx b{display:block;font-size:16px;font-weight:800;color:#141413}
-  .rz-banner .tx span{font-size:14.5px;font-weight:600;color:#78746B}
+  .rz-banner .tx span{font-size:14.5px;font-weight:600;color:#66625A}
   .rz-btn{display:inline-flex;align-items:center;gap:9px;padding:11px 18px 13px;border-radius:999px;font:800 15px/1 'Alan Sans';border:0;cursor:pointer;text-decoration:none;white-space:nowrap}
   .rz-btn.ink{background:#141413;color:#F2EFE8}.rz-btn.ink svg{color:#FF5A1F}
   .rz-btn.sig{background:#FF5A1F;color:#141413}
-  .rz-btn.ghost{background:transparent;color:#78746B;padding:10px}
+  .rz-btn.ghost{background:transparent;color:#66625A;padding:10px}
   .rz-fab{position:fixed;left:22px;bottom:22px;z-index:60;display:inline-flex;align-items:center;gap:10px;padding:13px 20px 15px;border-radius:999px;background:#141413;color:#F2EFE8;font:800 15px/1 'Alan Sans';border:0;cursor:pointer;box-shadow:0 18px 36px -14px rgba(0,0,0,.55);transition:transform .2s,opacity .3s}
   .rz-fab svg{color:#FF5A1F}.rz-fab:hover{transform:translateY(-2px)}.rz-fab.hide{opacity:0;pointer-events:none;transform:translateY(10px)}
   .rz-back{position:fixed;inset:0;z-index:70;background:rgba(20,20,19,.45);display:flex;align-items:flex-end;justify-content:center;padding:18px;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -35,14 +35,14 @@ window.Resume = (function () {
   .rz-sheet{width:min(540px,100%);background:#F2EFE8;border-radius:30px;padding:26px 26px 22px;font-family:'Alan Sans';direction:rtl;color:#141413;transform:translateY(20px);transition:transform .25s;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
   .rz-back.on .rz-sheet{transform:none}
   .rz-sheet h3{font-size:26px;font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .rz-sheet h3 button{background:none;border:0;cursor:pointer;color:#78746B;padding:6px}
+  .rz-sheet h3 button{background:none;border:0;cursor:pointer;color:#66625A;padding:6px}
   .rz-at{background:#141413;color:#F2EFE8;border-radius:20px;padding:14px 18px;margin-top:14px;line-height:1.5}
   .rz-at small{display:block;font-size:12.5px;font-weight:800;color:#FF5A1F}
   .rz-at b{font-size:18px;font-weight:800}
   .rz-at span{display:block;font-size:14px;font-weight:600;color:rgba(242,239,232,.62)}
-  .rz-ok{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;color:#78746B;margin-top:12px}
+  .rz-ok{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:700;color:#66625A;margin-top:12px}
   .rz-ok svg{color:#FF5A1F}
-  .rz-h{font-size:14px;font-weight:800;color:#78746B;margin:18px 0 8px}
+  .rz-h{font-size:14px;font-weight:800;color:#66625A;margin:18px 0 8px}
   .rz-row{display:flex;flex-wrap:wrap;gap:8px}
   .rz-row .rz-btn{background:#E5DFD3;color:#141413}.rz-row .rz-btn svg{color:#FF5A1F}
   .rz-row .rz-btn.done{background:#FF5A1F}.rz-row .rz-btn.done svg{color:#141413}
