@@ -16,7 +16,23 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; NAME=academy.ramz.net.sa; PORT=8740
 CF=/etc/caddy/Caddyfile; SITE=/etc/caddy/academy.caddy; SNIP=/etc/caddy/academy-subscribe.caddy
 APP=/opt/academy-subscribe/app.py; UNIT=/etc/systemd/system/academy-subscribe.service; TOKEN=/etc/academy-subscribe/admin-token
 LINE="	import $SNIP"
-ask() { echo; echo "── $1"; read -r -p "   موافق؟ اكتب y للتنفيذ، أي شي ثاني يوقف: " a; a=$(printf %s "$a" | tr -d "\r[:space:]" | tr A-Z a-z); { [ "$a" = y ] || [ "$a" = yes ]; } || { echo "   وقفنا بطلبك. ما تغيّر شي بعد هذي الخطوة."; exit 0; }; }
+# yes/no from a web terminal (Workbench): «y»، «yes»، «نعم»، أو «غ» (حرف y على لوحة عربية) = نعم · «n»، «no»، «لا» = لا.
+# Hidden characters from the terminal or a paste are ignored; anything unclear is asked again, showing what came in.
+answer() { python3 -c 'import re,sys; a=re.sub(r"\x1b\[[0-9;]*[~A-Za-z]","",sys.argv[1]); a=re.sub(r"[^A-Za-z\u0621-\u064a]","",a).lower(); print("yes" if a in ("y","yes","غ","نعم") else "no" if a in ("n","no","لا","ل") else "?")' "$1"; }
+ask() {
+  echo; echo "── $1"
+  if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi   # drop anything left over from the pasted command
+  local a n=0
+  while :; do
+    read -r -p "   موافق؟ اكتب y ثم Enter للتنفيذ، أو n للإيقاف: " a || a=""
+    case "$(answer "$a")" in
+      yes) return 0 ;;
+      no)  echo "   وقفنا بطلبك. ما تغيّر شي بعد هذي الخطوة."; exit 0 ;;
+      *)   n=$((n + 1)); [ "$n" -ge 3 ] && { echo "   ما فهمنا الإجابة — وقفنا بدون تغيير."; exit 0; }
+           echo "   ما فهمنا الإجابة (وصلنا: $(printf %q "$a")). اكتب حرف y بس ثم Enter." ;;
+    esac
+  done
+}
 reload_or_undo() {   # $1 = the file we just changed, $2 = its backup ("" = it did not exist): validate, reload — undo on any failure
   if ! sudo caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1; then
     if [ -n "$2" ]; then sudo cp -a "$2" "$1"; else sudo rm -f "$1"; fi; echo "   validate فشل — رجّعنا $1 كما كان، وما سوينا reload."; exit 1; fi
@@ -26,8 +42,12 @@ reload_or_undo() {   # $1 = the file we just changed, $2 = its backup ("" = it d
 }
 write_snippet() {    # asks the owner for a user name and a password (typed twice, hidden), writes $SNIP from the template
   local user hash
-  read -r -p "   اسم المستخدم لصفحة الإدارة (حروف إنجليزية وأرقام، مثلًا ramz): " user; user=$(printf %s "$user" | tr -d "\r[:space:]")
-  [[ "$user" =~ ^[A-Za-z0-9._-]{3,32}$ ]] || { echo "   اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم — وقفنا."; exit 1; }
+  for _ in 1 2 3; do
+    read -r -p "   اسم المستخدم لصفحة الإدارة (حروف إنجليزية وأرقام، مثلًا ramz): " user || user=""; user=$(printf %s "$user" | tr -d "\r[:space:]")
+    [[ "$user" =~ ^[A-Za-z0-9._-]{3,32}$ ]] && break
+    echo "   اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم (لو لوحة المفاتيح عربي، حوّلها إنجليزي)."; user=""
+  done
+  [ -n "$user" ] || { echo "   ما انكتب اسم مستخدم صالح — وقفنا بدون تغيير على Caddy."; exit 1; }
   echo "   الحين اكتب كلمة السر مرتين (ما تظهر وأنت تكتب). خلها 12 حرف أو أكثر."
   hash=$(caddy hash-password) || { echo "   ما انكتبت كلمة السر — وقفنا."; exit 1; }
   [[ "$hash" == \$2* ]] || { echo "   ما قدرنا نجهّز كلمة السر — وقفنا."; exit 1; }
