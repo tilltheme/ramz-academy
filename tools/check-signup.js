@@ -9,9 +9,9 @@ const TMPD = fs.mkdtempSync(path.join(os.tmpdir(), 'signup-')), DB = path.join(T
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.xml': 'application/xml' };
 let apiUp = true;
 const server = http.createServer((req, res) => {
-  if (req.url.startsWith('/api/') || req.url.startsWith('/admin')) {   // like Caddy: /api/subscribe, and /admin + /api/admin/* after a password (signed in as «sara»)
+  if (req.url.startsWith('/api/') || req.url.startsWith('/admin')) {   // like Caddy: /api/subscribe, and /admin + /api/admin/* with the internal token added
     if (!apiUp) { res.writeHead(502); return res.end(); }
-    const up = http.request({ host: '127.0.0.1', port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, 'x-forwarded-for': '203.0.113.' + (Math.random() * 200 | 0), ...(/^\/(admin|api\/admin\/)/.test(req.url) ? { 'x-academy-admin': TOKEN, 'x-academy-user': 'sara' } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const up = http.request({ host: '127.0.0.1', port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, 'x-forwarded-for': '203.0.113.' + (Math.random() * 200 | 0), ...(/^\/(admin|api\/admin\/)/.test(req.url) ? { 'x-academy-admin': TOKEN } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on('error', () => { res.writeHead(502); res.end(); }); return req.pipe(up);
   }
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html';
@@ -48,15 +48,44 @@ server.listen(0, async () => {
   ok(/حدّثنا بياناتك يا سارة/.test(await text('.su-done b')), 'same phone again: updated, not doubled');
   ok((execFileSync('python3', ['-I', APP, 'stats', '--db', DB]).toString().match(/المسجّلين: (\d+)/) || [])[1] === '1', 'one person in the list');
 
-  // the admin page (the test server plays Caddy here: password given, token and user name added)
-  await p.goto(B + '/admin/'); await p.waitForSelector('.row');
+  // the admin page (the test server plays Caddy here: it adds the token). The first owner's way in: a one-time link from the server
+  const codeOf = (l) => l.trim().split('#join=')[1];
+  const link = execFileSync('python3', ['-I', APP, 'owner-link', '--db', DB, '--name', 'mahdi']).toString();
+  await p.goto(B + '/admin/'); await p.waitForSelector('#fLogin', { state: 'visible' });
+  ok(!(await p.isVisible('#list')) && !(await p.isVisible('#acts')), 'admin: signed out → only the sign-in form');
+  await p.fill('#lName', 'mahdi'); await p.fill('#lPass', 'wrong-password-1'); await p.click('#fLogin .btn');
+  await p.waitForFunction(() => document.querySelector('#lErr').textContent.length > 0);
+  ok(/غلط/.test(await text('#lErr')), 'admin: a wrong password says so');
+  await p.goto('about:blank'); await p.goto(B + '/admin/#join=' + codeOf(link)); await p.waitForSelector('#jPass', { state: 'visible' });
+  ok(await p.inputValue('#jUser') === 'mahdi' && /أهلًا/.test(await text('#jTitle')) && !/join=/.test(p.url()), 'one-time link: welcome by user name, and the code leaves the address bar');
+  await p.fill('#jPass', 'short'); await p.click('#jBtn'); ok(/12 حرف/.test(await text('#jErr')), 'one-time link: a short password is refused');
+  await p.fill('#jPass', 'Owner-Pass-2026!'); await p.fill('#jPass2', 'Owner-Pass-2026!'); await p.click('#jBtn'); await p.waitForSelector('.row');
   ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href="https://wa.me/966501234567"]').count() === 1, 'admin: the person, the number and a WhatsApp button');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('a[href="/api/admin/export.csv"]')]);
   ok(/^academy-subscribers-\d{8}\.csv$/.test(dl.suggestedFilename()), 'admin: «حمّل Excel» downloads the list');
   p.once('dialog', (d) => d.accept()); await p.click('.row .del'); await p.waitForSelector('.empty');
   ok(/ما سجّل أحد/.test(await text('#list')), 'admin: «حذف» removes the person');
-  await p.waitForFunction(() => document.querySelectorAll('#log li').length === 2);
-  ok(/sara/.test(await text('#me')) && /^sara · حذف \+96650•••4567/.test(await text('#log li')) && /^sara · حمّل Excel \(1 مسجّل\)/.test(await text('#log li:nth-child(2)')), 'admin: who is signed in, and the log (who removed / downloaded what, number masked)');
+  await p.waitForFunction(() => /حذف/.test((document.querySelector('#log li') || {}).textContent || ''));
+  ok(/mahdi/.test(await text('#me')) && /مالك/.test(await text('#me')) && /^mahdi · حذف \+96650•••4567/.test(await text('#log li')) && /^mahdi · حمّل Excel \(1 مسجّل\)/.test(await text('#log li:nth-child(2)')), 'admin: who is signed in (owner), and the log (who removed / downloaded what, number masked)');
+  // the team: the owner invites a member, who opens the link on her own phone and chooses her password
+  ok(await p.isVisible('#team') && !(await p.isDisabled('#rOwner input')), 'owner: sees «الفريق», and can still add the second owner');
+  await p.fill('#iName', 'Sara'); await p.click('#fInv .btn'); await p.waitForSelector('#nl', { state: 'visible' });
+  const inv = await text('#nlL');
+  await p.waitForFunction(() => /دعوة عضو بانتظار/.test(document.querySelector('#tList').textContent));
+  ok(/#join=/.test(inv) && /sara/.test(await text('#nlT')), 'owner: «أنشئ رابط دعوة» → a one-time link, and «sara» waits in the team');
+  const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), q = await ctx2.newPage(); q.on('pageerror', (e) => errs.push(e.message));
+  await q.goto(B + '/admin/#join=' + codeOf(inv)); await q.waitForSelector('#jPass', { state: 'visible' });
+  await q.fill('#jPass', 'Sara-Strong-123'); await q.fill('#jPass2', 'Sara-Strong-123'); await q.click('#jBtn'); await q.waitForSelector('#vMain', { state: 'visible' });
+  ok(/sara/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')), 'member: signed in with her own password, no «الفريق»');
+  await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
+  await q.fill('#lName', 'sara'); await q.fill('#lPass', 'Sara-Strong-123'); await q.click('#fLogin .btn'); await q.waitForSelector('#vMain', { state: 'visible' });
+  ok(true, 'member: «خروج», then back in with her name and password');
+  await p.click('#reload'); await p.waitForSelector('[data-a="remove-user"][data-n="sara"]');
+  p.once('dialog', (d) => d.accept()); await p.click('[data-a="remove-user"][data-n="sara"]');
+  await p.waitForFunction(() => !document.querySelector('[data-n="sara"]'));
+  await q.click('#reload'); await q.waitForSelector('#fLogin', { state: 'visible', timeout: 5000 });
+  ok(true, 'owner removes her: she is out at once');
+  await ctx2.close();
   const direct = await new Promise((r) => http.get({ host: '127.0.0.1', port: API_PORT, path: '/api/admin/list' }, (res) => r(res.statusCode)));
   ok(direct === 404, 'admin: closed without the token (going around Caddy gets nothing)');
 
