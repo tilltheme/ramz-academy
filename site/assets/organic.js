@@ -124,5 +124,49 @@ window.RamzOrganic = {
   mirror(pts, W) { return pts.map(([x, y, d]) => [W - x, y, d]).reverse(); },
 
   // Closing slide: the cover's mirror image — the path ends here
-  closingPts(W, H) { return this.mirror(this.coverPts(W, H), W); }
+  closingPts(W, H) { return this.mirror(this.coverPts(W, H), W); },
+
+  // Chapter 1's opener picture (the cover keeps the dominoes): «من المهمة المتكررة إلى الأتمتة», read right to left —
+  // the same task piled up again and again → a flowline through the chart pieces the chapter teaches (process, decision,
+  // process) → one orange result with a check. Same build as the dominoes: soft blocks, a darker side, a glowing line.
+  // Returns the inside of an <svg viewBox="0 0 VW VH"> (ids start with «fa»). No text: an SVG picture can't use Alan Sans.
+  flowArt(VW, VH) {
+    const rr = (x, y, w, h, r) => this.smoothPoly([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]], 0.42);
+    const dia = (cx, cy, w, h, r) => this.smoothPoly([[cx, cy - h / 2, r], [cx + w / 2, cy, r], [cx, cy + h / 2, r], [cx - w / 2, cy, r]], 0.42);
+    const u = VH / 210, base = VH - 24 * u;
+    let g = `<defs><linearGradient id="fag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A37"/><stop offset="1" stop-color="#242422"/></linearGradient>
+      <linearGradient id="fao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient>
+      <filter id="faw" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+    const block = (d, side, lit) => `<path d="${side}" fill="${lit ? '#B8401A' : '#1B1B1A'}"/><path d="${d}" fill="url(#${lit ? 'fao' : 'fag'})"/>`;
+    // the result (left): one orange block with a check
+    const RW = 118 * u, RH = 112 * u, rx = 30 * u, ry = base - RH, rs = RW * 0.12;
+    // the pile of the same task (right): three cards, each a little further back
+    const CW = 96 * u, CH = 118 * u, cx0 = VW - 30 * u - CW;
+    // the flowline from the pile to the result, low and calm
+    const y0 = base - 52 * u, y1 = base - RH * 0.5;
+    const line = `M${cx0 - 4 * u},${y0} C${VW * 0.62},${y0 + 10 * u} ${VW * 0.42},${y1 - 14 * u} ${rx + RW + 6 * u},${y1}`;
+    g += `<path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="8" opacity=".45" filter="url(#faw)"/><path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`;
+    for (let i = 2; i >= 0; i--) {
+      const x = cx0 - i * 14 * u, y = base - CH - 6 * u - i * 11 * u, r = CW * 0.16, side = CW * 0.1;   // the back cards peek out above, to the left
+      g += block(rr(x, y, CW, CH, r), rr(x - side, y + side * .5, CW, CH, r), false);
+      if (i === 0) {                                  // the front card: lines of «the same work», and the repeat sign
+        for (let k = 0; k < 3; k++) g += `<path d="${rr(x + CW * .16, y + CH * (.46 + k * .14), CW * (k === 2 ? .42 : .68), CH * .05, CH * .025)}" fill="#fff" opacity=".1"/>`;
+        const ox = x + CW / 2, oy = y + CH * .25, R = CW * .15;
+        g += `<path d="M${ox + R},${oy} A${R},${R} 0 1 1 ${ox + R * .2},${oy - R * .98}" fill="none" stroke="#FF5A1F" stroke-width="${4 * u}" stroke-linecap="round"/>
+          <path d="M${ox + R * .2 - 1 * u},${oy - R * 1.45} L${ox + R * .2 + 7 * u},${oy - R * .98} L${ox + R * .2 - 1 * u},${oy - R * .5}" fill="none" stroke="#FF5A1F" stroke-width="${4 * u}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+    }
+    // the chart pieces on the line: process, decision (orange, as in the memo's symbols table), process
+    const at = (t) => { const P = [[cx0 - 4 * u, y0], [VW * 0.62, y0 + 10 * u], [VW * 0.42, y1 - 14 * u], [rx + RW + 6 * u, y1]], m = 1 - t;
+      return [0, 1].map((k) => m * m * m * P[0][k] + 3 * m * m * t * P[1][k] + 3 * m * t * t * P[2][k] + t * t * t * P[3][k]); };
+    [[.24, 'rect'], [.5, 'dia'], [.76, 'rect']].forEach(([t, k]) => {
+      const [x, y] = at(t);
+      if (k === 'rect') { const w = 62 * u, h = 38 * u, r = 11 * u, sd = 6 * u; g += block(rr(x - w / 2, y - h / 2, w, h, r), rr(x - w / 2 - sd, y - h / 2 + sd * .5, w, h, r), false) + `<path d="${rr(x - w * .3, y - h * .08, w * .6, h * .16, h * .08)}" fill="#fff" opacity=".1"/>`; }
+      else { const w = 58 * u, h = 58 * u, r = 9 * u, sd = 6 * u; g += block(dia(x, y, w, h, r), dia(x - sd, y + sd * .5, w, h, r), true); }
+    });
+    g += block(rr(rx, ry, RW, RH, RW * .26), rr(rx - rs, ry + rs * .5, RW, RH, RW * .26), true);
+    g += `<path d="${rr(rx + RW * .14, ry + RH * .08, RW * .72, RH * .07, RH * .035)}" fill="#fff" opacity=".22"/>`;
+    g += `<path d="M${rx + RW * .3},${ry + RH * .56} L${rx + RW * .45},${ry + RH * .71} L${rx + RW * .72},${ry + RH * .4}" fill="none" stroke="#141413" stroke-width="${9 * u}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return g;
+  }
 };

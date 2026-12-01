@@ -486,7 +486,7 @@
           <li><span class="num">05</span>الفرق بين الأتمتة والذكاء الاصطناعي</li>
         </ol>
         <div class="op-quote"><small>عبارة الفصل</small>لا تنتظر أن تتغير الأشياء من حولك، كن أنت القطعة التي تبدأ التغيير.</div>
-        <div class="op-dom"><img data-dom="1" data-vb="600 210" alt=""></div>
+        <div class="op-dom"><img data-flow data-vb="600 210" alt=""></div>
       </div>
     </div>
   </section>
@@ -872,6 +872,9 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(g + '</svg>');
   };
   $$('img[data-dom]').forEach((im) => { const [w, h] = im.dataset.vb.split(' ').map(Number); im.src = dominoSVG(w, h, +im.dataset.dom); });
+  // chapter 1's opener: its own picture (the repeated task → the chart pieces → the result), so it doesn't repeat the cover
+  $$('img[data-flow]').forEach((im) => { const [w, h] = im.dataset.vb.split(' ').map(Number);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${window.RamzOrganic.flowArt(w, h)}</svg>`); });
 
   // ---------- the practice: its two sheets print on their own (book.html?practice → the practice PDF, offered once it opens);
   //            the book and the memo's PDF carry the locked page instead ----------

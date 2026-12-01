@@ -154,7 +154,7 @@
           <div class="op-body on-dark">
             <ol class="op-list" id="opList"></ol>
             <div class="op-quote"><small>عبارة الفصل</small>لا تنتظر أن تتغير الأشياء من حولك، كن أنت القطعة التي تبدأ التغيير.</div>
-            <div class="op-dom"><svg data-dom="1" viewBox="0 0 600 200" aria-hidden="true"></svg></div>
+            <div class="op-dom"><svg data-flow viewBox="0 0 600 200" aria-hidden="true"></svg></div>
           </div>
         </div>
 
@@ -697,6 +697,7 @@
   paintIcons();
   refreshFlow(); progress();
   $$('svg[data-dom]').forEach(domino);
+  $$('svg[data-flow]').forEach((s) => { const [, , w, h] = s.getAttribute('viewBox').split(' ').map(Number); s.innerHTML = window.RamzOrganic.flowArt(w, h); });   // chapter 1's own picture
   // ---------- «كمّل من حيث وقفت» ----------
   const ROOT = '../../../', HERE = 'memos/automation-from-zero/part-1/index.html';
   const PLACES = { ch1: 'بداية الفصل الأول' };
