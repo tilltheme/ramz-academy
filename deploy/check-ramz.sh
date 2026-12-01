@@ -6,10 +6,17 @@ cd ~/academy-deploy || { echo "شغّل 1-inventory.sh أولًا (يسجّل خ
 R=https://ramz.net.sa; bad=0
 chk() { if diff -q <(eval "$2") "$3" >/dev/null; then echo "OK   $1"; else echo "FAIL $1 — كان: $(cat "$3") · الحين: $(eval "$2")"; bad=1; fi; }
 chk "رمز — الرئيسية تفتح"        "curl -s -o /dev/null -w '%{http_code}\n' $R/"            base-home-code.txt
-chk "رمز — محتوى الرئيسية نفسه"  "curl -s $R/ | sha256sum"                                  base-home-hash.txt
+# Ramz's own content can change (their team updates it): then compare what Caddy serves with Ramz's app directly.
+# Same bytes = Caddy passes Ramz through untouched (not us); different = something between them changed (us → stop).
+now=$(curl -s $R/ | sha256sum)
+if [ "$now" = "$(cat base-home-hash.txt)" ]; then echo "OK   رمز — محتوى الرئيسية نفسه"
+elif [ "$now" = "$(curl -s -H 'Host: ramz.net.sa' http://127.0.0.1:4321/ | sha256sum)" ]; then
+  echo "OK   رمز — المحتوى تغيّر من تطبيق رمز نفسه، وCaddy يوصله كما هو (مو مننا)"
+  echo "     لتحديث البصمة المحفوظة: curl -s $R/ | sha256sum > ~/academy-deploy/base-home-hash.txt"
+else echo "FAIL رمز — الصفحة من خلال Caddy مختلفة عن تطبيق رمز مباشرة"; bad=1; fi
 chk "رمز — خادم الطلبات"          "curl -s -o /dev/null -w '%{http_code}\n' $R/api/requests" base-api-code.txt
 chk "رمز — www"                   "curl -s -o /dev/null -w '%{http_code}\n' https://www.ramz.net.sa/" base-www-code.txt
 if [ -n "${1:-}" ]; then
   if systemctl is-active --quiet "$1"; then echo "OK   خدمة رمز ($1) active"; else echo "FAIL خدمة رمز ($1) مو active"; bad=1; fi
 fi
-[ $bad = 0 ] && echo "رمز كما هو." || { echo "!! تغيّر شي في رمز: وقّف، وشغّل deploy/rollback.sh، وبلّغ المالك."; exit 1; }
+[ $bad = 0 ] && echo "رمز كما هو." || { echo "!! تغيّر شي في رمز: وقّف، وبلّغ المالك. التراجع على هذا الخادم (Caddy): bash deploy/caddy-rollback.sh"; exit 1; }
