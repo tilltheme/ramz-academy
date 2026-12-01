@@ -9,9 +9,9 @@ const TMPD = fs.mkdtempSync(path.join(os.tmpdir(), 'signup-')), DB = path.join(T
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.xml': 'application/xml' };
 let apiUp = true;
 const server = http.createServer((req, res) => {
-  if (req.url.startsWith('/api/') || req.url.startsWith('/admin')) {   // like Caddy: /api/subscribe, and /admin + /api/admin/* after the owner's password
+  if (req.url.startsWith('/api/') || req.url.startsWith('/admin')) {   // like Caddy: /api/subscribe, and /admin + /api/admin/* after a password (signed in as «sara»)
     if (!apiUp) { res.writeHead(502); return res.end(); }
-    const up = http.request({ host: '127.0.0.1', port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, 'x-forwarded-for': '203.0.113.' + (Math.random() * 200 | 0), ...(/^\/(admin|api\/admin\/)/.test(req.url) ? { 'x-academy-admin': TOKEN } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const up = http.request({ host: '127.0.0.1', port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, 'x-forwarded-for': '203.0.113.' + (Math.random() * 200 | 0), ...(/^\/(admin|api\/admin\/)/.test(req.url) ? { 'x-academy-admin': TOKEN, 'x-academy-user': 'sara' } : {}) } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on('error', () => { res.writeHead(502); res.end(); }); return req.pipe(up);
   }
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html';
@@ -48,13 +48,15 @@ server.listen(0, async () => {
   ok(/حدّثنا بياناتك يا سارة/.test(await text('.su-done b')), 'same phone again: updated, not doubled');
   ok((execFileSync('python3', ['-I', APP, 'stats', '--db', DB]).toString().match(/المسجّلين: (\d+)/) || [])[1] === '1', 'one person in the list');
 
-  // the owner's admin page (the test server plays Caddy here: password given, token added)
+  // the admin page (the test server plays Caddy here: password given, token and user name added)
   await p.goto(B + '/admin/'); await p.waitForSelector('.row');
   ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href="https://wa.me/966501234567"]').count() === 1, 'admin: the person, the number and a WhatsApp button');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('a[href="/api/admin/export.csv"]')]);
   ok(/^academy-subscribers-\d{8}\.csv$/.test(dl.suggestedFilename()), 'admin: «حمّل Excel» downloads the list');
   p.once('dialog', (d) => d.accept()); await p.click('.row .del'); await p.waitForSelector('.empty');
   ok(/ما سجّل أحد/.test(await text('#list')), 'admin: «حذف» removes the person');
+  await p.waitForFunction(() => document.querySelectorAll('#log li').length === 2);
+  ok(/sara/.test(await text('#me')) && /^sara · حذف \+96650•••4567/.test(await text('#log li')) && /^sara · حمّل Excel \(1 مسجّل\)/.test(await text('#log li:nth-child(2)')), 'admin: who is signed in, and the log (who removed / downloaded what, number masked)');
   const direct = await new Promise((r) => http.get({ host: '127.0.0.1', port: API_PORT, path: '/api/admin/list' }, (res) => r(res.statusCode)));
   ok(direct === 404, 'admin: closed without the token (going around Caddy gets nothing)');
 

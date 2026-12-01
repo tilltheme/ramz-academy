@@ -56,6 +56,8 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS subscribers (
         phone TEXT PRIMARY KEY, name TEXT NOT NULL, interests TEXT NOT NULL,
         consent_version TEXT NOT NULL, source TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+    # who did what on the admin page (deletions keep only a masked number, so the person is really gone)
+    con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     con.commit()
     return con
 
@@ -63,6 +65,15 @@ def db_open(path):
 def read_rows(con):
     return [dict(zip(('phone', 'name', 'interests', 'source', 'created_at', 'updated_at'), r)) for r in
             con.execute('SELECT phone,name,interests,source,created_at,updated_at FROM subscribers ORDER BY created_at DESC')]
+
+
+def mask(phone):
+    return phone[:6] + '•••' + phone[-4:] if len(phone) > 10 else '•••'
+
+
+def log(con, user, action, detail=''):
+    con.execute('INSERT INTO admin_log VALUES (?,?,?,?)', (datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S'), user, action, detail))
+    con.commit()
 
 
 def safe(v):   # a cell that starts like a formula is shown as text in Excel
@@ -149,6 +160,10 @@ def make_handler(db_path, token):
         def admin_ok(self):
             return bool(token) and hmac.compare_digest(self.headers.get('X-Academy-Admin', ''), token)
 
+        def who(self):
+            u = self.headers.get('X-Academy-User', '')
+            return u if re.fullmatch(r'[A-Za-z0-9._-]{1,32}', u) else '؟'
+
         def body_json(self):
             if not self.headers.get('Content-Type', '').startswith('application/json'):
                 return None
@@ -175,9 +190,12 @@ def make_handler(db_path, token):
                 try:
                     if path == '/api/admin/list':
                         total, week, per = stats(con)
-                        return self.reply(200, {'ok': True, 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con)})
+                        recent = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 15')]
+                        return self.reply(200, {'ok': True, 'who': self.who(), 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con), 'log': recent})
                     name = 'academy-subscribers-' + datetime.now(timezone.utc).strftime('%Y%m%d') + '.csv'
-                    return self.send(200, export_csv(con).encode('utf-8'), 'text/csv; charset=utf-8', [('Content-Disposition', f'attachment; filename="{name}"')])
+                    data = export_csv(con).encode('utf-8')
+                    log(con, self.who(), 'export', str(con.execute('SELECT COUNT(*) FROM subscribers').fetchone()[0]))
+                    return self.send(200, data, 'text/csv; charset=utf-8', [('Content-Disposition', f'attachment; filename="{name}"')])
                 finally:
                     con.close()
             self.reply(404, {'ok': False})
@@ -198,6 +216,8 @@ def make_handler(db_path, token):
                     try:
                         n = con.execute('DELETE FROM subscribers WHERE phone=?', (phone,)).rowcount
                         con.commit()
+                        if n:
+                            log(con, self.who(), 'remove', mask(phone))
                     finally:
                         con.close()
                 return self.reply(200, {'ok': True, 'removed': n})
@@ -278,16 +298,20 @@ button,input{font:inherit;color:inherit}a{color:inherit;text-decoration:none}:fo
 .ra{display:flex;gap:6px}.ra .btn{padding:8px 14px 10px;font-size:14px}.ra .del{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 2px var(--line)}
 .empty{margin-top:30px;text-align:center;color:var(--muted);font-weight:700}
 .msg{margin-top:14px;font-weight:700;color:var(--signal)}.msg:empty{display:none}
+.me{align-self:center;font-size:14px;font-weight:800;color:var(--muted)}.me b{color:var(--ink)}
+.logw{margin-top:28px}.logw h2{font-size:17px;font-weight:800}.logw ul{list-style:none;margin-top:8px;display:grid;gap:4px}
+.logw li{font-size:14px;font-weight:600;color:var(--muted);background:var(--sand);border-radius:12px;padding:8px 12px}.logw li b{color:var(--ink)}.logw bdi{direction:ltr}.logw time{display:block;font-size:13px;font-weight:500;margin-top:2px}
 .note{margin-top:26px;font-size:13px;color:var(--muted);font-weight:600;line-height:1.8}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr)}.ra{justify-content:flex-start}}
 </style></head><body><div class="wrap">
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
-<div class="acts"><button class="btn line" id="reload">تحديث</button><a class="btn sig" href="/api/admin/export.csv">حمّل Excel</a></div></div>
+<div class="acts"><span class="me" id="me"></span><button class="btn line" id="reload">تحديث</button><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a></div></div>
 <div class="stats"><div class="st"><small>كل المسجّلين</small><b id="sTotal">—</b></div><div class="st new"><small>جدد من آخر زيارة</small><b id="sNew">—</b></div>
 <div class="st"><small>آخر 7 أيام</small><b id="sWeek">—</b></div><div class="st"><small>آخر تسجيل</small><b id="sLast" style="font-size:17px;line-height:1.6;direction:rtl">—</b></div></div>
 <div class="ints" id="ints"></div>
 <div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div>
 <p class="msg" id="msg" role="status"></p><div class="list" id="list"></div>
+<div class="logw" id="logw" hidden><h2>آخر العمليات</h2><ul id="log"></ul></div>
 <p class="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
 </div>
 <script>
@@ -308,8 +332,11 @@ button,input{font:inherit;color:inherit}a{color:inherit;text-decoration:none}:fo
     rows=j.rows;labels=j.labels;$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
     $('#sNew').textContent=rows.filter((r)=>t(r.created_at).getTime()>seen).length;$('#sLast').textContent=rows.length?when(rows[0].created_at):'—';
     $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');draw();
+    $('#me').innerHTML='داخل باسم: <b>'+esc(j.who)+'</b>';
+    const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)'};
+    $('#logw').hidden=!j.log.length;$('#log').innerHTML=j.log.map((l)=>'<li><b>'+esc(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>').join('');
     try{localStorage.setItem(KEY,String(Date.now()))}catch(_){}}catch(_){$('#msg').textContent='ما قدرنا نجيب القائمة. حدّث الصفحة.';}};
-  $('#q').addEventListener('input',draw);$('#reload').addEventListener('click',load);
+  $('#q').addEventListener('input',draw);$('#reload').addEventListener('click',load);$('#xl').addEventListener('click',()=>setTimeout(load,1500));
   $('#list').addEventListener('click',async(e)=>{const b=e.target.closest('.del');if(!b)return;
     if(!confirm('تحذف «'+b.dataset.n+'» ('+b.dataset.p+') من القائمة نهائيًا؟'))return;
     const r=await fetch('/api/admin/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:b.dataset.p})});

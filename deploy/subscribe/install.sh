@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2024  # temp files are written by the owner on purpose; sudo is only needed to read
 # أكاديمية رمـز — تركيب مستقبِل التسجيل وصفحة الإدارة على الخادم. يسأل قبل كل تغيير، ويفحص رمز بعده.
-#   bash deploy/subscribe/install.sh              # تركيب أول مرة، أو تحديث بعد git pull
-#   bash deploy/subscribe/install.sh --password   # تغيير اسم المستخدم وكلمة سر صفحة الإدارة
-#   bash deploy/subscribe/install.sh --remove     # إيقافه وشيله (البيانات تبقى في /var/lib/private/academy-subscribe)
+#   bash deploy/subscribe/install.sh                    # تركيب أول مرة، أو تحديث بعد git pull
+#   bash deploy/subscribe/install.sh --users            # مين يقدر يدخل صفحة الإدارة
+#   bash deploy/subscribe/install.sh --add-user         # أضف شخص: اسم مستخدم وكلمة سر خاصة فيه
+#   bash deploy/subscribe/install.sh --remove-user NAME # شيل دخول شخص (الباقين ما يتأثرون)
+#   bash deploy/subscribe/install.sh --password         # غيّر كلمة سر أي مستخدم
+#   bash deploy/subscribe/install.sh --remove           # إيقاف المستقبِل وشيله (البيانات تبقى في /var/lib/private/academy-subscribe)
 # What it adds (and nothing else):
 #   /opt/academy-subscribe/app.py                    the receiver + admin page (Python standard library, no pip)
 #   /etc/systemd/system/academy-subscribe.service    its own service: 127.0.0.1:8740 only, own user, 64 MB at most
 #   /etc/academy-subscribe/admin-token               a long random token (root only) that only Caddy and the receiver know
-#   /etc/caddy/academy-subscribe.caddy               /api/subscribe + the password-protected /admin/ (your password, hashed)
+#   /etc/academy-subscribe/admins                    who may open /admin/: one «user bcrypt-hash» per line (root only)
+#   /etc/caddy/academy-subscribe.caddy               /api/subscribe + the password-protected /admin/, written from the template
 #   one line in /etc/caddy/academy.caddy             import /etc/caddy/academy-subscribe.caddy   (after a backup)
 # Ramz's files and services are not touched. Caddy is reloaded (never restarted), only after `caddy validate` passes.
 set -euo pipefail
+T=""; trap 'rm -f "$T"' EXIT     # temp files can hold a password hash: never leave one behind
 HERE="$(cd "$(dirname "$0")" && pwd)"; NAME=academy.ramz.net.sa; PORT=8740
 CF=/etc/caddy/Caddyfile; SITE=/etc/caddy/academy.caddy; SNIP=/etc/caddy/academy-subscribe.caddy
 APP=/opt/academy-subscribe/app.py; UNIT=/etc/systemd/system/academy-subscribe.service; TOKEN=/etc/academy-subscribe/admin-token
+ADMINS=/etc/academy-subscribe/admins
 LINE="	import $SNIP"
 # yes/no from a web terminal (Workbench): «y»، «yes»، «نعم»، أو «غ» (حرف y على لوحة عربية) = نعم · «n»، «no»، «لا» = لا.
 # Hidden characters from the terminal or a paste are ignored; anything unclear is asked again, showing what came in.
@@ -40,25 +46,45 @@ reload_or_undo() {   # $1 = the file we just changed, $2 = its backup ("" = it d
     if [ -n "$2" ]; then sudo cp -a "$2" "$1"; else sudo rm -f "$1"; fi; echo "   reload فشل — Caddy باقي على إعداده القديم."; exit 1; fi
   echo "   Caddy: reload تم."
 }
-write_snippet() {    # asks the owner for a user name and a password (typed twice, hidden), writes $SNIP from the template
-  local user hash
+users_init() {       # the first run after the multi-user update takes the existing user from the Caddy file
+  sudo test -s "$ADMINS" && return 0
+  sudo test -f "$SNIP" || return 0
+  sudo awk '/basicauth/{f=1;next} f&&/^}/{f=0} f&&NF==2{print $1, $2}' "$SNIP" | sudo tee "$ADMINS" >/dev/null; sudo chmod 600 "$ADMINS"
+}
+users() { if sudo test -s "$ADMINS"; then sudo awk '{print $1}' "$ADMINS"; fi; }
+ask_name() {         # $1 = the question; sets NAME_IN (English letters/digits, 3–32), asks up to 3 times
+  local u; NAME_IN=""
   for _ in 1 2 3; do
-    read -r -p "   اسم المستخدم لصفحة الإدارة (حروف إنجليزية وأرقام، مثلًا ramz): " user || user=""; user=$(printf %s "$user" | tr -d "\r[:space:]")
-    [[ "$user" =~ ^[A-Za-z0-9._-]{3,32}$ ]] && break
-    echo "   اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم (لو لوحة المفاتيح عربي، حوّلها إنجليزي)."; user=""
+    read -r -p "$1" u || u=""; u=$(printf %s "$u" | tr -d "\r[:space:]")
+    [[ "$u" =~ ^[A-Za-z0-9._-]{3,32}$ ]] && { NAME_IN=$u; return 0; }
+    echo "   اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم (لو لوحة المفاتيح عربي، حوّلها إنجليزي)."
   done
-  [ -n "$user" ] || { echo "   ما انكتب اسم مستخدم صالح — وقفنا بدون تغيير على Caddy."; exit 1; }
-  echo "   الحين اكتب كلمة السر مرتين (ما تظهر وأنت تكتب). خلها 12 حرف أو أكثر."
-  hash=$(caddy hash-password) || { echo "   ما انكتبت كلمة السر — وقفنا."; exit 1; }
-  [[ "$hash" == \$2* ]] || { echo "   ما قدرنا نجهّز كلمة السر — وقفنا."; exit 1; }
-  local T; T=$(mktemp)
-  python3 - "$HERE/academy-subscribe.caddy.tmpl" "$user" "$hash" "$(sudo cat "$TOKEN")" > "$T" <<'PY'
+  echo "   ما انكتب اسم مستخدم صالح — وقفنا بدون تغيير."; exit 1
+}
+ask_hash() {         # sets HASH_IN: the password typed twice (hidden), hashed by Caddy itself
+  echo "   اكتب كلمة السر مرتين (ما تظهر وأنت تكتب). خلها 12 حرف أو أكثر، حروف إنجليزية وأرقام."
+  HASH_IN=$(caddy hash-password) || { echo "   ما انكتبت كلمة السر — وقفنا بدون تغيير."; exit 1; }
+  [[ "$HASH_IN" == \$2* ]] || { echo "   ما قدرنا نجهّز كلمة السر — وقفنا بدون تغيير."; exit 1; }
+}
+render() {           # $1 = a users file: writes $SNIP from the template + $1 + $TOKEN; sets SNIP_BK to the backup ("" = there was none)
+  local R; R=$(mktemp)
+  sudo python3 - "$HERE/academy-subscribe.caddy.tmpl" "$1" "$TOKEN" > "$R" <<'PY'
 import sys
-t, user, h, tok = sys.argv[1:]
-print(open(t, encoding='utf-8').read().replace('__USER__', user).replace('__HASH__', h).replace('__TOKEN__', tok), end='')
+t, admins, tok = sys.argv[1:]
+users = [l.split() for l in open(admins, encoding='utf-8') if len(l.split()) == 2]
+assert users, 'no admin users'
+print(open(t, encoding='utf-8').read().replace('__USERS__', '\n'.join(f'\t{u} {h}' for u, h in users))
+      .replace('__TOKEN__', open(tok, encoding='utf-8').read().strip()), end='')
 PY
-  sudo install -m 640 -o root -g caddy "$T" "$SNIP.new"; rm -f "$T"
-  echo "   صفحة الإدارة: https://$NAME/admin/ — المستخدم: $user"
+  SNIP_BK=""; if sudo test -f "$SNIP"; then SNIP_BK="$SNIP.bak-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SNIP" "$SNIP_BK"; fi
+  sudo install -m 640 -o root -g caddy "$R" "$SNIP"; rm -f "$R"
+  # keep the 3 newest backups of our own file (they hold the same hashes and token, root:caddy 640)
+  sudo find /etc/caddy -maxdepth 1 -name 'academy-subscribe.caddy.bak-*' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | xargs -r sudo rm -f
+}
+apply_users() {      # $1 = the new users list (temp file): write the Caddy file from it, validate, reload — only then keep it as $ADMINS
+  render "$1"; reload_or_undo "$SNIP" "$SNIP_BK"
+  sudo install -m 600 -o root -g root "$1" "$ADMINS"; rm -f "$1"
+  echo "   اللي يقدرون يدخلون https://$NAME/admin/ الحين: $(users | tr '\n' ' ')"
 }
 
 if [ "${1:-}" = --remove ]; then
@@ -66,21 +92,44 @@ if [ "${1:-}" = --remove ]; then
   if sudo grep -qF "import $SNIP" "$SITE"; then BK="$SITE.bak-subscribe-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SITE" "$BK"
     T=$(mktemp); sudo grep -vF "import $SNIP" "$SITE" > "$T"; sudo install -m 644 "$T" "$SITE"; rm -f "$T"; reload_or_undo "$SITE" "$BK"; fi
   sudo systemctl disable --now academy-subscribe 2>/dev/null || true
-  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN"; sudo rmdir /opt/academy-subscribe /etc/academy-subscribe 2>/dev/null || true; sudo systemctl daemon-reload
+  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN" "$ADMINS"; sudo rmdir /opt/academy-subscribe /etc/academy-subscribe 2>/dev/null || true; sudo systemctl daemon-reload
   echo "   انشالت. البيانات باقية في /var/lib/private/academy-subscribe/ (تنحذف يدويًا إذا تبي)."
   bash "$HERE/../check-ramz.sh"; exit 0
 fi
 
-if [ "${1:-}" = --password ]; then
-  [ -f "$SNIP" ] && [ -f "$TOKEN" ] || { echo "صفحة الإدارة مو مركّبة. شغّل: bash deploy/subscribe/install.sh"; exit 1; }
-  ask "غيّر اسم المستخدم وكلمة سر صفحة الإدارة (نسخة احتياطية من $SNIP، ثم validate وreload)"
-  BK="$SNIP.bak-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SNIP" "$BK"
-  write_snippet; sudo mv -f "$SNIP.new" "$SNIP"; reload_or_undo "$SNIP" "$BK"; sudo rm -f "$BK"
-  echo "تم. ادخل بكلمة السر الجديدة."; exit 0
-fi
+case "${1:-}" in
+  --users|--add-user|--remove-user|--password)
+    { sudo test -f "$SNIP" && sudo test -f "$TOKEN"; } || { echo "صفحة الإدارة مو مركّبة. شغّل: bash deploy/subscribe/install.sh"; exit 1; }
+    users_init ;;
+esac
+case "${1:-}" in
+  --users)
+    echo "اللي يقدرون يدخلون https://$NAME/admin/:"; users | sed 's/^/  • /'; exit 0 ;;
+  --add-user)
+    echo "المستخدمين الحاليين: $(users | tr '\n' ' ')"
+    ask_name "   اسم المستخدم للشخص الجديد (حروف إنجليزية وأرقام): "
+    users | grep -qxF "$NAME_IN" && { echo "   «$NAME_IN» موجود من قبل. لتغيير كلمة سره: bash deploy/subscribe/install.sh --password"; exit 1; }
+    ask "أضف «$NAME_IN» لصفحة الإدارة (كلمة سر خاصة فيه، والباقين ما يتأثرون)، ثم validate وreload"
+    ask_hash; T=$(mktemp); { sudo cat "$ADMINS"; echo "$NAME_IN $HASH_IN"; } > "$T"
+    apply_users "$T"; echo "تم. أعطِ «$NAME_IN» الرابط واسم المستخدم وكلمة السر (كلمة السر يفضّل تنقال له شفهيًا، مو في رسالة)."; exit 0 ;;
+  --remove-user)
+    gone="${2:-}"; [ -n "$gone" ] || { echo "اكتب الاسم: bash deploy/subscribe/install.sh --remove-user NAME   (الأسماء: $(users | tr '\n' ' '))"; exit 1; }
+    users | grep -qxF "$gone" || { echo "«$gone» مو موجود. الأسماء: $(users | tr '\n' ' ')"; exit 1; }
+    [ "$(users | wc -l)" -gt 1 ] || { echo "«$gone» هو المستخدم الوحيد — ما نشيله وإلا تنقفل الصفحة على الكل. أضف غيره أول."; exit 1; }
+    ask "شيل دخول «$gone» من صفحة الإدارة (الباقين ما يتأثرون)، ثم validate وreload"
+    T=$(mktemp); sudo awk -v u="$gone" '$1 != u' "$ADMINS" > "$T"
+    apply_users "$T"; echo "تم. «$gone» ما يقدر يدخل بعد الحين."; exit 0 ;;
+  --password)
+    echo "المستخدمين: $(users | tr '\n' ' ')"
+    ask_name "   اسم المستخدم اللي تبي تغيّر كلمة سره: "
+    users | grep -qxF "$NAME_IN" || { echo "   «$NAME_IN» مو موجود."; exit 1; }
+    ask "غيّر كلمة سر «$NAME_IN» (الباقين ما يتأثرون)، ثم validate وreload"
+    ask_hash; T=$(mktemp); sudo awk -v u="$NAME_IN" -v h="$HASH_IN" '$1 == u {print u, h; next} {print}' "$ADMINS" > "$T"
+    apply_users "$T"; echo "تم. «$NAME_IN» يدخل بكلمة السر الجديدة."; exit 0 ;;
+esac
 
 # ---------- checks first (read only) ----------
-command -v caddy >/dev/null && systemctl is-active --quiet caddy || { echo "Caddy مو شغّال — وقفنا."; exit 1; }
+{ command -v caddy >/dev/null && systemctl is-active --quiet caddy; } || { echo "Caddy مو شغّال — وقفنا."; exit 1; }
 [ -f "$SITE" ] || { echo "$SITE مو موجود — الأكاديمية مو مركّبة على هذا الخادم؟ وقفنا."; exit 1; }
 [ -f ~/academy-deploy/base-home-code.txt ] || { echo "خط الأساس لرمز (~/academy-deploy) مو موجود — وقفنا."; exit 1; }
 getent group caddy >/dev/null || { echo "مجموعة caddy مو موجودة — وقفنا."; exit 1; }
@@ -111,17 +160,20 @@ ok=""; for _ in $(seq 1 10); do ok=$(curl -s --max-time 3 http://127.0.0.1:$PORT
 [ "$ok" = '{"ok": true}' ] || { echo "   الخدمة ما ردّت. شوف: journalctl -u academy-subscribe -n 30"; exit 1; }
 echo "   المستقبِل شغّال على 127.0.0.1:$PORT."
 
-# ---------- 2) the admin page's password ----------
-if [ ! -f "$SNIP" ]; then
-  ask "جهّز صفحة الإدارة https://$NAME/admin/ — تختار الحين اسم مستخدم وكلمة سر (تنحفظ مشفّرة في $SNIP، ما تدخل GitHub)"
-  write_snippet; sudo mv -f "$SNIP.new" "$SNIP"
+# ---------- 2) the admin page: who may open it ----------
+users_init
+if [ -z "$(users)" ]; then
+  ask "جهّز صفحة الإدارة https://$NAME/admin/ — تختار الحين اسم مستخدم وكلمة سر (تنحفظ مشفّرة على الخادم، ما تدخل GitHub). تقدر تضيف أشخاص بعدين."
+  ask_name "   اسم المستخدم لصفحة الإدارة (حروف إنجليزية وأرقام، مثلًا ramz): "; ask_hash
+  T=$(mktemp); echo "$NAME_IN $HASH_IN" > "$T"; sudo install -m 600 -o root -g root "$T" "$ADMINS"; rm -f "$T"
 else
-  echo "   صفحة الإدارة مجهّزة من قبل (تغيير كلمة السر: bash deploy/subscribe/install.sh --password)."
+  ask "حدّث إعداد صفحة الإدارة في Caddy (نفس المستخدمين وكلمات السر: $(users | tr '\n' ' '))"
 fi
+render "$ADMINS"
 
 # ---------- 3) Caddy: one import line in the academy's file ----------
 if sudo grep -qF "import $SNIP" "$SITE"; then
-  echo "   $SITE فيه سطر الاستيراد من قبل."; sudo caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 && sudo systemctl reload caddy && echo "   Caddy: reload تم."
+  echo "   $SITE فيه سطر الاستيراد من قبل."; reload_or_undo "$SNIP" "$SNIP_BK"
 else
   ask "انسخ $SITE احتياطيًا، وأضف له سطر واحد: «import $SNIP»، ثم caddy validate، وإذا نجح: reload (مو restart). رمز ما يتأثر."
   BK="$SITE.bak-subscribe-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SITE" "$BK"
@@ -135,4 +187,4 @@ h=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://$NAME/api/healt
 a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://$NAME/admin/ || true)
 echo "   https://$NAME/api/health → $h (المطلوب 200) · https://$NAME/admin/ بدون كلمة سر → $a (المطلوب 401)"
 bash "$HERE/../check-ramz.sh" || exit 1
-echo; echo "تم. صفحة الإدارة: https://$NAME/admin/ — وأوامر الخادم: bash deploy/subscribe/admin.sh stats | export | remove 05XXXXXXXX"
+echo; echo "تم. صفحة الإدارة: https://$NAME/admin/ — لإضافة شخص: bash deploy/subscribe/install.sh --add-user"
