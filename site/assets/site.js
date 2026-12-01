@@ -42,16 +42,16 @@ window.Site = (function () {
   };
   const footer = (el) => {
     const R = root();
-    const L = C().links || {}, follow = [['social', 'منصات التواصل الاجتماعي'], ['community', 'مجتمعاتنا'], ['ramzNews', 'رمـز لأتمتة الأعمال']].filter(([k]) => L[k]).map(([k, t]) => `<a href="${L[k]}" target="_blank" rel="noopener">${t}</a>`).join('');
+    const L = C().links || {}, follow = [['social', 'منصات التواصل الاجتماعي'], ['community', 'مجتمعاتنا'], ['ramzNews', 'رمـز أتمتة الأعمال']].filter(([k]) => L[k]).map(([k, t]) => `<a href="${L[k]}" target="_blank" rel="noopener">${t}</a>`).join('');
     el.className = 'shape site-foot' + (follow ? '' : ' no-follow'); el.dataset.pocket = 'none';
     el.innerHTML = `<div class="fgrid on-dark">
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
-          <p>مبادرة تعليمية من رمـز لأتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
+          <p>مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
         <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a></div>
         <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
         <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
-      <div class="fbottom on-dark"><span>© أكاديمية رمـز</span><span>مبادرة تعليمية من رمـز لأتمتة الأعمال</span></div>`;
+      <div class="fbottom on-dark"><span>© أكاديمية رمـز</span><span>مبادرة تعليمية من رمـز أتمتة الأعمال</span></div>`;
   };
 
   // ---------- memo and part cards ----------
