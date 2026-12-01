@@ -1,0 +1,13 @@
+# أكاديمية رمـز — التسجيل وصفحة الإدارة. يكتبه deploy/subscribe/install.sh في /etc/caddy/academy-subscribe.caddy
+# فيه كلمة سر المالك (مشفّرة) ورمز داخلي: يبقى على الخادم فقط، ما يدخل GitHub.
+# The form posts here; nothing else under /api is open.
+reverse_proxy /api/subscribe 127.0.0.1:8740
+reverse_proxy /api/health 127.0.0.1:8740
+# The owner's page: Caddy asks for his password, then adds the token the receiver checks.
+@academyAdmin path /admin /admin/* /api/admin/*
+basicauth @academyAdmin {
+	__USER__ __HASH__
+}
+reverse_proxy @academyAdmin 127.0.0.1:8740 {
+	header_up X-Academy-Admin __TOKEN__
+}

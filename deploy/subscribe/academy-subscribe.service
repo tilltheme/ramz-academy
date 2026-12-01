@@ -6,6 +6,8 @@ After=network.target
 
 [Service]
 ExecStart=/usr/bin/python3 /opt/academy-subscribe/app.py serve --db /var/lib/academy-subscribe/subscribers.db --port 8740
+# the admin page token (root-only file), handed to the service by systemd
+LoadCredential=admin-token:/etc/academy-subscribe/admin-token
 DynamicUser=yes
 StateDirectory=academy-subscribe
 StateDirectoryMode=0700

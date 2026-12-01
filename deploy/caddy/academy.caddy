@@ -3,7 +3,7 @@
 academy.ramz.net.sa {
 	root * /srv/academy/site
 	encode gzip
-	reverse_proxy /api/* 127.0.0.1:8740
+	import /etc/caddy/academy-subscribe.caddy
 	file_server
 
 	header {
