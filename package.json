@@ -9,6 +9,7 @@
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",
     "check-phones": "node tools/check-phones.js",
+    "check-signup": "node tools/check-signup.js",
     "practice-video": "node tools/practice-video.js",
     "gate-video": "node tools/record-gate.js",
     "pdf-video": "node tools/record-pdf-video.js",

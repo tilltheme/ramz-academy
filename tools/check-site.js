@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404, { 'content-type': TYPES['.html'] }); return res.end(fs.readFileSync(path.join(DIST, '404.html'))); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
-const PAGES = ['/', '/memos/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/book.html'];
+const PAGES = ['/', '/memos/', '/subscribe/', '/privacy/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/book.html'];
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 
 server.listen(0, async () => {

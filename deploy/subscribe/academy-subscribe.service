@@ -1,0 +1,30 @@
+# أكاديمية رمـز — مستقبِل التسجيل (الاسم والجوال) لرسائل المذكرات والدورات. يسمع على 127.0.0.1:8740 فقط؛ Caddy يوصله /api/*.
+# Its own throwaway user, its own data folder (/var/lib/academy-subscribe), read-only everywhere else, 64 MB at most.
+[Unit]
+Description=Ramz Academy signup receiver (127.0.0.1:8740)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/academy-subscribe/app.py serve --db /var/lib/academy-subscribe/subscribers.db --port 8740
+DynamicUser=yes
+StateDirectory=academy-subscribe
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+MemoryMax=64M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

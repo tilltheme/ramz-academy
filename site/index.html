@@ -137,6 +137,9 @@
     </div>
   </section>
 
+  <!-- ================= signup: messages about memos, parts and courses ================= -->
+  <section class="block" id="signup"><div id="signupBox"></div></section>
+
   </main>
   <footer id="ftr"></footer>
 </div>
@@ -154,6 +157,7 @@
   if (f) document.getElementById('heroFeature').innerHTML = Site.cover(f, `memos/${f.slug}/index.html`) +
     `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">بقلم ${f.author}</span></div>`;
   document.getElementById('latestList').innerHTML = A.slice(0, 3).map(Site.memoRow).join('');
+  Site.signup(document.getElementById('signupBox'));
   Site.ready();
 </script>
 </body>

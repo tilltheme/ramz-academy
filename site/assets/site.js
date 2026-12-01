@@ -24,6 +24,10 @@ window.Site = (function () {
     search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>', nodes: '<circle cx="12" cy="5.5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8v4M12 12l-5 4.2M12 12l5 4.2"/>',
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    stop: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7"/>',
+    db: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
     play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/>', list: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'
   };
   const icon = (n, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -47,11 +51,86 @@ window.Site = (function () {
     el.innerHTML = `<div class="fgrid on-dark">
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
           <p>مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
-        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a></div>
+        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
         <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
         <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
       <div class="fbottom on-dark"><span>© أكاديمية رمـز</span><span>مبادرة تعليمية من رمـز أتمتة الأعمال</span></div>`;
+  };
+
+  // ---------- signup: name + phone for messages about memos, parts and courses (stored on our server, see deploy/subscribe) ----------
+  const SU_INTERESTS = [['parts', 'أجزاء المذكرات القادمة'], ['memos', 'المذكرات الجديدة'], ['courses', 'الدورات التدريبية']];
+  const SU_ERR = { name: 'اكتب اسمك (حرفين على الأقل).', phone: 'اكتب رقم جوال صحيح، مثل 0501234567 (أو رقم دولي يبدأ بـ +).',
+    interests: 'اختر اهتمام واحد على الأقل.', consent: 'لازم توافق عشان نقدر نرسل لك.', too_many: 'محاولات كثيرة. جرّب بعد شوي.',
+    other: 'ما قدرنا نسجلك الحين. جرّب بعد شوي.' };
+  const suPhone = (raw) => { let s = String(raw || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s\-().]/g, '');
+    if (s.startsWith('00')) s = '+' + s.slice(2);
+    if (/^(\+?966|0)?5\d{8}$/.test(s)) return '+966' + s.slice(-9);
+    return /^\+[1-9]\d{7,14}$/.test(s) && !s.startsWith('+966') ? s : null; };
+  const signup = (el, opts = {}) => {
+    const R = root(), pre = new URLSearchParams(location.search).getAll('i').filter((k) => SU_INTERESTS.some(([v]) => v === k));
+    let seen = false; try { seen = !!localStorage.getItem('ramz-academy:signedUp'); } catch (_) {}
+    el.innerHTML = `<div class="shape signup" data-pocket="tr">
+      <div class="su-grid">
+        <div class="pocket su-pocket">
+          <span class="kicker"><i class="dot"></i>رسائل الأكاديمية</span>
+          <${opts.h1 ? 'h1' : 'h2'} class="h2">يوصلك الجديد <span class="hl">أول بأول</span></${opts.h1 ? 'h1' : 'h2'}>
+          <p class="lead">سجّل اسمك وجوالك، ونرسل لك لما ينزل جزء جديد من المذكرات، أو مذكرة جديدة، أو دورة تدريبية.</p>
+          ${seen ? '<p class="su-seen"><i data-ic="check"></i>سجّلت معنا من قبل. تقدر تحدّث بياناتك واهتماماتك هنا.</p>' : ''}
+        </div>
+        <div class="su-side on-dark">
+          <form class="su-form" novalidate>
+            <div class="su-field"><label for="suName">الاسم</label>
+              <input id="suName" name="name" autocomplete="name" maxlength="60" aria-describedby="suNameErr"><p class="su-err" id="suNameErr"></p></div>
+            <div class="su-field"><label for="suPhone">رقم الجوال <small>سعودي، أو دولي يبدأ بـ +</small></label>
+              <input id="suPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr" maxlength="20" aria-describedby="suPhoneErr"><p class="su-err" id="suPhoneErr"></p></div>
+            <fieldset class="su-ints" aria-describedby="suIntsErr"><legend>وش يهمك؟</legend>
+              <div class="su-chips">${SU_INTERESTS.map(([v, t]) => `<label class="su-chip"><input type="checkbox" name="interests" value="${v}"${!pre.length || pre.includes(v) ? ' checked' : ''}><span><i data-ic="check"></i>${t}</span></label>`).join('')}</div>
+              <p class="su-err" id="suIntsErr"></p></fieldset>
+            <label class="su-consent"><input type="checkbox" name="consent" aria-describedby="suConsentErr"><span class="bx"><i data-ic="check"></i></span>
+              <span>أوافق على استلام رسائل من أكاديمية رمـز على جوالي (واتساب أو رسالة نصية) بخصوص المذكرات والدورات التدريبية، وأقدر أوقفها متى ما أبي. <a href="${R}privacy/index.html">سياسة الخصوصية</a></span></label>
+            <p class="su-err" id="suConsentErr"></p>
+            <div class="su-hp" aria-hidden="true"><label>اترك هذي الخانة فاضية<input name="website" tabindex="-1" autocomplete="off"></label></div>
+            <button class="btn signal su-btn" type="submit">سجّلني<i data-ic="arrow"></i></button>
+            <p class="su-msg" role="status" aria-live="polite"></p>
+          </form>
+          <div class="su-done" hidden tabindex="-1"><span class="gi"><i data-ic="check"></i></span><b></b><p></p>
+            <button class="btn line-d" type="button">تعديل البيانات</button></div>
+        </div>
+      </div>
+      <div class="su-trust on-dark"><span><i data-ic="shield"></i>ما نشارك رقمك مع أي جهة</span><span><i data-ic="bell"></i>رسائل قليلة، بس لما يكون فيه جديد</span><span><i data-ic="stop"></i>توقفها متى ما تبي</span></div>
+    </div>`;
+    icons(el);
+    const f = el.querySelector('.su-form'), inName = el.querySelector('#suName'), inPhone = el.querySelector('#suPhone'), inConsent = f.querySelector('input[name=consent]'), inHp = f.querySelector('input[name=website]'), done = el.querySelector('.su-done'), msg = f.querySelector('.su-msg'), btn = f.querySelector('.su-btn'), t0 = performance.now();
+    const err = (id, text) => { const p = el.querySelector('#' + id); p.textContent = text || ''; const inp = el.querySelector(`[aria-describedby~="${id}"]`); if (inp) inp.setAttribute('aria-invalid', text ? 'true' : 'false'); };
+    const clear = () => ['suNameErr', 'suPhoneErr', 'suIntsErr', 'suConsentErr'].forEach((id) => err(id)) || (msg.textContent = '');
+    const field = { name: 'suNameErr', phone: 'suPhoneErr', interests: 'suIntsErr', consent: 'suConsentErr' };
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); clear();
+      const name = inName.value.trim().replace(/\s+/g, ' '), phone = suPhone(inPhone.value);
+      const interests = [...f.querySelectorAll('input[name=interests]:checked')].map((i) => i.value), consent = inConsent.checked;
+      const bad = [];
+      if (name.length < 2) bad.push('name');
+      if (!phone) bad.push('phone');
+      if (!interests.length) bad.push('interests');
+      if (!consent) bad.push('consent');
+      if (bad.length) { bad.forEach((k) => err(field[k], SU_ERR[k])); const first = { name: inName, phone: inPhone, interests: f.querySelector('input[name=interests]'), consent: inConsent }[bad[0]]; first.focus(); return; }
+      btn.disabled = true; btn.classList.add('busy'); msg.textContent = 'لحظة...';
+      try {
+        const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone: inPhone.value, interests, consent, website: inHp.value, elapsed: (performance.now() - t0) / 1000, source: location.pathname }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok) {
+          try { localStorage.setItem('ramz-academy:signedUp', '1'); } catch (_) {}
+          done.querySelector('b').textContent = j.status === 'updated' ? `حدّثنا بياناتك يا ${name}.` : `تم تسجيلك يا ${name}!`;
+          done.querySelector('p').innerHTML = ''; done.querySelector('p').append('بنرسل لك على ', Object.assign(document.createElement('bdi'), { textContent: phone, dir: 'ltr' }), ' أول ما ينزل جديد.');
+          f.hidden = true; done.hidden = false; done.focus(); msg.textContent = '';
+        } else if (field[j.error]) { err(field[j.error], SU_ERR[j.error]); msg.textContent = ''; }
+        else msg.textContent = SU_ERR[j.error] || SU_ERR.other;
+      } catch (_) { msg.textContent = SU_ERR.other; }
+      btn.disabled = false; btn.classList.remove('busy');
+    });
+    done.querySelector('button').addEventListener('click', () => { done.hidden = true; f.hidden = false; inName.focus(); });
   };
 
   // ---------- memo and part cards ----------
@@ -80,7 +159,7 @@ window.Site = (function () {
   const partRow = (a, p) => {
     const R = root();
     if (!p.read) return `<div class="prow off"><div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
-      <div class="pinfo"><b>${p.name}</b></div><div class="pact"><span class="soon-tag">قريبًا</span></div></div>`;
+      <div class="pinfo"><b>${p.name}</b></div><div class="pact"><span class="soon-tag">قريبًا</span><a class="btn line" href="${R}subscribe/index.html?i=parts">نبّهني<i data-ic="bell"></i></a></div></div>`;
     return `<div class="prow">
       <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
       <div class="pinfo"><b>${p.name}</b><span>${p.chapters.map((c, i) => `الفصل ${ORD[i] || i + 1}: ${c}`).join(' · ')}</span>
@@ -162,5 +241,5 @@ window.Site = (function () {
     const imgs = $$('img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
     Promise.all([document.fonts.ready, ...imgs]).then(() => { const go = () => $$('.shape').forEach(paint); go(); new ResizeObserver(go).observe(document.body); document.body.dataset.ready = '1'; });
   };
-  return { $, $$, C, root, mark, pad, pub, partsWord, minsWord, partMins, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
+  return { $, $$, C, root, mark, pad, pub, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
 })();
