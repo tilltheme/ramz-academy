@@ -25,7 +25,16 @@ ADMINS=/etc/academy-subscribe/admins
 LINE="	import $SNIP"
 # yes/no from a web terminal (Workbench): «y»، «yes»، «نعم»، أو «غ» (حرف y على لوحة عربية) = نعم · «n»، «no»، «لا» = لا.
 # Hidden characters from the terminal or a paste are ignored; anything unclear is asked again, showing what came in.
-answer() { python3 -c 'import re,sys; a=re.sub(r"\x1b\[[0-9;]*[~A-Za-z]","",sys.argv[1]); a=re.sub(r"[^A-Za-z\u0621-\u064a]","",a).lower(); print("yes" if a in ("y","yes","غ","نعم") else "no" if a in ("n","no","لا","ل") else "?")' "$1"; }
+answer() { python3 -c 'import re,sys; a=re.sub(r"\x1b\[[0-9;?]*[~A-Za-z]","",sys.argv[1]); o=[]; [o.pop() if c in "\b\x7f" and o else None if c in "\b\x7f" else o.append(c) for c in a]; a=re.sub(r"[^A-Za-z\u0621-\u064a]","","".join(o)).lower(); print("yes" if a in ("y","yes","غ","نعم") else "no" if a in ("n","no","لا","ل") else "?")' "$1"; }
+# what was really typed (stdin → stdout): terminal escape codes dropped, backspaces applied (some web terminals send them
+# as characters), hidden characters (direction marks, zero-width, control) dropped. $1 = name: spaces dropped too.
+clean() { python3 -c 'import re,sys,unicodedata as u; a=re.sub(r"\x1b\[[0-9;?]*[~A-Za-z]","",sys.stdin.buffer.read().decode("utf-8","ignore")); o=[]
+for c in a:
+    if c in "\b\x7f":
+        if o: o.pop()
+    elif u.category(c) in ("Cc","Cf") or (sys.argv[1]=="name" and c.isspace()): pass
+    else: o.append(c)
+sys.stdout.buffer.write("".join(o).encode())' "$1"; }
 ask() {
   echo; echo "── $1"
   if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi   # drop anything left over from the pasted command
@@ -55,17 +64,29 @@ users_init() {       # the first run after the multi-user update takes the exist
 users() { if sudo test -s "$ADMINS"; then sudo awk '{print $1}' "$ADMINS"; fi; }
 ask_name() {         # $1 = the question; sets NAME_IN (English letters/digits, 3–32), asks up to 3 times
   local u; NAME_IN=""
+  if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi   # drop anything left over from the pasted command
   for _ in 1 2 3; do
-    read -r -p "$1" u || u=""; u=$(printf %s "$u" | tr -d "\r[:space:]")
+    read -e -r -p "$1" u || u=""; u=$(printf %s "$u" | clean name)
     [[ "$u" =~ ^[A-Za-z0-9._-]{3,32}$ ]] && { NAME_IN=$u; return 0; }
-    echo "   اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم (لو لوحة المفاتيح عربي، حوّلها إنجليزي)."
+    echo "   وصلنا «$u» — اسم المستخدم لازم 3–32 حرف إنجليزي أو رقم بدون مسافات (لو لوحة المفاتيح عربي، حوّلها إنجليزي)."
   done
   echo "   ما انكتب اسم مستخدم صالح — وقفنا بدون تغيير."; exit 1
 }
-ask_hash() {         # sets HASH_IN: the password typed twice (hidden), hashed by Caddy itself
-  echo "   اكتب كلمة السر مرتين (ما تظهر وأنت تكتب). خلها 12 حرف أو أكثر، حروف إنجليزية وأرقام."
-  HASH_IN=$(caddy hash-password) || { echo "   ما انكتبت كلمة السر — وقفنا بدون تغيير."; exit 1; }
-  [[ "$HASH_IN" == \$2* ]] || { echo "   ما قدرنا نجهّز كلمة السر — وقفنا بدون تغيير."; exit 1; }
+ask_hash() {         # sets HASH_IN: the password typed twice (hidden), hashed (bcrypt) by Caddy itself; never on a command line
+  local p1 p2
+  echo "   اكتب كلمة السر مرتين (ما تظهر وأنت تكتب): 12 حرف أو أكثر، حروف إنجليزية وأرقام."
+  for _ in 1 2 3; do
+    read -r -s -p "   كلمة السر: " p1 || p1=""; echo; p1=$(printf %s "$p1" | clean pass)
+    read -r -s -p "   مرة ثانية: " p2 || p2=""; echo; p2=$(printf %s "$p2" | clean pass)
+    if [ "${#p1}" -lt 12 ]; then echo "   كلمة السر لازم 12 حرف أو أكثر (وصل ${#p1}) — نعيد."
+    elif [ "$p1" != "$p2" ]; then echo "   المرتين مو نفس الشي — نعيد."
+    else
+      HASH_IN=$(printf '%s\n' "$p1" | caddy hash-password 2>/dev/null) || HASH_IN=""
+      [[ "$HASH_IN" == \$2* ]] || { echo "   ما قدرنا نجهّز كلمة السر — وقفنا بدون تغيير."; exit 1; }
+      return 0
+    fi
+  done
+  echo "   ما انكتبت كلمة السر — وقفنا بدون تغيير."; exit 1
 }
 render() {           # $1 = a users file: writes $SNIP from the template + $1 + $TOKEN; sets SNIP_BK to the backup ("" = there was none)
   local R; R=$(mktemp)
