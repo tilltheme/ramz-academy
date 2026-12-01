@@ -34,6 +34,7 @@
   </section>
 
   <section id="list"></section>
+  <section class="block" id="signup"><div id="signupBox"></div></section>
 
   </main>
   <footer id="ftr"></footer>
@@ -47,6 +48,8 @@
   Site.header(document.getElementById('hdr'), 'memos');
   Site.footer(document.getElementById('ftr'));
   document.getElementById('list').innerHTML = Site.C().memos.map(Site.memoRow).join('');
+  Site.signup(document.getElementById('signupBox'), { pre: ['parts', 'memos'], title: ['يوصلك جديد ', 'المذكرات'],
+    lead: 'سجّل اسمك وجوالك، ونرسل لك أول ما ينزل جزء جديد أو مذكرة جديدة.' });
   Site.ready();
 </script>
 </body>

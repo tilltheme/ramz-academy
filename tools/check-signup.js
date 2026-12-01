@@ -99,7 +99,11 @@ server.listen(0, async () => {
   ok(/ما قدرنا نسجلك الحين/.test(await text('.su-msg')) && await p.isVisible('.su-form'), 'receiver down: a clear message, the form stays');
   apiUp = true;
 
-  await open('/'); ok(await p.isVisible('#signup .su-form'), 'home: the form is on the page');
+  await open('/'); ok(await p.isVisible('#signup .su-form') && await p.$eval('#signup', (e) => e.previousElementSibling.id) === 'latest' && await p.locator('.hero-cta a[href="#signup"]').count() === 1, 'home: the form right after the newest memos, and «نبّهني بالجديد» in the hero leads to it');
+  const ticked = () => p.evaluate(() => [...document.querySelectorAll('#signup input[name=interests]:checked')].map((i) => i.value).join(','));
+  await open('/memos/'); ok(await p.isVisible('#signup .su-form') && await ticked() === 'parts,memos' && /المذكرات/.test(await text('#signup h2')), 'memos page: its own form, parts + new memos ticked');
+  await open('/courses/'); ok(await ticked() === 'courses' && /قريبًا/.test(await text('.page-head')) && await p.locator('.nav a.cur[href$="courses/index.html"]').count() === 1, 'courses page: «قريبًا», only «الدورات التدريبية» ticked, «الدورات» in the menu');
+  await open('/courses/?i=parts'); ok(await ticked() === 'parts', 'a ?i= link still picks the ticks');
   await open('/memos/automation-from-zero/'); ok(await p.locator('.prow.off a[href$="subscribe/index.html?i=parts"]').count() === 2, 'memo page: «نبّهني» on both coming parts');
   await open('/memos/automation-from-zero/part-1/'); ok(await p.locator('.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, 'end of part 1: «نبّهني أول ما ينزل»');
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

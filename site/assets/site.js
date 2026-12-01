@@ -37,7 +37,7 @@ window.Site = (function () {
   const pub = (a) => a.parts.filter((p) => p.read);
   const latest = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[ps.length - 1]; };
   const header = (el, active) => {
-    const R = root(), l = latest(), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['team', 'من نحن', R + 'index.html#team']];
+    const R = root(), l = latest(), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
     el.className = 'top';
     el.innerHTML = `<a class="brand" href="${R}index.html" id="top"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
       <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
@@ -51,7 +51,7 @@ window.Site = (function () {
     el.innerHTML = `<div class="fgrid on-dark">
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
           <p>مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
-        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
+        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}courses/index.html">الدورات التدريبية</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
         <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
         <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
@@ -68,14 +68,16 @@ window.Site = (function () {
     if (/^(\+?966|0)?5\d{8}$/.test(s)) return '+966' + s.slice(-9);
     return /^\+[1-9]\d{7,14}$/.test(s) && !s.startsWith('+966') ? s : null; };
   const signup = (el, opts = {}) => {
-    const R = root(), pre = new URLSearchParams(location.search).getAll('i').filter((k) => SU_INTERESTS.some(([v]) => v === k));
+    // opts: h1 (the page's title), pre (interests ticked here, e.g. ['courses']), title [words, highlighted words], lead
+    const R = root(), q = new URLSearchParams(location.search).getAll('i').filter((k) => SU_INTERESTS.some(([v]) => v === k)), pre = q.length ? q : (opts.pre || []);
+    const [tt, th] = opts.title || ['يوصلك الجديد ', 'أول بأول'], H = opts.h1 ? 'h1' : 'h2';
     let seen = false; try { seen = !!localStorage.getItem('ramz-academy:signedUp'); } catch (_) {}
     el.innerHTML = `<div class="shape signup" data-pocket="tr">
       <div class="su-grid">
         <div class="pocket su-pocket">
           <span class="kicker"><i class="dot"></i>رسائل الأكاديمية</span>
-          <${opts.h1 ? 'h1' : 'h2'} class="h2">يوصلك الجديد <span class="hl">أول بأول</span></${opts.h1 ? 'h1' : 'h2'}>
-          <p class="lead">سجّل اسمك وجوالك، ونرسل لك لما ينزل جزء جديد من المذكرات، أو مذكرة جديدة، أو دورة تدريبية.</p>
+          <${H} class="h2">${tt}<span class="hl">${th}</span></${H}>
+          <p class="lead">${opts.lead || 'سجّل اسمك وجوالك، ونرسل لك لما ينزل جزء جديد من المذكرات، أو مذكرة جديدة، أو دورة تدريبية.'}</p>
           ${seen ? '<p class="su-seen"><i data-ic="check"></i>سجّلت معنا من قبل. تقدر تحدّث بياناتك واهتماماتك هنا.</p>' : ''}
         </div>
         <div class="su-side on-dark">

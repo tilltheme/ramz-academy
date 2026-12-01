@@ -844,6 +844,9 @@
 .su-trust span { display: inline-flex; align-items: center; gap: 8px; }
 .su-trust svg { color: var(--signal); flex: none; }
 .su-page { margin-top: 6px; }
+/* the courses page: «قريبًا» under the title, and its form close below */
+.course-soon { display: inline-block; margin-top: 18px; }
+.page-head + section.block { padding-top: 44px; }
 .next-notify { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 16px; padding: 12px 0; font-size: 15px; font-weight: 700; color: var(--paper-muted); }
 .next-notify b { color: var(--signal); font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
 /* privacy page */
