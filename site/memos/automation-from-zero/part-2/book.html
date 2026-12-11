@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أتمتة الأعمال من الصفر · الجزء الثاني — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="description" content="أكاديمية رمـز: مبادرة تعليمية من رمـز أتمتة الأعمال.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="أتمتة الأعمال من الصفر · الجزء الثاني — أكاديمية رمـز">
+<meta property="og:description" content="أكاديمية رمـز: مبادرة تعليمية من رمـز أتمتة الأعمال.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/memos/automation-from-zero/part-2/book.html">
+<link rel="canonical" href="https://academy.ramz.net.sa/memos/automation-from-zero/part-2/book.html">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="فريق أكاديمية رمـز">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../../assets/fonts/alan-sans.css">
+<style>
+  :root { --paper: #F2EFE8; --ink: #141413; --ink-2: #232321; --ink-3: #2E2E2B; --muted: #66625A; --paper-muted: rgba(242,239,232,.62); --paper-line: rgba(242,239,232,.14); --sand: #E5DFD3; --signal: #FF5A1F; --line: rgba(20,20,19,.12); --pw: 210mm; --ph: 297mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: 'Alan Sans'; color: var(--ink); -webkit-font-smoothing: antialiased; background: #1B1B1A; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  .latin { direction: ltr; unicode-bidi: isolate; }
+  .hl { color: var(--signal); }
+  b, strong { font-weight: 800; }
+
+  /* ================= the page (one A4 sheet) ================= */
+  .page { width: var(--pw); height: var(--ph); position: relative; overflow: hidden; background: var(--paper); display: flex; flex-direction: column; padding: 40px 52px 34px; font-size: 14.6px; line-height: 1.85; font-weight: 450; direction: rtl; }
+  .run { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .run img { width: 22px; display: block; }
+  .run-line { height: 2px; background: var(--line); margin-top: 12px; position: relative; }
+  .run-line::after { content: ""; position: absolute; right: 0; top: 0; width: 64px; height: 2px; background: var(--signal); }
+  .pbody { flex: 1; min-height: 0; overflow: hidden; margin-top: 26px; display: flex; flex-direction: column; }
+  .pfoot { display: flex; justify-content: space-between; align-items: center; border-top: 2px solid var(--line); padding-top: 10px; margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .pfoot .pn { direction: ltr; font-size: 14px; font-weight: 900; color: var(--signal); }
+  .pkey { display: inline-flex; align-items: center; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 11.5px; font-weight: 800; line-height: 1; }
+  .pkey b { width: 24px; height: 24px; border-radius: 50%; background: var(--signal); color: var(--ink); display: grid; place-items: center; font-size: 14px; font-weight: 900; }
+  .lockbig { width: 96px; height: 96px; border-radius: 30px; background: var(--signal); color: var(--ink); display: grid; place-items: center; }
+  .kh { font-size: 14px; font-weight: 800; color: var(--paper-muted); }
+  .klist { list-style: none; display: grid; gap: 6px; }
+  .klist li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: var(--ink-3); border-radius: 14px; padding: 10px 14px; font-size: 14.5px; font-weight: 700; color: var(--paper); }
+  .klist .num { font-size: 14px; }
+  .klist .kp { font-size: 12.5px; color: var(--paper-muted); }
+  .klist .kp b { color: var(--signal); direction: ltr; display: inline-block; }
+  .klink { display: flex; align-items: center; gap: 10px; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 11px 14px; font-size: 12.5px; font-weight: 800; }
+  .klink svg { color: var(--signal); flex: none; }
+  .knote { font-size: 13px; color: var(--paper-muted) !important; margin: 0 !important; }
+
+  .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--signal); line-height: 1.4; }
+  .kicker i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+  .kicker .latin { color: var(--muted); font-size: 11.5px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 7px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 800; line-height: 1; }
+  .badge b { direction: ltr; color: var(--signal); font-weight: 900; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 9px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 800; line-height: 1; }
+  .chip svg { color: var(--signal); }
+  .head-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  h1, h2, h3, h4 { font-weight: 800; line-height: 1.25; }
+  .pbody h2 { font-size: 32px; margin-top: 10px; }
+  .pbody h3 { font-size: 20px; margin: 20px 0 6px; }
+  .pbody p { margin-bottom: 9px; color: #33322E; }
+  .lead { font-size: 16.5px; color: var(--muted); font-weight: 500; line-height: 1.7; }
+  .num { direction: ltr; font-weight: 900; color: var(--signal); line-height: 1; letter-spacing: -.02em; }
+
+  .tag-c { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 8px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 800; line-height: 1; background: var(--sand); color: var(--ink); margin: 12px 0 7px; align-self: flex-start; }
+  .tag-c svg { color: var(--signal); }
+  .tag-c.dark { background: var(--ink); color: var(--paper); }
+  .tag-c.out { background: transparent; box-shadow: inset 0 0 0 2px var(--signal); color: var(--signal); }
+  .card { border-radius: 20px; padding: 15px 18px 16px; }
+  .card.sand { background: var(--sand); }
+  .card.dark { background: var(--ink); color: var(--paper); }
+  .card.dark p { color: var(--paper-muted); }
+  .card.out { box-shadow: inset 0 0 0 2px var(--signal); }
+  .card.out-ink { box-shadow: inset 0 0 0 2px var(--line); }
+  .card h4 { font-size: 18px; margin-bottom: 5px; }
+  .card p:last-child { margin-bottom: 0; }
+  .defs { display: grid; gap: 7px; }
+  .def { display: grid; grid-template-columns: 172px 1fr; gap: 7px; }
+  .def .term { background: var(--ink); color: var(--paper); border-radius: 16px; padding: 11px 14px; display: flex; flex-direction: column; justify-content: center; }
+  .def .term b { font-size: 15px; line-height: 1.4; }
+  .def .term .latin { font-size: 10.5px; font-weight: 700; color: var(--signal); line-height: 1.4; text-align: right; margin-top: 2px; }
+  .def .desc { background: var(--sand); border-radius: 16px; padding: 11px 15px; font-size: 13.8px; line-height: 1.7; display: flex; align-items: center; }
+  .tiles { display: grid; gap: 8px; margin: 10px 0; }
+  .tiles.c4 { grid-template-columns: repeat(4, 1fr); }
+  .tiles.c3 { grid-template-columns: repeat(3, 1fr); }
+  .tile { background: var(--sand); border-radius: 18px; padding: 13px 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .tile .ic { width: 36px; height: 36px; border-radius: 12px; background: var(--ink); color: var(--signal); display: grid; place-items: center; }
+  .tile .tt { font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+  .tile .ts { font-size: 12px; color: var(--muted); font-weight: 600; line-height: 1.45; margin-top: -4px; }
+  .tile.dark { background: var(--ink); color: var(--paper); }
+  .tile.dark .ic { background: var(--ink-3); }
+  .keyline { border-right: 4px solid var(--signal); padding: 3px 14px 3px 0; margin: 12px 0; font-size: 15.5px; line-height: 1.75; }
+  .lines { display: grid; gap: 0; }
+  .wline { border-bottom: 2px dashed rgba(20,20,19,.2); height: 34px; }
+  .box { width: 18px; height: 18px; border-radius: 6px; border: 2px solid rgba(20,20,19,.3); flex: none; display: inline-block; }
+  .circ { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(20,20,19,.3); flex: none; display: inline-block; }
+
+  /* the dark shape: painted as a background picture so it survives cloning and printing */
+  .shape { position: relative; background-repeat: no-repeat; background-size: 100% 100%; background-image: var(--bg); }
+  .on-dark { color: var(--paper); }
+
+  /* ---------- cover ---------- */
+  .page.cover { padding: 34px; }
+  .cov { flex: 1; display: flex; flex-direction: column; }
+  .cov-top { display: grid; grid-template-columns: 1.6fr 1fr; }
+  .cov-pk { padding: 8px 4px 30px 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+  .brandline { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; }
+  .brandline img { width: 34px; display: block; }
+  .cov-pk h1 { font-size: 66px; line-height: 1.2; margin-top: 6px; }
+  .cov-pk h1 span { display: block; white-space: nowrap; }
+  .cov-pk .lead { color: var(--ink); font-size: 18px; }
+  .byline { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .byline svg { color: var(--signal); }
+  .byline b { color: var(--ink); font-weight: 800; }
+  .cov-pk .meta { display: flex; gap: 16px; font-size: 13px; font-weight: 700; color: var(--muted); align-items: center; }
+  .cov-pk .meta i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); display: inline-block; margin-left: 7px; }
+  .cov-mark { display: flex; align-items: center; justify-content: center; padding: 0 0 240px; }   /* centred across the dark column, raised toward its top (owner 2 Dec: «ارفعه شوي» twice) */
+  .cov-mark img { width: 118px; }
+  .cov-art { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 6px 40px 0; }
+  .cov-art img { width: 100%; display: block; }
+  .cov-art .tag { font-size: 30px; font-weight: 800; margin-top: 2px; }
+  .cov-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 18px 40px 34px; }
+  .cstep { border-top: 2px solid var(--paper-line); padding-top: 14px; }
+  .cstep .t { font-size: 21px; font-weight: 800; display: flex; align-items: baseline; gap: 9px; }
+  .cstep .t .num { font-size: 14px; }
+  .cstep .s { font-size: 13px; color: var(--paper-muted); font-weight: 600; margin-top: 2px; }
+  .cov-foot { display: flex; justify-content: space-between; padding: 0 40px 30px; font-size: 11.5px; font-weight: 700; color: var(--paper-muted); }
+
+  /* ---------- chapter opener / end / next ---------- */
+  .op { flex: 1; display: flex; flex-direction: column; }
+  .op-top { display: grid; grid-template-columns: 1.55fr 1fr; }
+  .op-pk { padding: 6px 4px 26px 30px; }
+  .op-pk h2 { font-size: 40px !important; margin-top: 10px; }
+  .op-pk .lead { color: var(--ink); margin-top: 8px; }
+  .op-num { padding: 34px 30px 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .op-num .num { font-size: 120px; line-height: .85; }
+  .op-num small { font-size: 12.5px; color: var(--paper-muted); font-weight: 700; margin-top: 8px; }
+  .op-body { padding: 18px 36px 0; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .op-list { list-style: none; }
+  .op-list li { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; padding: 8px 0; border-bottom: 1px solid var(--paper-line); }
+  .op-list li:last-child { border: 0; }
+  .op-list .num { font-size: 13px; width: 20px; }
+  .op-list .box { border-color: rgba(242,239,232,.35); }
+  .op-quote { background: var(--signal); color: var(--ink); border-radius: 20px; padding: 15px 20px 17px; font-size: 18px; font-weight: 800; line-height: 1.45; }
+  .op-quote small { display: block; font-size: 11.5px; opacity: .7; margin-bottom: 3px; }
+  .op-dom { margin-top: auto; padding: 0 0 26px; }
+  .op-dom img { width: 100%; display: block; }
+
+  /* five questions, Noura */
+  .qs { display: grid; gap: 7px; margin: 10px 0; }
+  .q { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; background: var(--sand); border-radius: 16px; padding: 10px 14px 10px 12px; }
+  .q .num { font-size: 19px; text-align: center; }
+  .q .qt { font-size: 15px; font-weight: 800; line-height: 1.4; }
+  .q .qd { font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+  .yn { display: flex; gap: 12px; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+  .yn span { display: flex; align-items: center; gap: 5px; }
+  .checks { list-style: none; margin: 6px 0 4px; }
+  .checks li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.6px; line-height: 1.6; }
+  .checks li:last-child { border: 0; }
+  .checks .ok { width: 24px; height: 24px; border-radius: 8px; background: var(--signal); color: var(--ink); display: grid; place-items: center; margin-top: 1px; }
+
+  /* practice: numbered steps, each tagged with the piece of the workflow it builds */
+  .psteps { list-style: none; display: grid; gap: 6px; margin: 10px 0 6px; }
+  .psteps li { display: grid; grid-template-columns: 32px 1fr; gap: 8px; align-items: start; background: var(--sand); border-radius: 16px; padding: 8px 14px 9px 12px; }
+  .psteps .num { font-size: 18px; padding-top: 3px; }
+  .psteps b { display: block; font-size: 15px; line-height: 1.45; }
+  .psteps p { font-size: 13.2px; line-height: 1.65; margin: 1px 0 0 !important; color: #3B3A36; }
+  .psteps .latin { display: inline-block; color: var(--muted); font-size: .9em; }
+  .psteps .pc { display: inline-flex; vertical-align: 2px; margin-inline-start: 6px; padding: 4px 9px 5px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 11px; font-weight: 800; line-height: 1; }
+
+  /* chain */
+  .chain { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin: 12px 0; }
+  .link { position: relative; background: var(--sand); border-radius: 18px; padding: 13px 11px; display: flex; flex-direction: column; gap: 6px; }
+  .link::after { content: ""; position: absolute; left: -13px; top: 50%; width: 10px; height: 2px; background: var(--signal); }
+  .link:last-child::after { display: none; }
+  .link.first { background: var(--ink); color: var(--paper); }
+  .link .ic { width: 34px; height: 34px; border-radius: 11px; background: var(--ink); color: var(--signal); display: grid; place-items: center; }
+  .link.first .ic { background: var(--signal); color: var(--ink); }
+  .link .num { font-size: 12px; }
+  .link .tt { font-size: 15px; font-weight: 800; }
+  .link .ts { font-size: 11.5px; color: var(--muted); font-weight: 600; line-height: 1.4; }
+  .link.first .ts { color: var(--paper-muted); }
+
+  .tech { display: grid; grid-template-columns: 1.1fr 1fr; background: var(--ink); color: var(--paper); border-radius: 24px; overflow: hidden; }
+  .tech .st { padding: 18px 18px 16px 12px; }
+  .tech h4 { font-size: 19px; }
+  .tech .intro { font-size: 13px; color: var(--paper-muted); line-height: 1.7; margin-top: 4px; }
+  .tsteps { list-style: none; margin-top: 8px; display: grid; gap: 4px; }
+  .tsteps li { display: grid; grid-template-columns: 26px 1fr; gap: 6px; font-size: 13px; line-height: 1.6; color: var(--paper-muted); padding: 5px 0; border-bottom: 1px solid var(--paper-line); }
+  .tsteps li:last-child { border: 0; }
+  .tsteps li b { color: var(--paper); }
+  .tsteps .num { font-size: 13px; padding-top: 3px; }
+  .tech .fl { background: var(--ink-2); padding: 14px 12px; display: flex; flex-direction: column; justify-content: center; }
+  .tech .fl svg { width: 100%; height: auto; display: block; }
+  .tech .fl svg text { font-family: 'Alan Sans'; font-weight: 800; }
+
+  .symbols { display: grid; gap: 6px; margin: 10px 0; }
+  .sym { display: grid; grid-template-columns: 120px 140px 1fr; align-items: center; gap: 14px; background: var(--sand); border-radius: 16px; padding: 9px 16px; }
+  .sym.head { background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 800; padding: 10px 16px; }
+  .sym .nm { font-size: 15px; font-weight: 800; }
+  .sym svg { width: 120px; height: 46px; display: block; }
+  .sym .mn { font-size: 14px; font-weight: 700; line-height: 1.5; }
+  .sym .mn .latin { color: var(--muted); font-size: 11.5px; display: block; text-align: right; }
+
+  .lens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .lens > div { background: var(--paper); border-radius: 15px; padding: 11px 13px; }
+  .lens .lt { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; }
+  .lens .lt i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+  .lens p { font-size: 13px !important; margin: 4px 0 0 !important; line-height: 1.55; }
+  .ia { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 7px; margin: 12px 0 6px; align-items: stretch; }
+  .ia .bx { background: var(--ink); color: var(--paper); border-radius: 16px; padding: 11px 13px; font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+  .ia .bx small { display: block; font-size: 10.5px; color: var(--signal); font-weight: 800; }
+  .ia .bx.mid { background: var(--signal); color: var(--ink); }
+  .ia .bx.mid small { color: var(--ink); opacity: .7; }
+  .ia .ar { display: grid; place-items: center; color: var(--signal); }
+
+  .recap { padding: 14px 32px 30px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .recap .rh { font-size: 13.5px; font-weight: 800; color: var(--paper-muted); margin-bottom: 7px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pills span { padding: 8px 12px 9px; border-radius: 13px; background: var(--ink-3); color: var(--paper); font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+  .pills span.s { background: var(--signal); color: var(--ink); font-weight: 800; }
+  .pills svg { color: var(--signal); }
+  .recap .defl { background: var(--ink-3); border-radius: 16px; padding: 13px 16px; color: var(--paper); font-size: 14.5px; line-height: 1.7; }
+  .recap .defl b { color: var(--signal); }
+
+  .quiz { display: grid; gap: 9px; margin-top: 12px; }
+  .qq { background: var(--sand); border-radius: 18px; padding: 12px 16px 13px; }
+  .qq .qh { display: grid; grid-template-columns: 30px 1fr; gap: 6px; font-size: 14px; font-weight: 700; line-height: 1.6; }
+  .qq .qh .num { font-size: 16px; padding-top: 3px; }
+  .qq .opts { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-right: 36px; margin-top: 6px; font-size: 13.5px; font-weight: 600; }
+  .qq .opts span { display: inline-flex; align-items: center; gap: 6px; }
+  .qq .opts b { color: var(--signal); }
+  .task { box-shadow: inset 0 0 0 2px var(--line); border-radius: 20px; padding: 14px 18px 16px; margin-top: 10px; }
+  .task .th { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 800; }
+  .task .tp { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+  .task .row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: end; font-size: 13.5px; font-weight: 700; }
+  .task .row .wline { height: 30px; }
+  .ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 9px; }
+  .ticks span { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; background: var(--sand); border-radius: 12px; padding: 8px 11px; }
+  .key { display: grid; gap: 8px; margin-top: 12px; }
+  .key > div { display: grid; grid-template-columns: 30px 1fr; gap: 8px; background: var(--sand); border-radius: 16px; padding: 11px 15px; }
+  .key .num { font-size: 16px; padding-top: 3px; }
+  .key b { display: block; font-size: 14.5px; }
+  .key p { font-size: 13.5px !important; margin: 2px 0 0 !important; line-height: 1.6; }
+
+  .ab { border-radius: 22px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .ab.dark { background: var(--ink); color: var(--paper); }
+  .ab.dark p { color: var(--paper-muted) !important; }
+  .ab.sand { background: var(--sand); }
+  .ab .lg { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; }
+  .ab .lg img { width: 38px; }
+  .ab .lg small { display: block; font-size: 12px; color: var(--muted); }
+
+  .stages { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
+  .stages.s3 .stage.dark { grid-column: 1 / -1; }
+  .stage { background: var(--sand); border-radius: 20px; padding: 15px 16px 16px; }
+  .stage .num { font-size: 28px; }
+  .stage h3 { font-size: 17px !important; margin: 8px 0 0 !important; }
+  .stage h3 small { display: block; font-size: 13px; color: var(--muted); }
+  .stage p { font-size: 12.8px !important; line-height: 1.7; margin: 6px 0 0 !important; }
+  .stage.dark { background: var(--ink); color: var(--paper); }
+  .stage.dark p, .stage.dark h3 small { color: var(--paper-muted) !important; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+  .legend .tag-c { margin: 0; }
+
+  .toc { display: grid; gap: 6px; margin-top: 18px; }
+  .toc a { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 16px; background: var(--sand); font-size: 15.5px; font-weight: 700; }
+  .toc a .num { font-size: 18px; color: var(--muted); text-align: center; }
+  .toc a .st { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+  .toc a.open { background: var(--ink); color: var(--paper); }
+  .toc a.open .num { color: var(--signal); }
+  .toc a.open .st { color: var(--signal); }
+
+  .back { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px; gap: 22px; }
+  .back img.m { width: 120px; }
+  .back .bq { font-size: 28px; font-weight: 800; line-height: 1.45; max-width: 520px; }
+  .back .bn { font-size: 20px; font-weight: 800; }
+  .back .bs { font-size: 13px; color: var(--paper-muted); font-weight: 700; }
+
+  /* ================= part two: its own pieces, in the same identity ================= */
+  .cov-pk h1.h1-2 { font-size: 50px; }
+  .cov-art .tag.tag-sm { font-size: 22px; line-height: 1.45; }
+  .cstep.on { border-top-color: var(--signal); }
+  .cstep.on .t { color: var(--signal); }
+  .case { background: var(--ink-3); border-radius: 16px; padding: 10px 16px 12px; font-size: 19px; font-weight: 800; line-height: 1.4; }
+  .case small { display: block; font-size: 11.5px; color: var(--signal); font-weight: 800; margin-bottom: 2px; }
+  .klist .kd { display: block; font-size: 12.5px; font-weight: 600; color: var(--paper-muted); margin-top: 1px; line-height: 1.5; }
+  .tiles.c2 { grid-template-columns: 1fr 1fr; }
+  .q.dark { background: var(--ink); color: var(--paper); }
+  .q.dark .qd { color: var(--paper-muted); }
+  /* SIPOC: five cells, the process in the middle is dark */
+  .sipoc { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 6px 0 2px; }
+  .sipoc > div { background: var(--sand); border-radius: 16px; padding: 9px 7px 11px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; }
+  .sipoc .l { font-size: 25px; font-weight: 900; color: var(--signal); line-height: 1.15; direction: ltr; }
+  .sipoc .n { font-size: 14px; font-weight: 800; }
+  .sipoc .d { font-size: 11.8px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+  .sipoc .dark { background: var(--ink); color: var(--paper); }
+  .sipoc .dark .d { color: var(--paper-muted); }
+  .sipoc svg, .ba svg { vertical-align: -3px; color: var(--signal); }
+  /* tables: an ink head row, sand rows with soft corners (like the symbols table of part one) */
+  .tbl { display: grid; gap: 5px; margin: 8px 0; }
+  .tr { display: grid; grid-template-columns: var(--cols); align-items: center; background: var(--sand); border-radius: 14px; font-size: 13.6px; font-weight: 600; line-height: 1.5; }
+  .tr > span { padding: 8px 14px; }
+  .tr > span:first-child { font-weight: 800; }
+  .tr.head { background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 800; }
+  .tbl.tight .tr > span { padding: 6px 11px; }
+  .tbl .num { font-size: 15px; text-align: center; }
+  /* the sum, and its result */
+  .calc { background: var(--sand); border-radius: 18px; padding: 10px 18px 11px; margin: 4px 0 8px; text-align: center; font-size: 15px; font-weight: 700; line-height: 1.85; }
+  .calc b { font-weight: 900; }
+  .calc span { color: var(--muted); }
+  .calc .tot { font-size: 18px; font-weight: 800; color: var(--signal); }
+  .big { padding: 16px 26px 18px; margin: 8px 0 2px; text-align: center; }
+  .big small { display: block; font-size: 13px; color: var(--paper-muted); font-weight: 700; }
+  .big .bn { font-size: 28px; font-weight: 800; line-height: 1.15; margin: 4px 0 2px; }
+  .big .bn .num { font-size: 56px; }
+  .big .bs { font-size: 13px; color: var(--paper-muted); font-weight: 700; }
+  /* flowcharts on a dark card, drawn with part one's shapes */
+  .fc { background: var(--ink); border-radius: 26px; padding: 14px 16px 6px; margin: 12px 0 0; display: flex; flex-direction: column; align-items: center; }
+  .fc-h { display: inline-flex; padding: 6px 14px 8px; border-radius: 999px; background: var(--ink-3); color: var(--paper); font-size: 12.5px; font-weight: 800; line-height: 1; }
+  .fc svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .fc svg text { font-family: 'Alan Sans'; font-weight: 800; }
+  /* before / after */
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+  .ba .card h4 { font-size: 15.5px; }
+  .ba .card p { font-size: 13.5px; line-height: 1.75; }
+  .ba .card.dark h4 { color: var(--signal); }
+  /* functional requirements */
+  .frs { list-style: none; display: grid; gap: 5px; margin: 4px 0 2px; }
+  .frs li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: center; background: var(--sand); border-radius: 14px; padding: 6px 12px 7px 10px; font-size: 13.8px; font-weight: 700; line-height: 1.5; }
+  .frs .fr { direction: ltr; text-align: center; background: var(--ink); color: var(--signal); border-radius: 999px; font-size: 11.5px; font-weight: 900; padding: 4px 0 5px; }
+  /* the quiz and its key, a little tighter: eight of each on one page */
+  .quiz { gap: 6px; margin-top: 10px; }
+  .qq { padding: 9px 14px 10px; }
+  .qq .qh { font-size: 13.6px; line-height: 1.65; }
+  .qq .qh b { font-weight: 800; }
+  .key { gap: 6px; margin-top: 10px; }
+  .key > div { padding: 9px 14px; }
+  .key b { font-size: 14px; }
+  .key p { font-size: 13px !important; line-height: 1.6; }
+  /* further reading */
+  .refs { display: grid; gap: 6px; margin-top: 12px; }
+  .refs a { display: flex; flex-direction: column; gap: 1px; background: var(--sand); border-radius: 16px; padding: 8px 15px 9px; }
+  .refs b { font-size: 13.5px; text-align: right; }
+  .refs > a > span { font-size: 12.5px; color: #3B3A36; font-weight: 600; line-height: 1.6; }
+  .refs .u { font-size: 10.5px; color: var(--signal) !important; font-weight: 700; text-align: left; }
+  .psteps li { align-items: center; }
+  .psteps b { font-size: 14.4px; }
+
+  /* ================= the reader (screen) ================= */
+  #store { position: fixed; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; z-index: -1; }
+  .app { height: 100%; display: flex; flex-direction: column; }
+  .bar { height: 64px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 20px; color: var(--paper); }
+  .bar .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; white-space: nowrap; }
+  .bar .brand img { width: 30px; display: block; }
+  .bar .brand small { font-size: 13px; color: var(--paper-muted); font-weight: 700; margin-right: 6px; }
+  .bar .act { display: flex; align-items: center; gap: 8px; }
+  .bbtn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px 11px; border-radius: 999px; font-size: 14px; font-weight: 800; line-height: 1; background: rgba(242,239,232,.08); color: var(--paper); white-space: nowrap; }
+  .bbtn svg { color: var(--signal); }
+  .bbtn.signal { background: var(--signal); color: var(--ink); }
+  .bbtn.signal svg { color: var(--ink); }
+  .bbtn:hover { background: rgba(242,239,232,.14); }
+  .bbtn.signal:hover { background: #FF7A45; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+  .stage-wrap { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; }
+  .scaler { position: absolute; left: 50%; top: calc(50% - 12px); transform-origin: 0 0; }
+  .book { position: relative; perspective: 3200px; transition: transform .7s cubic-bezier(.3,.1,.2,1); }
+  .slot { position: absolute; top: 0; box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); }
+  .slot:empty { box-shadow: none; }
+  .book.two .slot.r::before, .book.two .slot.l::after { content: ""; position: absolute; top: 0; bottom: 0; width: 46px; z-index: 3; pointer-events: none; }
+  .book.two .slot.r::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.16), transparent); }
+  .book.two .slot.l::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.18), transparent); }
+  .leaf { position: absolute; top: 0; transform-style: preserve-3d; z-index: 5; display: none; }
+  .leaf .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; background: var(--paper); }
+  .leaf .face.back { transform: rotateY(180deg); }
+  .leaf .shade { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
+  .leaf.go .shade { animation: shade var(--dur) ease-in-out; }
+  .leaf .face.front .shade { background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
+  .leaf .face.back .shade { background: linear-gradient(270deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
+  @keyframes shade { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+  .nav { height: 70px; flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; color: var(--paper); }
+  .nav .rd { width: 46px; height: 46px; border-radius: 50%; background: rgba(242,239,232,.08); display: grid; place-items: center; }
+  .nav .rd svg { color: var(--signal); }
+  .nav .rd:disabled { opacity: .3; cursor: default; }
+  .nav .rd.prev svg { transform: rotate(180deg); }
+  .nav .count { font-size: 14px; font-weight: 800; min-width: 150px; text-align: center; color: var(--paper-muted); }
+  .nav .count b { color: var(--paper); }
+  .nav input[type=range] { width: min(300px, 30vw); accent-color: var(--signal); direction: rtl; }
+  .hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(242,239,232,.38); font-weight: 700; pointer-events: none; }
+  @media (max-width: 700px) {
+    .bar .brand small, .bbtn .t-long, .nav input[type=range], .hint { display: none; }
+    .bar { padding: 0 10px; gap: 8px; }
+    /* phones: the toolbar turns into icons so it fits the screen (text stays for screen readers) */
+    .bar .brand { font-size: 0; gap: 0; }
+    .bar .act { gap: 4px; }
+    .bbtn { font-size: 0; gap: 0; width: 44px; height: 44px; padding: 0; justify-content: center; position: relative; }
+    .bbtn #hlCount { position: absolute; top: -4px; left: -4px; }
+    .nav .count { min-width: 0; }
+  }
+  /* the narrowest phones (280–340px): six 44px buttons and the mark don't fit — the mark is on the cover anyway */
+  @media (max-width: 340px) {
+    .bar .brand { display: none; }
+    .bar .act { gap: 2px; margin-inline: auto; }
+    .bbtn { width: 40px; }
+  }
+
+  /* ================= print / save as PDF: just the sheets ================= */
+  @page { size: 210mm 297mm; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: none; }
+    .app { display: none !important; }
+    #store { position: static; overflow: visible; visibility: visible; }
+    #store .page { break-after: page; page-break-after: always; }
+    .shape { background-image: var(--bg-print); }
+    #store .page:last-child { break-after: auto; page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= the reader ================= -->
+<div class="app" id="app">
+  <header class="bar">
+    <a class="brand" href="../../../index.html"><img src="../../../assets/brand/ramz-mark-orange.png" alt="رمـز">أكاديمية رمـز<small>أتمتة الأعمال من الصفر · الجزء الثاني</small></a>
+    <div class="act">
+      <a class="bbtn" href="../index.html" aria-label="صفحة المذكرة"><i data-ic="home"></i><span class="t-long">صفحة المذكرة</span></a>
+      <a class="bbtn" href="automation-from-zero-part-2.pdf" download aria-label="حمّل PDF"><i data-ic="down"></i><span class="t-long">حمّل</span> PDF</a>
+      <button class="bbtn" id="hlBtn" aria-label="تظليلاتي"><i data-ic="pen"></i><span class="t-long">تظليلاتي</span><b id="hlCount" style="background:var(--signal);color:var(--ink);border-radius:999px;padding:3px 8px 4px;font-size:12px;display:none"></b></button>
+      <button class="bbtn" id="saveBtn" aria-label="احفظ مكاني"><i data-ic="bookmark"></i><span class="t-long">احفظ مكاني</span></button>
+      <button class="bbtn signal" id="print"><i data-ic="print"></i>اطبع<span class="t-long"> / احفظ PDF</span></button>
+    </div>
+  </header>
+  <main class="stage-wrap" id="stageWrap">
+    <div class="scaler" id="scaler">
+      <div class="book" id="book">
+        <div class="slot r" id="slotR"></div>
+        <div class="slot l" id="slotL"></div>
+        <div class="leaf" id="leaf"><div class="face front"></div><div class="face back"></div></div>
+      </div>
+    </div>
+    <div class="hint">اضغط على الصفحة اليسرى أو اسحبها لتقلب · الأسهم في لوحة المفاتيح تشتغل بعد</div>
+  </main>
+  <nav class="nav" aria-label="تقليب الصفحات">
+    <button class="rd prev" id="prev" aria-label="الصفحة السابقة"><i data-ic="arrow"></i></button>
+    <span class="count" id="count"></span>
+    <input type="range" id="jump" min="0" value="0" aria-label="انتقل إلى صفحة">
+    <button class="rd next" id="next" aria-label="الصفحة التالية"><i data-ic="arrow"></i></button>
+  </nav>
+</div>
+
+<!-- ================= the sheets (one source for the book and for print) ================= -->
+<div id="store">
+
+  <!-- 1 · cover of part two -->
+  <section class="page cover" data-bare>
+    <div class="shape cov" data-pocket="tr">
+      <div class="cov-top">
+        <div class="pocket cov-pk">
+          <div class="brandline"><img src="../../../assets/brand/ramz-mark-orange.png" alt="رمـز">أكاديمية رمـز</div>
+          <span class="chip"><i data-ic="book"></i>الدليل العملي · الجزء الثاني</span>
+          <h1 class="h1-2"><span>تحليل العمليات</span><span class="hl">وتصميم سير العمل</span></h1>
+          <p class="lead">من فهم الواقع… إلى مخطط <b>تقدر تبنيه وتختبره</b></p>
+          <div class="byline" style="font-size:16px"><i data-ic="pen"></i>إعداد <b>فريق أكاديمية رمـز</b></div>
+          <div class="meta"><span><i></i>المستوى التأسيسي المتقدم</span><span>الجزء الثاني</span><span>الإصدار الأول</span></div>
+        </div>
+        <div class="cov-mark"><img src="../../../assets/brand/ramz-mark-orange.png" alt=""></div>
+      </div>
+      <div class="cov-art on-dark"><img data-dom="2" data-vb="600 300" alt=""><div class="tag tag-sm">الخطوة الأولى تمنحك البداية، <span class="hl">وحُسن التخطيط يمنحك الوصول.</span></div></div>
+      <div class="cov-steps on-dark">
+        <div class="cstep"><div class="t"><span class="num">01</span>اكتشف</div><div class="s">المهام القابلة للأتمتة</div></div>
+        <div class="cstep on"><div class="t"><span class="num">02</span>صمّم</div><div class="s">سير العمل بكفاءة</div></div>
+        <div class="cstep"><div class="t"><span class="num">03</span>شغّل</div><div class="s">نفّذ أول أتمتة لك</div></div>
+      </div>
+      <div class="cov-foot"><span>أكاديمية رمـز / الإصدار الأول</span><span>أتمتة الأعمال من الصفر · الجزء الثاني</span></div>
+    </div>
+  </section>
+
+  <!-- 2 · the part opens: from an order to an operating plan -->
+  <section class="page" data-sec="بداية الجزء | من الطلب إلى خطة تشغيل">
+    <div class="shape op" data-pocket="tr">
+      <div class="op-top">
+        <div class="pocket op-pk">
+          <span class="badge"><b>02</b>بداية الجزء</span>
+          <h2>من الطلب<br><span class="hl">إلى خطة تشغيل</span></h2>
+          <p class="lead">في الجزء الأول فهمنا وش تعني الأتمتة. الحين بنمسك عملية من مثال أسرة منتجة، ونحللها ونصممها من دون ما نكرر التعريفات السابقة.</p>
+          <div class="byline" style="margin-top:8px"><i data-ic="pen"></i>إعداد <b>فريق أكاديمية رمـز</b></div>
+        </div>
+        <div class="op-num on-dark"><span class="num">02</span><small>الجزء الثاني</small></div>
+      </div>
+      <div class="op-body on-dark">
+        <div class="case"><small>مثال الجزء</small>أسرة منتجة تجهّز <span class="hl">معمول حسب الطلب</span></div>
+        <div class="kh">بنطلع بخمسة إنجازات</div>
+        <ol class="op-list">
+          <li><span class="num">01</span>نرسم الوضع الحالي <span class="latin">As-Is</span> ونحدد بداية الطلب ونهايته.</li>
+          <li><span class="num">02</span>نكتشف سبب التعثر ونحسب الوقت المستهلك.</li>
+          <li><span class="num">03</span>نصمم <span class="latin">To-Be</span> بشروط قبول واضحة بدل المراسلات العشوائية.</li>
+          <li><span class="num">04</span>نوزّع المسؤوليات ونرتّب البيانات ومسارات الاستثناء.</li>
+          <li><span class="num">05</span>نوثّق المتطلبات والاختبارات قبل اختيار أداة التنفيذ.</li>
+        </ol>
+        <div class="op-quote"><small>السؤال اللي يرافقنا</small>لو وصل طلب لعلبة معمول، هل الأسرة تعرف في أي لحظة صار الطلب «مؤكد»؟ أو تعتمد على آخر رسالة في المحادثة؟</div>
+        <p class="knote"><b style="color:var(--paper)">من أول جزء إلى الثاني:</b> هنا ما بنشرح الأتمتة من جديد؛ بنحوّل فهمك إلى قرار ومخطط ومواصفات تقدر تستخدمها في مشروعك.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · topic 1: understand the project -->
+  <section class="page" data-sec="الموضوع 01 | افهم مشروع «بيت المعمول»">
+    <div class="head-row"><span class="badge"><b>01</b>من 05</span><span class="kicker">افهم مشروع «بيت المعمول»</span></div>
+    <h2>افهم <span class="hl">المشروع</span></h2>
+    <p class="lead" style="margin-top:6px">الأسرة تستقبل طلباتها عبر واتساب. بعض العملاء يسألون عن الأسعار، وبعضهم يرسلون طلبًا فعليًا، وغيرهم يرسلون إثبات تحويل من دون بيانات توصيل.</p>
+    <span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+    <div class="defs"><div class="def"><div class="term"><b>حدود العملية</b><span class="latin">Process Boundaries</span></div><div class="desc"><span><b>البداية:</b> وصول طلب شراء واضح. <b>النهاية:</b> طلب مؤكد ببيانات صحيحة وحالة دفع موثقة، أو طلب معلّق له سبب محدد. تحضير الحلوى والتوصيل خارج نطاق الأتمتة الحالية.</span></div></div></div>
+    <h3>خريطة سريعة | <span class="latin">SIPOC</span></h3>
+    <div class="sipoc">
+      <div><span class="l">S</span><span class="n">المورّد</span><span class="d">العميل</span></div>
+      <div><span class="l">I</span><span class="n">المدخلات</span><span class="d">المنتج، الكمية، الموعد، العنوان</span></div>
+      <div class="dark"><span class="l">P</span><span class="n">العملية</span><span class="d">تحقّق <i data-ic="arrow"></i> تأكيد <i data-ic="arrow"></i> إشعار</span></div>
+      <div><span class="l">O</span><span class="n">المخرجات</span><span class="d">طلب بحالة معروفة</span></div>
+      <div><span class="l">C</span><span class="n">المستفيد</span><span class="d">العميل والأسرة</span></div>
+    </div>
+    <h3>ثلاث معلومات لازم نعرفها قبل الرسم</h3>
+    <div class="tiles c3">
+      <div class="tile"><span class="ic"><i data-ic="box"></i></span><span class="tt">المنتج</span><span class="ts">نوع الحلوى، الحجم، الكمية، والسعر المعتمد.</span></div>
+      <div class="tile"><span class="ic"><i data-ic="clock"></i></span><span class="tt">التنفيذ</span><span class="ts">الطاقة اليومية المتاحة وموعد الاستلام.</span></div>
+      <div class="tile"><span class="ic"><i data-ic="wallet"></i></span><span class="tt">الدفع</span><span class="ts">طريقة الدفع وسياسة تأكيده والتحقق من وصوله.</span></div>
+    </div>
+    <span class="tag-c out"><i data-ic="alert"></i>تنبيه</span>
+    <div class="card out"><p>تأكيد توفر المنتج مو معناه أن الدفع تم. لا نعتبر صورة التحويل دليلًا نهائيًا؛ التحقق يعتمد على قناة دفع أو سجل موثوق.</p></div>
+  </section>
+
+  <!-- 4 · topic 1: draw what happens today (As-Is) -->
+  <section class="page" data-sec="الموضوع 01 | ارسم الواقع As-Is">
+    <div class="head-row"><span class="badge"><b>01</b>من 05</span><span class="kicker">ارسم الواقع <span class="latin">As-Is</span></span></div>
+    <h2>ارسم <span class="hl">الواقع</span> | <span class="latin">As-Is</span></h2>
+    <p class="lead" style="margin-top:6px">هذا وصف افتراضي لطريقة العمل الحالية قبل التحسين. لاحظ متى تتكرر الأسئلة وين ترجع الأسرة للمحادثة القديمة.</p>
+    <div class="fc"><span class="fc-h">المخطط الحالي لإدارة الطلب</span><svg data-chart="asis" viewBox="0 0 660 540" role="img" aria-label="المخطط الحالي لإدارة الطلب"></svg></div>
+    <span class="tag-c dark"><i data-ic="bulb"></i>اقرأ الرسم بذكاء</span>
+    <div class="card dark"><p>المشكلة مو عدد الرسائل لحاله؛ الخطر أن «الطلب» و«الاستفسار» و«الدفع» ممكن تندمج في محادثة واحدة من دون حالة معتمدة لكل طلب.</p></div>
+  </section>
+
+  <!-- 5 · topic 2: where does the time go? -->
+  <section class="page" data-sec="الموضوع 02 | وين يضيع الوقت؟">
+    <div class="head-row"><span class="badge"><b>02</b>من 05</span><span class="kicker">وين يضيع الوقت؟</span></div>
+    <h2>وين <span class="hl">يضيع الوقت؟</span></h2>
+    <p class="lead" style="margin-top:6px">قبل ما نحط نظام آلي، نبي نعرف أي خطوة تسبب الانتظار أو إعادة العمل. خلنا نركز على مشكلة وحدة بدل تكرار قوائم المشكلات.</p>
+    <div class="card out-ink" style="margin-top:12px"><h4>المشكلة المحددة</h4><p>الأسرة ترجع تسأل عددًا من العملاء عن بيانات الطلب، وبعدها تبحث عن موعد التسليم أو إثبات الدفع في محادثات مختلفة.</p></div>
+    <h3>أسلوب «ليش؟» | البحث عن السبب</h3>
+    <div class="qs">
+      <div class="q"><span class="num">01</span><div><div class="qt">ليش تتأخر بعض الطلبات؟</div><div class="qd">لأن الأسرة تعيد سؤال العميل عن معلومات أساسية.</div></div></div>
+      <div class="q"><span class="num">02</span><div><div class="qt">ليش ترجع تسأله؟</div><div class="qd">لأن الرسائل ما تجمع كل تفاصيل الطلب في مكان واحد.</div></div></div>
+      <div class="q"><span class="num">03</span><div><div class="qt">ليش التفاصيل متفرقة؟</div><div class="qd">لأن استلام الطلب يتم بمحادثة مفتوحة من دون نموذج أو حقول ثابتة.</div></div></div>
+      <div class="q dark"><span class="num">04</span><div><div class="qt">وش نختبر كحل؟</div><div class="qd">نموذج مختصر لجمع البيانات مع حالة واضحة لكل طلب، ثم نقيس الفرق.</div></div></div>
+    </div>
+    <span class="tag-c out"><i data-ic="alert"></i>مهم علميًا</span>
+    <div class="card out"><p>هذا تفسير مفترض، مو نتيجة بحث ميداني. نحتاج عينة طلبات فعلية وملاحظات الأسرة عشان نتأكد أن السبب الصحيح هو نقص تنظيم المعلومات.</p></div>
+    <div class="keyline"><strong>قرار التحسين:</strong> بدل «سرّعوا الردود»، بنجرب «وحّدوا بيانات الطلب قبل ما يبدأ التسجيل النهائي».</div>
+  </section>
+
+  <!-- 6 · topic 2: do the sum -->
+  <section class="page" data-sec="الموضوع 02 | جرّب الحسبة: وقت إدارة الطلبات">
+    <div class="head-row"><span class="badge"><b>02</b>من 05</span><span class="kicker">جرّب الحسبة</span></div>
+    <h2>جرّب الحسبة | <span class="hl">وقت إدارة الطلبات</span></h2>
+    <p class="lead" style="margin-top:6px">بنحسب وقت مراسلات الطلب وتسجيله فقط؛ ما ندخل وقت خبز الحلوى أو التغليف والتوصيل. الأرقام افتراضية للتعلّم.</p>
+    <div class="tbl" style="--cols:1.4fr 1fr;margin-top:12px">
+      <div class="tr head"><span>المعطى</span><span>القيمة المفترضة</span></div>
+      <div class="tr"><span>عدد الطلبات بالأسبوع</span><span>40 طلبًا</span></div>
+      <div class="tr"><span>المراجعة اليدوية لكل طلب</span><span>5 دقائق</span></div>
+      <div class="tr"><span>طلبات تحتاج استكمال بيانات</span><span>25% = 10 طلبات</span></div>
+      <div class="tr"><span>وقت الاستكمال الإضافي لكل طلب</span><span>4 دقائق</span></div>
+    </div>
+    <div class="calc">
+      <div>40 × 5 = <b>200 دقيقة</b> <span>للمراجعة</span></div>
+      <div>10 × 4 = <b>40 دقيقة</b> <span>للاستكمال</span></div>
+      <div class="tot">الوقت الحالي = 240 دقيقة أسبوعيًا</div>
+    </div>
+    <div class="card sand"><h4>سيناريو التحسين المفترض</h4><p>نفترض أن النموذج والتحقق الآلي يختصران الخطوات المعتادة، ويبقى 10 طلبات تحتاج متابعة × 4 دقائق = 40 دقيقة، ونضيف 30 دقيقة مراجعة أسبوعية. <b>الإجمالي الجديد = 70 دقيقة.</b></p></div>
+    <div class="shape big" data-pocket="none">
+      <div class="on-dark"><small>الوفر المتوقع في وقت إدارة الطلبات</small><div class="bn"><span class="num">170</span> دقيقة</div><span class="bs">ساعتان و50 دقيقة أسبوعيًا | انخفاض تقريبي <bdi dir="ltr">70.8%</bdi></span></div>
+    </div>
+    <span class="tag-c out"><i data-ic="alert"></i>وش ما نقدر نستنتجه؟</span>
+    <div class="card out"><p>هذا تقدير لوقت العمل البشري، مو أرباح إضافية مؤكدة. ما حسبنا تكلفة تجهيز النظام وصيانته ولا أخطاء التشغيل، والنتائج الفعلية تحتاج تجربة وقياس.</p></div>
+  </section>
+
+  <!-- 7 · topic 3: change the work before the tool -->
+  <section class="page" data-sec="الموضوع 03 | غيّر طريقة الشغل قبل الأداة">
+    <div class="head-row"><span class="badge"><b>03</b>من 05</span><span class="kicker">غيّر طريقة الشغل قبل الأداة</span></div>
+    <h2>غيّر طريقة الشغل <span class="hl">قبل الأداة</span></h2>
+    <p class="lead" style="margin-top:6px">صار عندنا مشكلة محددة ورقم نقدر نقارنه. الحين نختار وش نحذف ووش نبسّط ووش نستحق نؤتمته.</p>
+    <div class="stages">
+      <div class="stage"><div class="num">01</div><h3>احذف</h3><p>إلغاء النسخ المتكرر من واتساب إلى دفتر وإلى ملف ثانٍ.</p></div>
+      <div class="stage"><div class="num">02</div><h3>بسّط</h3><p>طلب اسم العميل والمنتج والكمية والموعد بطريقة موحدة.</p></div>
+      <div class="stage"><div class="num">03</div><h3>وحّد</h3><p>سعر معتمد، حالات موحدة، وسياسة واضحة للدفع والاستلام.</p></div>
+      <div class="stage dark"><div class="num">04</div><h3>أتمت</h3><p>إصدار رقم طلب، فحص المدخلات، وإرسال رسالة الحالة عند تحقق شروطها.</p></div>
+    </div>
+    <h3>قبل مقابل بعد</h3>
+    <div class="tbl" style="--cols:1fr 1fr">
+      <div class="tr head"><span>الواقع الحالي</span><span>المسار المقترح</span></div>
+      <div class="tr"><span>معلومات موزعة بين الرسائل</span><span>نموذج طلب واحد</span></div>
+      <div class="tr"><span>متابعة الحالات بالذاكرة</span><span>حالة معتمدة لكل طلب</span></div>
+      <div class="tr"><span>إعادة سؤال العميل عن نفس البيانات</span><span>تحقق من البيانات عند الإدخال</span></div>
+      <div class="tr"><span>التأكيد يعتمد على قراءة المحادثة</span><span>التأكيد يمر بشرط القدرة والدفع</span></div>
+    </div>
+    <div class="shape" data-pocket="none" style="margin-top:auto;padding:26px 30px 28px">
+      <div class="on-dark" style="font-size:12.5px;font-weight:800;color:var(--signal)">القاعدة الذهبية</div>
+      <div class="on-dark" style="font-size:23px;font-weight:800;line-height:1.45;margin-top:6px">«لا تؤتمت خطوة تقدر تلغيها. أحسن تصميم هو اللي يخفف التعقيد، <span class="hl">مو اللي ينقل كل الفوضى إلى شاشة جديدة.</span>»</div>
+    </div>
+  </section>
+
+  <!-- 8 · topic 3: draw the future (To-Be) -->
+  <section class="page" data-sec="الموضوع 03 | ارسم المستقبل To-Be">
+    <div class="head-row"><span class="badge"><b>03</b>من 05</span><span class="kicker">ارسم المستقبل <span class="latin">To-Be</span></span></div>
+    <h2>ارسم <span class="hl">المستقبل</span> | <span class="latin">To-Be</span></h2>
+    <p class="lead" style="margin-top:6px">مخطط جديد يوضح القواعد والنتائج، من غير ما نفترض أن كل طلب بيمشي في المسار الناجح.</p>
+    <div class="fc"><span class="fc-h">المسار المحسّن لطلبات المعمول</span><svg data-chart="tobe" viewBox="0 0 660 540" role="img" aria-label="المسار المحسّن لطلبات المعمول"></svg></div>
+    <span class="tag-c out"><i data-ic="alert"></i>تنبيه مهم</span>
+    <div class="card out"><p>الرسم يختصر تفاصيل خطوة الدفع. وقت التنفيذ لازم نفصل حالات «بانتظار الدفع»، و«تم الدفع»، و«تعذر التحقق»؛ ما نعتبر إرسال تعليمات الدفع تأكيدًا للطلب.</p></div>
+  </section>
+
+  <!-- 9 · topic 3: the decision table -->
+  <section class="page" data-sec="الموضوع 03 | جدول القرار">
+    <div class="head-row"><span class="badge"><b>03</b>من 05</span><span class="kicker">جدول القرار</span></div>
+    <h2>جدول القرار | <span class="hl">لا تترك حالة للصدفة</span></h2>
+    <p class="lead" style="margin-top:6px">لو كثرت الشروط، جدول القرار أوضح من زيادة الأسهم. كل صف يمثل حالة لها نتيجة محددة.</p>
+    <div class="tbl tight" style="--cols:56px 1fr 1fr 1fr 1.45fr;margin-top:12px">
+      <div class="tr head"><span>الحالة</span><span>بيانات الطلب</span><span>القدرة/الموعد</span><span>الدفع</span><span>الإجراء</span></div>
+      <div class="tr"><span class="num">01</span><span>مكتملة</span><span>متاح</span><span>تم التحقق</span><span>تأكيد الطلب</span></div>
+      <div class="tr"><span class="num">02</span><span>ناقصة</span><span>—</span><span>—</span><span>طلب استكمال</span></div>
+      <div class="tr"><span class="num">03</span><span>مكتملة</span><span>غير متاح</span><span>—</span><span>عرض بديل أو اعتذار</span></div>
+      <div class="tr"><span class="num">04</span><span>مكتملة</span><span>متاح</span><span>لم يتم</span><span>بانتظار الدفع</span></div>
+      <div class="tr"><span class="num">05</span><span>مكتملة</span><span>متاح</span><span>تعذّر التحقق</span><span>مراجعة الدفع، بلا تأكيد</span></div>
+    </div>
+    <span class="tag-c"><i data-ic="book"></i>وش تعني الشرطة (—)؟</span>
+    <div class="card sand"><p>يعني أن الشرط ما يحتاج نفحصه بهذي المرحلة؛ لأن حالة سابقة حسمت المسار. مثال: إذا بيانات الطلب ناقصة، نطلب استكمالها أولًا.</p></div>
+    <h3>من وين يجي الخطر الحقيقي؟</h3>
+    <div class="tiles c2">
+      <div class="tile"><span class="tt">مشتريات متزامنة</span><span class="ts">لو المتاح آخر علبة، تأكيد طلبين لها مشكلة؛ الحجز يحتاج معالجة موثوقة وقت التنفيذ.</span></div>
+      <div class="tile"><span class="tt">إثبات دفع غير متحقق</span><span class="ts">صورة التحويل وحدها ما تضمن وصول المبلغ؛ استخدم حالة «بانتظار التحقق» حتى تتأكد.</span></div>
+    </div>
+    <span class="tag-c dark"><i data-ic="bulb"></i>تحدٍّ سريع</span>
+    <div class="card dark"><p>العميل أرسل طلبًا صحيحًا ودفع، لكن الموعد المختار امتلأ. وش القرار؟ <b style="color:var(--paper)">لا تؤكد تلقائيًا؛ اعرض البدائل أو طبّق سياسة الاسترجاع/التعديل المعتمدة.</b></p></div>
+  </section>
+
+  <!-- 10 · topic 4: who owns each step? (Swimlane) -->
+  <section class="page" data-sec="الموضوع 04 | مين ماسك كل خطوة؟ Swimlane">
+    <div class="head-row"><span class="badge"><b>04</b>من 05</span><span class="kicker">مين ماسك كل خطوة؟</span></div>
+    <h2>مين ماسك <span class="hl">كل خطوة؟</span> | <span class="latin">Swimlane</span></h2>
+    <p class="lead" style="margin-top:6px">حتى لو الخطوات مرتبة، بتتأخر لو ما عرفنا مين المسؤول عنها. وزّعنا المسؤوليات بين العميل والنظام وصاحبة المشروع.</p>
+    <span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+    <div class="defs"><div class="def"><div class="term"><b>مخطط المسارات</b><span class="latin">Swimlane</span></div><div class="desc">يوضح مين ينفذ كل خطوة وأين ينتقل العمل من طرف إلى آخر. مو شرط ترسم كل التفاصيل؛ الهدف أن تبين المسؤولية.</div></div></div>
+    <div class="tbl tight" style="--cols:1fr 1.1fr 1.2fr 1.3fr;margin-top:12px">
+      <div class="tr head"><span>المرحلة</span><span>العميل</span><span>المنصة</span><span>صاحبة المشروع</span></div>
+      <div class="tr"><span>تقديم الطلب</span><span>يعبّي البيانات</span><span>تستقبل</span><span>—</span></div>
+      <div class="tr"><span>التحقق الأولي</span><span>—</span><span>تفحص الحقول والمواعيد</span><span>تحدد الطاقة الإنتاجية</span></div>
+      <div class="tr"><span>الدفع</span><span>يدفع بالطريقة المتاحة</span><span>تسجل الحالة</span><span>تراجع عند التعثر</span></div>
+      <div class="tr"><span>تأكيد الطلب</span><span>يستقبل النتيجة</span><span>ترسل إشعار الحالة</span><span>توافق على الحالات الخاصة</span></div>
+      <div class="tr"><span>التنفيذ</span><span>يستلم حسب الاتفاق</span><span>تحدث حالة الطلب</span><span>تجهز المنتج</span></div>
+    </div>
+    <h3>تسليم المسؤولية <span class="latin">(Handoff)</span></h3>
+    <div class="tiles c3">
+      <div class="tile"><span class="ic"><i data-ic="life"></i></span><span class="tt">من؟</span><span class="ts">العميل أو النظام أو صاحبة المشروع.</span></div>
+      <div class="tile"><span class="ic"><i data-ic="arrow"></i></span><span class="tt">إلى مين؟</span><span class="ts">المسؤول عن الخطوة التالية.</span></div>
+      <div class="tile"><span class="ic"><i data-ic="list"></i></span><span class="tt">وبأي معلومة؟</span><span class="ts">رقم الطلب، حالته، والقرار المطلوب.</span></div>
+    </div>
+    <span class="tag-c dark"><i data-ic="bulb"></i>نصيحة عملية</span>
+    <div class="card dark"><p>لا تكتفي برسالة «يرجى المراجعة». حدد صاحب الحالة، ووش اللي ينتظره منها، ومتى يصير التصعيد.</p></div>
+  </section>
+
+  <!-- 11 · topic 4: keep the order's data clear -->
+  <section class="page" data-sec="الموضوع 04 | خلّ بيانات الطلب واضحة">
+    <div class="head-row"><span class="badge"><b>04</b>من 05</span><span class="kicker">قاموس بيانات صغير</span></div>
+    <h2>خلّ بيانات الطلب <span class="hl">واضحة</span></h2>
+    <p class="lead" style="margin-top:6px">أحيانًا كل التحدي مو في الأتمتة؛ في أسماء الحقول وطريقة تسجيلها. قاموس بيانات صغير يمنع اختلاف تفسير المعلومات.</p>
+    <div class="tbl tight" style="--cols:1fr 1fr 1.5fr;margin-top:12px">
+      <div class="tr head"><span>الحقل</span><span>نوعه</span><span>القاعدة</span></div>
+      <div class="tr"><span>رقم الطلب</span><span>معرّف فريد</span><span>يُنشأ مرة واحدة</span></div>
+      <div class="tr"><span>المنتج والكمية</span><span>نص + عدد</span><span>منتج معتمد وكمية موجبة</span></div>
+      <div class="tr"><span>تاريخ الاستلام</span><span>تاريخ / وقت</span><span>وقت متاح حسب الجدول</span></div>
+      <div class="tr"><span>وسيلة التواصل</span><span>نص</span><span>صيغة مناسبة للتواصل</span></div>
+      <div class="tr"><span>حالة الدفع</span><span>قيمة محددة</span><span>بانتظار / متحقق / مراجعة</span></div>
+      <div class="tr"><span>حالة الطلب</span><span>قيمة محددة</span><span>جديد / معلّق / مؤكد / ملغى</span></div>
+    </div>
+    <h3>أربع قواعد مهمة</h3>
+    <div class="tiles c2">
+      <div class="tile"><span class="tt">الاكتمال</span><span class="ts">لا تقبل طلبًا نهائيًا من دون حقوله الأساسية.</span></div>
+      <div class="tile"><span class="tt">الصحة</span><span class="ts">تاريخ الاستلام والكمية لازم يناسبان ما تقدر الأسرة تنفذه.</span></div>
+      <div class="tile"><span class="tt">المرجعية</span><span class="ts">اختَر سجلًا واحدًا معتمدًا بدل ملفات متناقضة.</span></div>
+      <div class="tile"><span class="tt">الخصوصية</span><span class="ts">اجمع أقل قدر لازم ولا تنشر بيانات العميل في سجلات المشاكل.</span></div>
+    </div>
+    <span class="tag-c out"><i data-ic="alert"></i>لا تخلط الحالات</span>
+    <div class="card out"><p>حالة الطلب غير حالة الدفع؛ قد يكون الطلب «بانتظار الدفع»، وقد يكون الدفع «بحاجة مراجعة». فصلها يمنع إرسال تأكيد غلط.</p></div>
+  </section>
+
+  <!-- 12 · topic 5: design the exception -->
+  <section class="page" data-sec="الموضوع 05 | صمّم الاستثناء قبل ما يوقف شغلك">
+    <div class="head-row"><span class="badge"><b>05</b>من 05</span><span class="kicker">مسارات الاستثناء</span></div>
+    <h2>صمّم الاستثناء <span class="hl">قبل ما يوقف شغلك</span></h2>
+    <p class="lead" style="margin-top:6px">الطلب الناقص أو المكرر مو مجرد إزعاج. إذا تجاهلناه في التصميم، ممكن يضاعف العمل بعد التشغيل.</p>
+    <div class="tiles c2" style="margin-top:12px">
+      <div class="tile"><span class="tt">الطلب مكرر</span><span class="ts">اعرض الطلب الموجود ولا تفتح رقمًا جديدًا لنفس العملية.</span></div>
+      <div class="tile"><span class="tt">الموعد ممتلئ</span><span class="ts">اعرض موعدًا بديلًا أو اعتذارًا واضحًا.</span></div>
+      <div class="tile"><span class="tt">تعذر التحقق من الدفع</span><span class="ts">خله قيد المراجعة؛ لا تعتبره مؤكدًا.</span></div>
+      <div class="tile"><span class="tt">فشل إرسال التنبيه</span><span class="ts">احتفظ بحالة الطلب وسجّل محاولة الإشعار بشكل مستقل.</span></div>
+    </div>
+    <h3>معلومة متوسطة | منع التكرار <span class="latin">(Idempotency)</span></h3>
+    <span class="tag-c" style="margin-top:4px"><i data-ic="book"></i>مفهوم</span>
+    <div class="defs"><div class="def"><div class="term"><b>منع التكرار</b><span class="latin">Idempotency</span></div><div class="desc">إذا أعاد العميل إرسال نفس طلب الحجز بسبب تعليق الصفحة، ما يصير عندك طلبان مؤكدان. النظام يستخدم معرّف طلب ووسيلة موثوقة لمنع الأثر المكرر.</div></div></div>
+    <div class="ba">
+      <div class="card out-ink"><h4>قبل التحسين</h4><p>يضغط مرتين <i data-ic="arrow"></i> ينشأ رقمان للطلب <i data-ic="arrow"></i> احتمال تخصيص المنتج مرتين.</p></div>
+      <div class="card dark"><h4>بعد التحسين</h4><p>يضغط مرتين <i data-ic="arrow"></i> يتعرف النظام على نفس العملية <i data-ic="arrow"></i> يرجع نفس حالة الطلب.</p></div>
+    </div>
+    <span class="tag-c out"><i data-ic="alert"></i>تنبيه تقني</span>
+    <div class="card out"><p>فحص وجود رقم الطلب وحده قد لا يكفي مع وصول طلبات متزامنة. عند التنفيذ نحتاج ضمانات تخزين وتحديث آمنة.</p></div>
+  </section>
+
+  <!-- 13 · topic 5: from the drawing to the specification -->
+  <section class="page" data-sec="الموضوع 05 | من الرسم إلى مواصفات التنفيذ">
+    <div class="head-row"><span class="badge"><b>05</b>من 05</span><span class="kicker">مواصفات التنفيذ</span></div>
+    <h2>من الرسم إلى <span class="hl">مواصفات التنفيذ</span></h2>
+    <p class="lead" style="margin-top:6px">الحين نكتب أشياء نقدر نختبرها، بدل عبارات عامة مثل «خلي النظام سريع وذكي».</p>
+    <h3>المتطلبات الوظيفية | وش لازم يسوي النظام؟</h3>
+    <ol class="frs">
+      <li><span class="fr">FR-01</span><span>يستقبل بيانات طلب المنتج والموعد والكمية.</span></li>
+      <li><span class="fr">FR-02</span><span>يتحقق من البيانات والطاقة المتاحة قبل قبول الطلب.</span></li>
+      <li><span class="fr">FR-03</span><span>يحفظ رقمًا واحدًا ويميز الطلب المتكرر.</span></li>
+      <li><span class="fr">FR-04</span><span>لا يؤكد الطلب إلا بعد تحقق شروط القبول والدفع.</span></li>
+      <li><span class="fr">FR-05</span><span>يحتفظ بحالة الإشعار منفصلة عن حالة الطلب.</span></li>
+    </ol>
+    <h3>اختبر النجاح بمواقف واضحة</h3>
+    <div class="tbl tight" style="--cols:1fr 1fr">
+      <div class="tr head"><span>جرّب هذه الحالة</span><span>المتوقع</span></div>
+      <div class="tr"><span>موعد غير متاح</span><span>لا يؤكد الطلب ويعرض البديل</span></div>
+      <div class="tr"><span>طلب ناقص</span><span>يطلب استكمال البيانات</span></div>
+      <div class="tr"><span>دفع لم يُتحقق منه</span><span>يحفظ «بانتظار التحقق»</span></div>
+      <div class="tr"><span>إرسال نفس الطلب مرتين</span><span>لا ينشئ تأكيدين</span></div>
+      <div class="tr"><span>فشل إشعار العميل</span><span>لا يفقد السجل المؤكد</span></div>
+    </div>
+    <span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+    <div class="card sand"><h4>متطلبات غير وظيفية</h4><p>صلاحيات الوصول للطلبات، حماية معلومات العملاء، وسجل أخطاء يساعد على المتابعة من دون كشف بيانات حساسة.</p></div>
+  </section>
+
+  <!-- 14 · your own project -->
+  <section class="page" data-sec="التطبيق العملي | رجّع الفكرة لمشروعك أنت">
+    <div class="head-row"><span class="chip">التطبيق العملي</span><span class="kicker">مشروعك</span></div>
+    <h2>رجّع الفكرة <span class="hl">لمشروعك أنت</span></h2>
+    <p class="lead" style="margin-top:6px">الحين اختر مهمة من واقعك، وخلّها ملف تصميم صغير تستخدمه في الجزء الثالث.</p>
+    <h3>حدّد قبل ما تبدأ</h3>
+    <div class="tiles c3">
+      <div class="tile dark"><span class="ic"><i data-ic="target"></i></span><span class="tt">المهمة اللي اخترتها</span></div>
+      <div class="tile dark"><span class="ic"><i data-ic="alert"></i></span><span class="tt">المشكلة اللي تبي تحلها</span></div>
+      <div class="tile dark"><span class="ic"><i data-ic="chart"></i></span><span class="tt">مؤشر واحد تقيسه</span></div>
+    </div>
+    <h3>نفّذ ست خطوات</h3>
+    <ol class="psteps">
+      <li><span class="num">01</span><div><b>حدّد بداية العملية ونهايتها في سطر واحد.</b></div></li>
+      <li><span class="num">02</span><div><b>ارسم <span class="latin">As-Is</span> وفيه مسار استثناء واحد حقيقي.</b></div></li>
+      <li><span class="num">03</span><div><b>اكتشف خطوة تتكرر أو تسبب انتظارًا؛ سجّل دليلًا عليها.</b></div></li>
+      <li><span class="num">04</span><div><b>صمّم <span class="latin">To-Be</span> أبسط، مع قرار واضح ونتيجتين على الأقل.</b></div></li>
+      <li><span class="num">05</span><div><b>اكتب جدول قرار من ثلاث حالات، وحدّد مسؤولية كل خطوة.</b></div></li>
+      <li><span class="num">06</span><div><b>حدّد ثلاثة اختبارات نجاح قابلة للتحقق.</b></div></li>
+    </ol>
+    <div class="shape" data-pocket="none" style="margin-top:auto;padding:24px 28px 26px">
+      <div class="on-dark" style="font-size:12.5px;font-weight:800;color:var(--signal)">المطلوب النهائي</div>
+      <div class="on-dark" style="font-size:19px;font-weight:800;line-height:1.55;margin-top:6px">ورقة واحدة أو ورقتان فيها: <span class="latin">As-Is</span>، <span class="latin">To-Be</span>، وجدول قواعد، وثلاثة معايير قبول. <span class="hl">لا تختار أداة قبل ما تقدر تشرحها.</span></div>
+    </div>
+  </section>
+
+  <!-- 15 · check your understanding -->
+  <section class="page" data-sec="اختبر فهمك | هل فهمت الفكرة ولا حفظت الكلام؟">
+    <div class="head-row"><span class="chip">اختبر فهمك</span></div>
+    <h2>هل فهمت الفكرة <span class="hl">ولا حفظت الكلام؟</span></h2>
+    <p class="lead" style="margin-top:6px">جاوب من فهمك للمثال، مو من الحفظ. بعض الأسئلة فيها أكثر من خطوة تفكير.</p>
+    <div class="quiz">
+      <div class="qq"><div class="qh"><span class="num">01</span><span><b>تحديد البداية:</b> هل تبدأ العملية عند أول استفسار عن السعر، أو عند وصول طلب واضح؟ وليش يفرق التحديد؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">02</span><span><b>قبل اختيار الأداة:</b> وش أول شي تسويه لو لاحظت الأسرة تكرر السؤال عن الموعد عشر مرات؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">03</span><span><b><span class="latin">SIPOC</span>:</b> في مثال «بيت المعمول»، مين المورّد؟ وش المخرج؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">04</span><span><b>حسبة بسيطة:</b> 40 طلب × 5 دقائق + 10 طلبات ناقصة × 4 دقائق. كم دقيقة نحتاج أسبوعيًا؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">05</span><span><b>جدول القرار:</b> بيانات مكتملة والموعد متاح، لكن الدفع ما تأكد. وش حالة الطلب؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">06</span><span><b>مسؤوليات:</b> إذا منصة الإشعارات تعطلت، مين يتابع الحالة؟ وش المعلومات اللي يحتاجها؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">07</span><span><b>الطلب المكرر:</b> وش مشكلة إنشاء طلبين من الضغط المزدوج؟ وكيف تمنعها تصميميًا؟</span></div></div>
+      <div class="qq"><div class="qh"><span class="num">08</span><span><b>جاهزية التنفيذ:</b> اذكر ثلاثة أشياء لازم تجهزها قبل ما تبدأ تبني سير العمل في أداة.</span></div></div>
+    </div>
+    <span class="tag-c dark"><i data-ic="bulb"></i>اختبر مشروعك</span>
+    <div class="card dark"><p>بعد الأسئلة، ارجع لرسمتك واسأل: هل فيها نهاية لكل مسار؟ وهل تقدر تشرح الفرق بين فشل الدفع وفشل الإشعار؟</p></div>
+  </section>
+
+  <!-- 16 · the answers -->
+  <section class="page" data-sec="مفتاح الإجابات | قارن إجاباتك وافهم السبب">
+    <div class="head-row"><span class="chip">مفتاح الإجابات</span></div>
+    <h2>قارن إجاباتك <span class="hl">وافهم السبب</span></h2>
+    <p class="lead" style="margin-top:6px">الإجابات التالية نموذجية، وتقبل أي صياغة صحيحة تؤدي نفس الفكرة.</p>
+    <div class="key">
+      <div><span class="num">01</span><div><b>نحدد نطاقنا</b><p>نختار «وصول طلب شراء واضح» لتكون البداية قابلة للقياس، ونستبعد الاستفسارات العامة من هذا المسار.</p></div></div>
+      <div><span class="num">02</span><div><b>نحلل السبب</b><p>نراجع نموذج جمع البيانات ورسائل العملاء قبل ما نؤتمت الردود؛ ممكن نلغي تكرار السؤال.</p></div></div>
+      <div><span class="num">03</span><div><b><span class="latin">SIPOC</span></b><p>المورد العميل، والمخرج حالة طلب واضحة: مؤكد أو معلّق أو غير مقبول.</p></div></div>
+      <div><span class="num">04</span><div><b>240 دقيقة</b><p>40×5=200، و10×4=40؛ الإجمالي 240 دقيقة أسبوعيًا.</p></div></div>
+      <div><span class="num">05</span><div><b>بانتظار الدفع أو التحقق</b><p>لا نؤكد الطلب حتى يتم تحقق الدفع حسب سياسة المشروع.</p></div></div>
+      <div><span class="num">06</span><div><b>مالك حالة محدد</b><p>تتابع الأسرة أو مسؤول التشغيل حالة الإشعار مع رقم الطلب والحالة وسبب الفشل.</p></div></div>
+      <div><span class="num">07</span><div><b>منع الازدواجية</b><p>استخدم معرّفًا موثوقًا وآلية تمنع أثر إعادة نفس الطلب، مع حماية من التزامن.</p></div></div>
+      <div><span class="num">08</span><div><b>مخرجات التصميم</b><p>مخطط الوضع الحالي والجديد، جدول شروط واستثناءات، ومسؤوليات وبيانات ومعايير قبول.</p></div></div>
+    </div>
+  </section>
+
+  <!-- 17 · what you have now -->
+  <section class="page" data-sec="حصيلة الجزء | وش صار عندك الآن؟">
+    <div class="shape op" data-pocket="tr">
+      <div class="op-top">
+        <div class="pocket op-pk">
+          <span class="chip">حصيلة الجزء</span>
+          <h2>وش صار عندك <span class="hl">الآن؟</span></h2>
+          <p class="lead" style="color:var(--muted)">في الجزء الأول اكتشفت فرصة. هنا صرت تعرف كيف تصممها قبل ما تدخّلها في أي أداة.</p>
+        </div>
+        <div class="op-num on-dark" style="justify-content:center"><small style="font-size:14px">خمسة إنجازات صارت عندك</small></div>
+      </div>
+      <div class="recap on-dark">
+        <ol class="klist">
+          <li><span class="num">01</span><span><span class="latin">As-Is</span><span class="kd">وثّقت الواقع، بما فيه التأخير والرجعة للعميل.</span></span><span></span></li>
+          <li><span class="num">02</span><span>قياس السبب والأثر<span class="kd">بحثت عن السبب، وحسبت وقتًا قابلًا للمقارنة.</span></span><span></span></li>
+          <li><span class="num">03</span><span><span class="latin">To-Be</span> وجدول قرار<span class="kd">بسّطت المسار ووضّحت الشروط والنتائج.</span></span><span></span></li>
+          <li><span class="num">04</span><span>مسؤوليات وبيانات<span class="kd">عرفت مين يسوي وش، وأي بيانات لازمة.</span></span><span></span></li>
+          <li><span class="num">05</span><span>استثناءات ومعايير قبول<span class="kd">جهّزت المسارات البديلة واختبارات النجاح.</span></span><span></span></li>
+        </ol>
+        <div class="op-quote">«الخطوة الأولى تمنحك البداية، وحُسن التخطيط يمنحك الوصول.»</div>
+        <p class="knote"><b style="color:var(--paper)">نقطة الانتقال للجزء الأخير:</b> احتفظ بمخططك وجدول القواعد. في الجزء الثالث بنحوّل التصميم إلى أتمتة تتعامل مع الحالات الطبيعية والاستثنائية ونختبرها قبل الاعتماد.</p>
+        <div style="margin-top:auto"><img data-dom="2" data-vb="600 150" alt="" style="width:100%;display:block"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 · further reading -->
+  <section class="page" data-sec="المراجع | مصادر وكتب للتعمق">
+    <div class="head-row"><span class="chip">المراجع</span></div>
+    <h2>مصادر وكتب <span class="hl">للتعمق</span></h2>
+    <p class="lead" style="margin-top:6px">إذا تبي توسع معرفتك، هذي مراجع أصيلة تغطي رسم العمليات وقياس الأداء والنمذجة وتنفيذ الأنظمة الآمنة.</p>
+    <div class="refs">
+      <a href="https://asq.org/quality-resources/process-analysis-tools"><b class="latin">ASQ — Process Analysis Tools</b><span>مبادئ تحليل العمليات والخرائط وطرق اكتشاف الهدر.</span><span class="u latin">asq.org/quality-resources/process-analysis-tools</span></a>
+      <a href="https://asq.org/quality-resources/sipoc"><b class="latin">ASQ — SIPOC</b><span>خريطة الموردين والمدخلات والعملية والمخرجات والمستفيدين.</span><span class="u latin">asq.org/quality-resources/sipoc</span></a>
+      <a href="https://asq.org/quality-resources/flowchart"><b class="latin">ASQ — Flowchart</b><span>الرموز الأساسية وخطوط واتجاهات المخطط الانسيابي.</span><span class="u latin">asq.org/quality-resources/flowchart</span></a>
+      <a href="https://www.omg.org/spec/BPMN/2.0.2"><b class="latin">OMG — BPMN, Version 2.0.2</b><span>المعيار الدولي لتوثيق عمليات الأعمال المتقدمة.</span><span class="u latin">omg.org/spec/BPMN/2.0.2</span></a>
+      <a href="https://link.springer.com/book/10.1007/978-3-662-56509-4"><b class="latin">Dumas et al. (2018) — Fundamentals of Business Process Management</b><span>الطبعة الثانية، <span class="latin">Springer</span>. كتاب شامل لتحليل العمليات وإعادة تصميمها.</span><span class="u latin">link.springer.com/book/10.1007/978-3-662-56509-4</span></a>
+      <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/"><b class="latin">AWS Builders’ Library — Making retries safe with idempotent APIs</b><span>مرجع تقني متقدم لفهم الطلبات المتكررة والتعامل مع إعادة المحاولة.</span><span class="u latin">aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs</span></a>
+    </div>
+    <div class="card out-ink" style="margin-top:10px"><h4>عن أمثلة المذكرة</h4><p>أسرة «المنتجة للمعمول» والأرقام وحالات الطلب كلها <b>سيناريو تعليمي افتراضي</b>؛ مو نتائج ولا بيانات لأسرة حقيقية.</p></div>
+    <div class="shape" data-pocket="none" style="margin-top:auto;padding:22px 28px 24px">
+      <div class="on-dark" style="font-size:12.5px;font-weight:800;color:var(--signal)">ختام الجزء الثاني</div>
+      <div class="on-dark" style="font-size:20px;font-weight:800;line-height:1.5;margin-top:6px">ما عاد عندك مجرد فكرة للأتمتة؛ <span class="hl">صار عندك تصميم تقدر تراجع خطواته وشروطه وتبني عليه.</span></div>
+    </div>
+  </section>
+
+  <!-- 19 · back cover -->
+  <section class="page cover" data-bare>
+    <div class="shape cov" data-pocket="none">
+      <div class="back on-dark">
+        <img class="m" src="../../../assets/brand/ramz-mark-orange.png" alt="">
+        <div class="bq">«الخطوة الأولى تمنحك البداية، <span class="hl">وحُسن التخطيط يمنحك الوصول.</span>»</div>
+        <div><div class="bn">أكاديمية رمـز</div><div class="bs">أتمتة الأعمال من الصفر · الجزء الثاني · إعداد فريق أكاديمية رمـز · الإصدار الأول</div></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="../../../assets/organic.js"></script>
+<script src="../../../assets/catalog.js"></script>
+<script src="../../../assets/resume.js"></script>
+<script src="../../../assets/highlights.js"></script>
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const R = window.RamzOrganic;
+
+  // ---------- icons ----------
+  const P = {
+    book: '<path d="M12 6.5C10.5 5 8.2 4.5 4 4.6v13.6c4.2-.1 6.5.4 8 1.9 1.5-1.5 3.8-2 8-1.9V4.6c-4.2-.1-6.5.4-8 1.9zM12 6.5v13.6"/>',
+    arrow: '<path d="M20 12H5M11 6l-6 6 6 6"/>', alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/>',
+    bulb: '<path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+    life: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>', code: '<path d="M9 7l-5 5 5 5M15 7l5 5-5 5M13.5 5l-3 14"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    shuffle: '<path d="M4 7h4c4 0 4 10 8 10h4M4 17h4c1.5 0 2.4-1.4 3.2-3M20 7h-4c-1.5 0-2.4 1.4-3.2 3M17 4l3 3-3 3M17 14l3 3-3 3"/>',
+    box: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>', repeat: '<path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/>',
+    db: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+    chart: '<path d="M4 20h16M7 16v-3M11 16V9M15 16v-5M19 16V5"/>', cursor: '<path d="M5 4l6.5 16 2.2-6.8L20.5 11z"/><path d="M14 14l5 5"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', list: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    cpu: '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M10 2.5v3M14 2.5v3M10 18.5v3M14 18.5v3M2.5 10h3M2.5 14h3M18.5 10h3M18.5 14h3"/><circle cx="12" cy="12" r="2"/>',
+    pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3"/>', nodes: '<circle cx="12" cy="5.5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8v4M12 12l-5 4.2M12 12l5 4.2"/>',
+    print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+    bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
+    down: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.5h18M15.5 15h2"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>', lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'
+  };
+  const icon = (n, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+  $$('i[data-ic]').forEach((i) => { i.outerHTML = icon(i.dataset.ic, i.closest('.ic') ? 18 : i.closest('.ok') ? 14 : i.closest('.bar,.nav') ? 18 : 15); });
+
+  // ---------- generated lists ----------
+  const MEMO = (window.CATALOG.memos || []).find((m) => m.slug === 'automation-from-zero'), PART = MEMO.parts[1];
+  const pad = (n) => String(n).padStart(2, '0');
+
+  // ---------- the two flowcharts (As-Is, To-Be), drawn with part one's shapes: orange = the main path and «نعم» ----------
+  const shapeD = ([k, cx, cy, w, h]) => { const x = cx - w / 2, y = cy - h / 2;
+    if (k === 'pill') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`;
+    if (k === 'rect') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>`;
+    return `<path d="M${cx},${y} L${x + w},${cy} L${cx},${y + h} L${x},${cy} Z" stroke-linejoin="round"/>`; };
+  const CHARTS = {
+    asis: { start: 'وصول رسالة طلب واتساب', step: 'سؤال العميل عن المنتج والكمية والموعد', q: 'هل التفاصيل مكتملة؟',
+      yes: ['مراجعة الوقت والطاقة|المتاحة يدويًا', 'التحقق من الدفع|وتسجيل الطلب بدفتر', 'تأكيد الطلب'],
+      no: ['أسئلة إضافية في المحادثة', 'انتظار رد العميل', 'يبقى الطلب معلّقًا'] },
+    tobe: { start: 'استلام نموذج الطلب', step: 'التحقق من البيانات والقدرة على التنفيذ', q: 'هل الشروط الأولية|مكتملة؟',
+      yes: ['تثبيت السعر وإرسال|تعليمات الدفع', 'التحقق من وصول الدفع|حسب السياسة', 'تأكيد الطلب بعد تحقق الدفع'],
+      no: ['تحديد السبب:|نقص / موعد غير متاح', 'استكمال أو بديل أو اعتذار', 'معلّق أو غير مقبول'] } };
+  const chart = (c) => {
+    const ON = '#FF5A1F', OFF = 'rgba(242,239,232,.34)';
+    const ST = { main: ['#2E2E2B', 'rgba(242,239,232,.5)', '#F2EFE8'], dec: ['#FF5A1F', '#FF5A1F', '#141413'], ok: ['#FF5A1F', '#FF5A1F', '#141413'], dim: ['#1E1E1C', 'rgba(242,239,232,.26)', 'rgba(242,239,232,.74)'] };
+    const node = (k, cx, cy, w, h, label, s) => { const [f, sk, tc] = ST[s], ls = label.split('|');
+      return `<g fill="${f}" stroke="${sk}" stroke-width="2">${shapeD([k, cx, cy, w, h])}</g>` +
+        ls.map((l, i) => `<text data-w="${k === 'dia' ? w * 0.62 : w - 22}" x="${cx}" y="${cy + 6 + (i - (ls.length - 1) / 2) * 21}" fill="${tc}" font-size="16.5" text-anchor="middle" direction="rtl">${l}</text>`).join(''); };
+    const head = (x, y, col) => `<path d="M${x - 6},${y - 9} L${x},${y} L${x + 6},${y - 9}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const down = (x, y1, y2, col) => `<path d="M${x},${y1} V${y2}" fill="none" stroke="${col}" stroke-width="2.4"/>` + head(x, y2, col);
+    const YC = 500, NC = 160, CW = 290, H = 54, ys = [334, 418, 502];
+    let g = down(330, 60, 88, ON) + down(330, 142, 166, ON);
+    // «نعم» to the right (read first in Arabic), «لا» to the left
+    g += `<path d="M475,220 H${YC - 12} Q${YC},220 ${YC},232 V305" fill="none" stroke="${ON}" stroke-width="2.4"/>` + head(YC, 305, ON);
+    g += `<path d="M185,220 H${NC + 12} Q${NC},220 ${NC},232 V305" fill="none" stroke="${OFF}" stroke-width="2.4"/>` + head(NC, 305, OFF);
+    g += `<text x="${YC + 30}" y="276" fill="${ON}" font-size="17" text-anchor="middle">نعم</text><text x="${NC - 28}" y="276" fill="rgba(242,239,232,.62)" font-size="17" text-anchor="middle">لا</text>`;
+    g += down(YC, ys[0] + H / 2, ys[1] - H / 2 - 2, ON) + down(YC, ys[1] + H / 2, ys[2] - H / 2 - 2, ON);
+    g += down(NC, ys[0] + H / 2, ys[1] - H / 2 - 2, OFF) + down(NC, ys[1] + H / 2, ys[2] - H / 2 - 2, OFF);
+    g += node('pill', 330, 34, 320, 50, c.start, 'main') + node('rect', 330, 115, 440, 52, c.step, 'main') + node('dia', 330, 220, 290, 106, c.q, 'dec');
+    c.yes.forEach((l, i) => { g += node(i === 2 ? 'pill' : 'rect', YC, ys[i], CW, H, l, i === 2 ? 'ok' : 'main'); });
+    c.no.forEach((l, i) => { g += node(i === 2 ? 'pill' : 'rect', NC, ys[i], CW, H, l, 'dim'); });
+    return g; };
+  $$('svg[data-chart]').forEach((s) => { s.innerHTML = chart(CHARTS[s.dataset.chart]); });
+  // after the font loads: a label that is still too wide for its shape gets a smaller size (never cut, never over the edge)
+  const fitCharts = () => $$('svg[data-chart] text[data-w]').forEach((t) => { let fs = 16.5; while (t.getComputedTextLength() > +t.dataset.w && fs > 12) { fs -= 0.5; t.setAttribute('font-size', fs); } });
+
+  // ---------- dominoes, as pictures (no ids to clash when pages are cloned) ----------
+  const dominoSVG = (VW, VH, lit) => {
+    const rr = (x, y, w, h, r) => R.smoothPoly([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]], 0.42);
+    let g = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A37"/><stop offset="1" stop-color="#242422"/></linearGradient><linearGradient id="og" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient><filter id="glow" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+    const base = VH - 18, x0 = 20, x1 = VW - 60, n = 8;
+    const line = `M${x0},${base - VH * 0.32} C${VW * 0.35},${base - VH * 0.2} ${VW * 0.6},${base - 6} ${x1 + 40},${base}`;
+    g += `<path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="8" opacity=".45" filter="url(#glow)"/><path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), s = 0.62 + 0.38 * t, h = VH * 0.62 * s, w = h * 0.52, cx = x0 + 30 + (x1 - x0 - 60) * Math.pow(t, 1.08);
+      const by = base - VH * 0.32 * (1 - t) - 4 * t, isLit = i >= n - lit, tip = i === n - 1 ? -17 : 0, x = cx - w / 2, y = by - h, r = w * 0.26, side = w * 0.16;
+      g += `<g transform="rotate(${tip} ${cx - w / 2} ${by})"><path d="${rr(x - side, y + side * .5, w, h, r)}" fill="${isLit ? '#B8401A' : '#1B1B1A'}"/><path d="${rr(x, y, w, h, r)}" fill="url(#${isLit ? 'og' : 'dg'})"/><path d="${rr(x + w * .14, y + h * .08, w * .72, h * .07, h * .035)}" fill="#fff" opacity="${isLit ? .22 : .06}"/></g>`;
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(g + '</svg>');
+  };
+  $$('img[data-dom]').forEach((im) => { const [w, h] = im.dataset.vb.split(' ').map(Number); im.src = dominoSVG(w, h, +im.dataset.dom); });
+  // chapter 1's opener: its own picture (the repeated task → the chart pieces → the result), so it doesn't repeat the cover
+  $$('img[data-flow]').forEach((im) => { const [w, h] = im.dataset.vb.split(' ').map(Number);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${window.RamzOrganic.flowArt(w, h)}</svg>`); });
+
+  // ---------- the practice: its two sheets print on their own (book.html?practice → the practice PDF, offered once it opens);
+  //            the book and the memo's PDF carry the locked page instead ----------
+  const PRACTICE = new URLSearchParams(location.search).has('practice');
+  $$('#store .page').forEach((pg) => { if (pg.hasAttribute('data-practice') !== PRACTICE) pg.parentNode.removeChild(pg); });
+  if (PRACTICE) document.title = 'التطبيق العملي · ' + document.title;
+
+  // ---------- running head / foot on every sheet ----------
+  const pages = $$('#store .page');
+  pages.forEach((pg, i) => {
+    if (pg.hasAttribute('data-bare')) return;
+    const body = document.createElement('div'); body.className = 'pbody';
+    while (pg.firstChild) body.appendChild(pg.firstChild);
+    pg.innerHTML = `<div class="run"><span>أكاديمية رمـز / أتمتة الأعمال من الصفر · الجزء الثاني</span><img src="../../../assets/brand/ramz-mark-orange.png" alt=""></div><div class="run-line"></div>`;
+    pg.appendChild(body);
+    const key = pg.dataset.key ? `<span class="pkey">مفتاح الموضوع ${pg.dataset.keyn}<b>${pg.dataset.key}</b></span>` : '';
+    pg.insertAdjacentHTML('beforeend', `<div class="pfoot"><span>${pg.dataset.sec || ''}</span>${key}<span class="pn">${pad(i + 1)}</span></div>`);
+  });
+  $$('[data-keyref]').forEach((b) => { b.textContent = pad(pages.findIndex((p) => p.dataset.keyn === b.dataset.keyref) + 1); });
+
+  // ---------- the dark shape, measured on the unscaled sheet and painted as a picture ----------
+  const paint = (host) => {
+    const W = host.offsetWidth, H = host.offsetHeight; if (!W || !H) return;
+    const hr = host.getBoundingClientRect(), mode = host.dataset.pocket, pk = host.querySelector('.pocket');
+    const O = Math.max(36, Math.min(120, W * 0.1)), I = O * 0.72;
+    let pts;
+    if (mode === 'none' || !pk) pts = [[0, 0, O * .7], [W, 0, O * .7], [W, H, O * .7], [0, H, O * .7]];
+    else { const r = pk.getBoundingClientRect(), ph = r.bottom - hr.top, x = r.left - hr.left;
+      pts = [[0, 0, O], [x, 0, O * .8], [x, ph, I], [W, ph, O * .8], [W, H, O], [0, H, O * 1.15]]; }
+    const d = R.smoothPoly(pts, 0.4);
+    const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#262624"/><stop offset="1" stop-color="#141413"/></linearGradient><clipPath id="c"><path d="${d}"/></clipPath><filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs><path d="${d}" fill="url(#g)"/>`;
+    const url = (s) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}")`;
+    // on screen: gradient + soft grain; in print the grain is left out (it would be rasterised and bloat the PDF)
+    host.style.setProperty('--bg', url(head + `<rect width="${W}" height="${H}" filter="url(#n)" opacity=".09" clip-path="url(#c)" style="mix-blend-mode:overlay"/></svg>`));
+    host.style.setProperty('--bg-print', url(head + '</svg>'));
+  };
+
+  // ================= the flip-book =================
+  const book = $('#book'), slotR = $('#slotR'), slotL = $('#slotL'), leaf = $('#leaf'), scaler = $('#scaler');
+  const N = pages.length, DUR = 900;
+  let two = true, k = 0, busy = false, PW = 0, PH = 0;
+  const clone = (i) => (i >= 0 && i < N ? pages[i].cloneNode(true) : null);
+  const put = (slot, i) => { slot.innerHTML = ''; const c = clone(i); if (c) slot.appendChild(c); };
+  // two-page spreads, read right to left: spread k shows page 2k-1 on the right and 2k on the left
+  const R_ = (s) => 2 * s - 1, L_ = (s) => 2 * s;
+  const maxK = () => (two ? Math.floor(N / 2) : N - 1);
+  const layout = () => {
+    two = innerWidth >= 900 && innerWidth / innerHeight > 1.05;
+    PW = pages[0].offsetWidth; PH = pages[0].offsetHeight;
+    const wrap = $('#stageWrap'), aw = wrap.clientWidth - 40, ah = wrap.clientHeight - 64;
+    const bw = two ? PW * 2 : PW, sc = Math.min(aw / bw, ah / PH);
+    book.style.width = bw + 'px'; book.style.height = PH + 'px';
+    [slotR, slotL, leaf].forEach((e) => { e.style.width = PW + 'px'; e.style.height = PH + 'px'; });
+    slotR.style.left = (two ? PW : 0) + 'px'; slotL.style.left = '0px'; slotL.style.display = two ? '' : 'none';
+    book.classList.toggle('two', two);
+    scaler.style.transform = `scale(${sc}) translate(-50%, -50%)`;
+    $('#jump').max = maxK();
+  };
+  const shift = () => { if (!two) { book.style.transform = ''; return; }
+    const r = R_(k), l = L_(k); book.style.transform = r < 0 ? `translateX(${PW / 2}px)` : l >= N ? `translateX(${-PW / 2}px)` : 'translateX(0)'; };
+  const label = () => {
+    const c = $('#count');
+    if (two) { const r = R_(k), l = L_(k), a = [r, l].filter((i) => i >= 0 && i < N).map((i) => i + 1); c.innerHTML = `الصفحة <b>${a.join('–')}</b> من ${N}`; }
+    else c.innerHTML = `الصفحة <b>${k + 1}</b> من ${N}`;
+    $('#prev').disabled = k <= 0; $('#next').disabled = k >= maxK(); $('#jump').value = k;
+    if (window.Resume && k > 0) Resume.set(bookState());
+  };
+  const show = () => { if (two) { put(slotR, R_(k)); put(slotL, L_(k)); } else put(slotR, k); shift(); label(); };
+  const faces = (front, back) => { const [f, b] = leaf.children; f.innerHTML = '<div class="shade"></div>'; b.innerHTML = '<div class="shade"></div>';
+    const cf = clone(front), cb = clone(back); if (cf) f.prepend(cf); if (cb) b.prepend(cb); };
+  const flip = (dir) => {
+    if (busy) return; const nk = k + dir; if (nk < 0 || nk > maxK()) return; busy = true;
+    leaf.style.transition = 'none'; leaf.style.setProperty('--dur', DUR + 'ms');
+    let from, to;
+    if (two) {
+      if (dir > 0) { faces(L_(k), R_(nk)); leaf.style.left = '0px'; leaf.style.transformOrigin = 'right center'; from = 0; to = 180; put(slotL, L_(nk)); }
+      else { faces(R_(k), L_(nk)); leaf.style.left = PW + 'px'; leaf.style.transformOrigin = 'left center'; from = 0; to = -180; put(slotR, R_(nk)); }
+    } else {
+      leaf.style.left = '0px'; leaf.style.transformOrigin = 'right center';
+      if (dir > 0) { faces(k, -1); from = 0; to = 180; put(slotR, nk); }
+      else { faces(nk, -1); from = 180; to = 0; }
+    }
+    leaf.style.transform = `rotateY(${from}deg)`; leaf.style.display = 'block'; leaf.classList.remove('go');
+    void leaf.offsetWidth;
+    leaf.style.transition = `transform ${DUR}ms cubic-bezier(.35,.1,.25,1)`; leaf.classList.add('go'); leaf.style.transform = `rotateY(${to}deg)`;
+    k = nk; shift(); label();
+    setTimeout(() => { show(); leaf.style.display = 'none'; leaf.classList.remove('go'); busy = false; }, DUR + 20);
+  };
+  // ---------- «كمّل من حيث وقفت» ----------
+  const BOOK = 'memos/automation-from-zero/part-2/book.html';
+  const pageNow = () => two ? Math.max(1, R_(k) + 1) : k + 1;
+  const bookState = () => ({ memo: MEMO.slug, memoTitle: `${MEMO.title} ${MEMO.titleHl}`, part: PART.n, partName: `${PART.name} (كتاب)`, mode: 'book', label: `الصفحة ${pageNow()}`, href: `${BOOK}?p=${pageNow()}` });
+  const go = (pageIndex) => { k = two ? Math.min(maxK(), Math.floor((pageIndex + 1) / 2)) : pageIndex; show(); };
+
+  $('#next').addEventListener('click', () => flip(1));
+  $('#prev').addEventListener('click', () => flip(-1));
+  $('#jump').addEventListener('input', (e) => { k = +e.target.value; show(); });
+  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('textarea, input')) return; if (e.key === 'ArrowLeft') flip(1); if (e.key === 'ArrowRight') flip(-1); });
+  // click the left half to go forward, the right half to go back (an Arabic book opens to the right)
+  $('#stageWrap').addEventListener('click', (e) => { if (e.target.closest('[data-go], mark.hl-mark') || String(getSelection()).trim()) return; const r = book.getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) flip(1); else flip(-1); });
+  book.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) { e.stopPropagation(); go(pages.findIndex((p) => p.dataset.sec === 'الفصل الأول')); } });
+  let sx = null; $('#stageWrap').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  $('#stageWrap').addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) flip(dx > 0 ? 1 : -1); });
+  $('#print').addEventListener('click', () => print());
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const was = two, first = two ? Math.max(0, R_(k)) : k; layout(); if (was !== two) go(first); else { show(); } }, 120); });
+
+  const imgs = $$('#store img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
+  Promise.all([document.fonts.ready, ...imgs]).then(() => {
+    fitCharts();
+    $$('#store .shape').forEach(paint);
+    layout(); const q = new URLSearchParams(location.search).get('p'); if (q) go(+q - 1); else show();
+    if (window.Resume) {
+      const saver = Resume.mount({ root: '../../../', state: bookState, fab: false });
+      $('#saveBtn').addEventListener('click', (e) => { e.stopPropagation(); saver.open(); });
+      if (window.Highlights) {
+        Highlights.init({ key: 'automation-from-zero:2', fab: false, share: () => saver.open(),
+          scopes: () => pages,                                       // the sheets; the open spread shows copies of them
+          selScope: (el) => el.closest('#book .page'),
+          onApplied: () => { if (!busy) show(); },
+          onCount: (n) => { const c = $('#hlCount'); c.textContent = n; c.style.display = n ? '' : 'none'; },
+          goTo: (id) => { const i = pages.findIndex((pg) => pg.querySelector(`mark.hl-mark[data-id="${id}"]`)); if (i >= 0) go(i); } });
+        $('#hlBtn').addEventListener('click', (e) => { e.stopPropagation(); Highlights.openList(); });
+      }
+      const saved = Resume.get();
+      if (!q && saved && saved.href && saved.href.startsWith(BOOK + '?p=')) { const n = +saved.href.split('?p=')[1]; if (n > 1) Resume.toast(`وقفت آخر مرة عند <b>الصفحة ${n}</b>`, 'كمّل', () => go(n - 1)); }
+    }
+    document.body.dataset.ready = '1';
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,10 +1,12 @@
 // RAMZ ACADEMY — the memo as a book: check every sheet, print the PDF, and screenshot the flip-book.
-// Usage: node ramz-academy/scripts/render-book.js [out dir]   (default ramz-academy/exports)
+// Usage: npm run pdf  (part one)  ·  npm run pdf:2  (part two: RAMZ_PART=2)  ·  optional first argument: the out dir
 // Fails if a glyph is not Alan Sans, an image does not load, or any sheet's content overflows its page.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
-const ROOT = path.resolve(__dirname, '..'), PART = path.join(ROOT, 'site', 'memos', 'automation-from-zero', 'part-1'), PAGE = 'file://' + path.join(PART, 'book.html');
-const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'tools', 'out'));
+const N_PART = +(process.env.RAMZ_PART || 1), P1 = N_PART === 1;
+const ROOT = path.resolve(__dirname, '..'), PART = path.join(ROOT, 'site', 'memos', 'automation-from-zero', 'part-' + N_PART), PAGE = 'file://' + path.join(PART, 'book.html');
+const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'tools', 'out', P1 ? '' : 'part-' + N_PART));
+const PDF = path.join(OUT, `ramz-academy-part${N_PART}.pdf`);
 (async () => {
   fs.mkdirSync(path.join(OUT, 'book'), { recursive: true });
   const b = await chromium.launch(); let bad = false;
@@ -45,19 +47,21 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'tools', 'out'));
 
   // 4) the PDF, exactly what «اطبع / احفظ PDF» gives
   await p.emulateMedia({ media: 'print' });
-  await p.pdf({ path: path.join(OUT, 'ramz-academy-part1.pdf'), preferCSSPageSize: true, printBackground: true });
+  await p.pdf({ path: PDF, preferCSSPageSize: true, printBackground: true });
   console.log('pdf written,', n, 'pages');
   // title and author in the PDF's properties (read from the page's <title> and <meta name="author">)
   const meta = await p.evaluate(() => ({ t: document.title, a: (document.querySelector('meta[name=author]') || {}).content || '' }));
-  try { require('child_process').execFileSync('python3', ['-c', 'import sys\nfrom pypdf import PdfReader, PdfWriter\nr=PdfReader(sys.argv[1]); w=PdfWriter(clone_from=r)\nw.add_metadata({"/Title": sys.argv[2], "/Author": sys.argv[3]})\nw.write(sys.argv[1])', path.join(OUT, 'ramz-academy-part1.pdf'), meta.t, meta.a]); console.log('pdf metadata:', meta.a); }
+  try { require('child_process').execFileSync('python3', ['-c', 'import sys\nfrom pypdf import PdfReader, PdfWriter\nr=PdfReader(sys.argv[1]); w=PdfWriter(clone_from=r)\nw.add_metadata({"/Title": sys.argv[2], "/Author": sys.argv[3]})\nw.write(sys.argv[1])', PDF, meta.t, meta.a]); console.log('pdf metadata:', meta.a); }
   catch (e) { console.log('pypdf not available: PDF metadata skipped'); }
   // every sheet as a picture, taken from the PDF itself (page-01.png …)
-  try { require('child_process').execFileSync('pdftoppm', ['-png', '-r', '96', path.join(OUT, 'ramz-academy-part1.pdf'), path.join(OUT, 'book', 'page')]); }
+  try { require('child_process').execFileSync('pdftoppm', ['-png', '-r', '96', PDF, path.join(OUT, 'book', 'page')]); }
   catch (e) { console.log('pdftoppm not available: page pictures skipped'); }
   // the site serves its own copies: the PDF next to the part, the cover next to the article
-  fs.copyFileSync(path.join(OUT, 'ramz-academy-part1.pdf'), path.join(PART, 'automation-from-zero-part-1.pdf'));
-  if (fs.existsSync(path.join(OUT, 'book', 'page-01.png'))) fs.copyFileSync(path.join(OUT, 'book', 'page-01.png'), path.join(PART, '..', 'cover.png'));
-  console.log('copied into the site: part-1 PDF, article cover');
+  fs.copyFileSync(PDF, path.join(PART, `automation-from-zero-part-${N_PART}.pdf`));
+  // the memo's picture on the site is part one's cover
+  if (P1 && fs.existsSync(path.join(OUT, 'book', 'page-01.png'))) fs.copyFileSync(path.join(OUT, 'book', 'page-01.png'), path.join(PART, '..', 'cover.png'));
+  console.log(`copied into the site: part-${N_PART} PDF` + (P1 ? ', article cover' : ''));
+  if (!P1) { await b.close(); if (bad) process.exit(1); return; }   // only part one has a practice PDF of its own
 
   // 5) the practice on its own (book.html?practice): offered on the site once the reader opens it.
   //    The memo's PDF above carries the locked page instead.

@@ -5,6 +5,7 @@
   "scripts": {
     "check": "node tools/check-site.js",
     "pdf": "node tools/build-pdf.js",
+    "pdf:2": "RAMZ_PART=2 node tools/build-pdf.js",
     "share-card": "node tools/share-card.js",
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",
