@@ -155,7 +155,7 @@
   // the newest article leads the hero
   const f = A[0];
   if (f) document.getElementById('heroFeature').innerHTML = Site.cover(f, `memos/${f.slug}/index.html`) +
-    `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">بقلم ${f.author}</span></div>`;
+    `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">إعداد ${f.author}</span></div>`;
   document.getElementById('latestList').innerHTML = A.slice(0, 3).map(Site.memoRow).join('');
   Site.signup(document.getElementById('signupBox'));
   Site.ready();

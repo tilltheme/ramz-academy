@@ -150,7 +150,7 @@ window.Site = (function () {
         <span class="badge" style="background:var(--ink-3)">${a.kind}</span>
         <h3><a href="${url}">${a.title} <span class="hl">${a.titleHl}</span></a></h3>
         <p class="lead">${a.sub}</p>
-        <div class="byline"><i data-ic="pen"></i>بقلم <b>${a.author}</b></div>
+        <div class="byline"><i data-ic="pen"></i>إعداد <b>${a.author}</b></div>
         <div class="chips"><span>${a.level}</span><span>${partsWord(a.parts.length)}</span>${first && partMins(first) ? `<span>${first.name}: ${minsWord(partMins(first))} تقريبًا</span>` : ''}</div>
         <div class="memo-cta">
           <a class="btn signal" href="${url}">افتح المذكرة<i data-ic="arrow"></i></a>
