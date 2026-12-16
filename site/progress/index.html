@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تقدّمي — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<!-- personal: it shows what this browser keeps, so search engines have nothing to index here -->
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="تقدّمي — أكاديمية رمـز">
+<meta property="og:description" content="تقدّمك في مذكرات أكاديمية رمـز: وين وقفت، والمواضيع اللي خلّصتها، وتظليلاتك وملاحظاتك. محفوظ في متصفحك، بدون حساب.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/progress/">
+<link rel="canonical" href="https://academy.ramz.net.sa/progress/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="تقدّمك في مذكرات أكاديمية رمـز: وين وقفت، والمواضيع اللي خلّصتها، وتظليلاتك وملاحظاتك. محفوظ في متصفحك، بدون حساب.">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+
+  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">أكاديمية رمـز</a><span>/</span><b>تقدّمي</b></nav>
+  <div id="pgNotice" role="status" aria-live="polite"></div>
+
+  <!-- ================= where you are ================= -->
+  <section class="shape hero pg-hero" data-pocket="tr">
+    <div class="hero-grid">
+      <div class="pocket hero-pocket">
+        <span class="kicker"><i class="dot"></i>تقدّمي</span>
+        <h1><span>وين</span><span class="hl">وصلت؟</span></h1>
+        <p class="lead">تقدّمك في المذكرات، محفوظ في متصفحك على هذا الجهاز. بدون حساب، وما يوصلنا.</p>
+      </div>
+      <div class="hero-art on-dark pg-now" id="pgNow"></div>
+    </div>
+    <div class="hero-steps on-dark" id="pgStats"></div>
+  </section>
+
+  <!-- ================= each part ================= -->
+  <section class="block" id="pgParts">
+    <div class="sec-head">
+      <div><span class="kicker"><i class="dot"></i>المذكرات</span><h2 class="h2">تقدّمك في <span class="hl">كل جزء</span></h2></div>
+    </div>
+    <div id="pgPartList"></div>
+  </section>
+
+  <!-- ================= highlights and notes ================= -->
+  <section class="block" id="pgNotes">
+    <div class="sec-head">
+      <div><span class="kicker"><i class="dot"></i>تظليلاتك</span><h2 class="h2">اللي <span class="hl">علّمت عليه</span></h2></div>
+    </div>
+    <div id="pgHl"></div>
+  </section>
+
+  <!-- ================= another device · this device ================= -->
+  <section class="block" id="pgMove">
+    <div class="pg-foot">
+      <div class="pg-card dark">
+        <span class="pg-ic"><i data-ic="send"></i></span>
+        <h2>انقل تقدّمك <span class="hl">لجهاز ثاني</span></h2>
+        <p>رابط واحد فيه مكانك، والمواضيع اللي خلّصتها، وتظليلاتك وملاحظاتك. افتحه من الجهاز الثاني، ويندمج مع اللي هناك.</p>
+        <div class="pg-btns" id="pgMoveBtns">
+          <button class="btn signal" type="button" data-a="copy"><span>انسخ الرابط</span><i data-ic="copy"></i></button>
+          <button class="btn line-d" type="button" data-a="send"><span>أرسله لنفسك</span><i data-ic="send"></i></button>
+        </div>
+        <input class="pg-link" id="pgLink" type="text" readonly hidden aria-label="رابط تقدّمك">
+        <p class="pg-small" id="pgMoveNote">اللي يفتح الرابط يشوف تظليلاتك وملاحظاتك، فأرسله لنفسك بس.</p>
+      </div>
+      <div class="pg-card sand">
+        <span class="pg-ic"><i data-ic="shield"></i></span>
+        <h2>محفوظ في <span class="hl">جهازك</span></h2>
+        <p>ما نحفظ تقدّمك عندنا. لو مسحت بيانات المتصفح أو قرأت من جهاز ثاني، ما راح تلقاه هنا إلا إذا نقلته بالرابط. التفاصيل في <a href="../privacy/index.html">سياسة الخصوصية</a>.</p>
+        <p class="pg-small" id="pgSigned"></p>
+        <div class="pg-btns"><button class="btn line" type="button" id="pgClear"><span>امسح تقدّمي من هذا الجهاز</span><i data-ic="stop"></i></button></div>
+      </div>
+    </div>
+  </section>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../assets/organic.js"></script>
+<script src="../assets/catalog.js"></script>
+<script src="../assets/resume.js"></script>
+<script src="../assets/highlights.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+(async function () {
+  Site.header(document.getElementById('hdr'), 'progress');
+  Site.footer(document.getElementById('ftr'));
+  const { $, C, pub, pad, icons } = Site, R = '../', KEY = 'ramz-academy:';
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const get = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (_) {} };
+  const del = (k) => { try { localStorage.removeItem(KEY + k); } catch (_) {} };
+  const memos = C().memos;
+  const parts = () => memos.flatMap((m) => pub(m).map((p) => ({ m, p, hk: `${m.slug}:${p.n}` })));   // the published parts, in order
+  const doneOf = (p) => p.store ? get(p.store.done, {}) || {} : {};
+  const count = (p) => p.topics ? p.topics.filter((_, i) => doneOf(p)['t' + (i + 1)]).length : 0;
+  const isOpen = (p) => !!(p.store && get(p.store.open, false));
+  const say = (html) => { $('#pgNotice').innerHTML = html ? `<div class="pg-notice"><i data-ic="check"></i><span>${html}</span></div>` : ''; icons($('#pgNotice')); };
+
+  // «3 دقائق», «11 دقيقة»… for «قبل كم» under the last place
+  const ago = (t) => {
+    if (!t) return ''; const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 2) return 'قبل لحظات'; if (m === 2) return 'قبل دقيقتين'; if (m < 60) return `قبل ${m} ${m <= 10 ? 'دقائق' : 'دقيقة'}`;
+    const h = Math.round(m / 60); if (h < 24) return h === 1 ? 'قبل ساعة' : h === 2 ? 'قبل ساعتين' : `قبل ${h} ${h <= 10 ? 'ساعات' : 'ساعة'}`;
+    const d = Math.round(h / 24); return d === 1 ? 'أمس' : d === 2 ? 'قبل يومين' : `قبل ${d} ${d <= 10 ? 'أيام' : 'يومًا'}`;
+  };
+
+  // ---------- a link from the other device: #move=… (place, finished topics, practice, highlights) ----------
+  const safeHref = (h) => typeof h === 'string' && /^memos\/[A-Za-z0-9_\-/.]+(\?[A-Za-z0-9_=&-]*)?$/.test(h);
+  const short = (t) => typeof t === 'string' ? t.slice(0, 200) : '';
+  const takeMove = async () => {
+    const m = location.hash.match(/(?:^#|&)move=([^&]+)/); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+    let pack; try { pack = await Highlights.unpack(m[1]); } catch (_) { pack = null; }
+    if (!pack || pack.v !== 1) { say('ما قدرنا نقرأ الرابط. تأكد إنك نسخته كامل، وافتحه من متصفح حديث.'); return; }
+    const got = [];
+    const r = pack.r, mine = Resume.get();
+    // the link's place wins: opening it means «carry on from there» (even if this device opened a page a minute ago)
+    if (r && safeHref(r.href) && (!mine || mine.href !== r.href)) {
+      put('resume', { memo: short(r.memo), memoTitle: short(r.memoTitle), part: +r.part || 0, partName: short(r.partName), mode: short(r.mode), label: short(r.label), href: r.href, time: +r.time || Date.now() });
+      got.push('مكانك');
+    }
+    let topics = 0, hl = 0, opened = false;
+    (Array.isArray(pack.p) ? pack.p : []).forEach(([slug, n, done, open, rows]) => {
+      const it = parts().find((x) => x.m.slug === slug && x.p.n === n); if (!it) return;
+      const p = it.p;
+      if (p.store && done && typeof done === 'object') {
+        const d = doneOf(p);
+        (p.topics || []).forEach((_, i) => { const id = 't' + (i + 1); if (done[id] === true && !d[id]) { d[id] = true; topics++; } });
+        put(p.store.done, d);
+      }
+      if (p.store && open === true && !isOpen(p)) { put(p.store.open, true); opened = true; }
+      if (Array.isArray(rows)) hl += Highlights.addTo(it.hk, rows.filter((x) => Array.isArray(x) && typeof x[0] === 'string').slice(0, 2000)
+        .map(([e, pr, sf, c, nt]) => [String(e).slice(0, 4000), String(pr || '').slice(0, 400), String(sf || '').slice(0, 400), c, String(nt || '').slice(0, 4000)]));
+    });
+    if (topics) got.push(topics === 1 ? 'موضوع خلّصته' : topics === 2 ? 'موضوعين خلّصتهم' : `${topics} مواضيع خلّصتها`);
+    if (opened) got.push('فتح التطبيق العملي');
+    if (hl) got.push(hl === 1 ? 'تظليلة' : hl === 2 ? 'تظليلتين' : `${hl} ${hl <= 10 ? 'تظليلات' : 'تظليلة'}`);
+    say(got.length ? `وصلك من جهازك الثاني: ${got.join('، و')}.` : 'فتحت رابط تقدّمك، وكل اللي فيه موجود هنا من قبل.');
+  };
+
+  // ---------- draw ----------
+  const render = () => {
+    const P = parts(), s = Resume.get(), first = P[0];
+    // where you stopped
+    $('#pgNow').innerHTML = s && safeHref(s.href) ? `
+      <span class="k">كمّل من حيث وقفت</span>
+      <b class="t">${esc(s.label)}</b>
+      <span class="s">${esc(s.partName)} · مذكرة «${esc(s.memoTitle)}»${s.time ? ` · ${ago(s.time)}` : ''}</span>
+      <div class="hero-cta"><a class="btn signal" href="${R + esc(s.href)}">كمّل القراءة<i data-ic="arrow"></i></a></div>` : `
+      <span class="k">ما بدأت على هذا الجهاز للحين</span>
+      <b class="t">ابدأ من أول جزء</b>
+      <span class="s">إذا قرأت من جهاز ثاني، افتح «تقدّمي» هناك وانقل تقدّمك لهنا بالرابط.</span>
+      ${first ? `<div class="hero-cta"><a class="btn signal" href="${R + first.p.read}">ابدأ رحلة التعلم<i data-ic="arrow"></i></a></div>` : ''}`;
+    // the three numbers
+    const withTopics = P.filter((x) => x.p.topics), total = withTopics.reduce((a, x) => a + x.p.topics.length, 0), done = withTopics.reduce((a, x) => a + count(x.p), 0);
+    const all = P.flatMap((x) => Highlights.stored(x.hk)), notes = all.filter((h) => h.note).length;
+    const gates = P.filter((x) => x.p.store), opened = gates.filter((x) => isOpen(x.p)).length;
+    $('#pgStats').innerHTML = `
+      <div class="step"><span class="ic"><i data-ic="check"></i></span><div class="t">${done} من ${total}</div><div class="s">مواضيع خلّصتها</div></div>
+      <div class="step"><span class="ic"><i data-ic="pen"></i></span><div class="t">${all.length}</div><div class="s">${all.length ? `تظليلات، ${notes ? `منها ${notes} بملاحظة` : 'بدون ملاحظات'}` : 'تظليلات وملاحظات'}</div></div>
+      ${gates.length ? `<div class="step"><span class="ic"><i data-ic="${opened ? 'spark' : 'shield'}"></i></span><div class="t">${gates.length === 1 ? (opened ? 'مفتوح' : 'مقفل') : `${opened} من ${gates.length}`}</div><div class="s">التطبيق العملي${gates.length === 1 && !opened ? `: باقي ${total - done === 1 ? 'موضوع واحد' : total - done === 2 ? 'موضوعين' : (total - done) + ' مواضيع'}` : ''}</div></div>` : ''}`;
+    // each part
+    $('#pgPartList').innerHTML = memos.map((m) => `
+      <h3 class="pg-memo">مذكرة «${m.title} <span class="hl">${m.titleHl}</span>»</h3>
+      ${m.parts.map((p) => p.read ? partCard(m, p) : Site.partRow(m, p)).join('')}`).join('');
+    // highlights, newest first
+    const hl = P.flatMap((x) => Highlights.stored(x.hk).map((h) => ({ ...h, x }))).sort((a, b) => (b.t || 0) - (a.t || 0));
+    $('#pgHl').innerHTML = hl.length ? `<div class="pg-hl">${hl.slice(0, 6).map((h) => `
+        <a class="pg-q${h.color === 'y' ? ' y' : ''}" href="${R + h.x.p.read}">
+          <span class="qt"><mark>${esc(h.exact.length > 180 ? h.exact.slice(0, 180) + '…' : h.exact)}</mark></span>
+          ${h.note ? `<span class="nt"><i data-ic="pen"></i>${esc(h.note)}</span>` : ''}
+          <span class="mt">${esc(h.x.p.name)} · مذكرة «${esc(h.x.m.title)} ${esc(h.x.m.titleHl)}»</span></a>`).join('')}</div>
+        ${hl.length > 6 ? `<p class="pg-more">وعندك ${hl.length - 6} غيرها. تلقاها كلها في صفحة القراءة، من زر «تظليلاتي».</p>` : ''}`
+      : `<div class="pg-empty"><span class="pg-ic"><i data-ic="pen"></i></span><p>ما عندك تظليلات للحين. في صفحة القراءة، حدّد أي سطر عشان تظلّله أو تكتب عليه ملاحظة، ويطلع لك هنا.</p></div>`;
+    // this device
+    let signed = false; try { signed = !!localStorage.getItem(KEY + 'signedUp'); } catch (_) {}
+    $('#pgSigned').innerHTML = signed ? '<i data-ic="check"></i>سجّلت في رسائل الأكاديمية من هذا الجهاز.'
+      : `تبي يوصلك الجديد؟ <a href="${R}subscribe/index.html">سجّل في رسائل الأكاديمية</a>.`;
+    const any = !!s || done > 0 || all.length > 0 || opened > 0;
+    $('#pgMoveBtns').classList.toggle('off', !any);
+    $$('#pgMoveBtns button').forEach((b) => { b.disabled = !any; });
+    $('#pgMoveNote').textContent = any ? 'اللي يفتح الرابط يشوف تظليلاتك وملاحظاتك، فأرسله لنفسك بس.' : 'لما تبدأ القراءة، يصير عندك شي تنقله.';
+    $('#pgClear').disabled = !any;
+    icons();
+  };
+  const $$ = (q) => [...document.querySelectorAll(q)];
+
+  const partCard = (m, p) => {
+    const T = p.topics || [], d = doneOf(p), n = count(p), open = isOpen(p), pc = T.length ? Math.round(n / T.length * 100) : 0;
+    return `<div class="pg-part">
+      <div class="pg-top">
+        <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
+        <div class="pg-tt"><b>${p.name}</b><span>${p.chapters ? p.chapters.join(' · ') : ''}</span></div>
+        ${T.length ? `<div class="pg-pct"><b>${pc}%</b><small>${n} من ${T.length}</small></div>` : ''}
+      </div>
+      ${T.length ? `
+      <div class="pg-bar" role="progressbar" aria-label="المواضيع اللي خلّصتها في ${p.name}" aria-valuemin="0" aria-valuemax="${T.length}" aria-valuenow="${n}"><i style="width:${pc}%"></i></div>
+      <ol class="pg-topics">${T.map((t, i) => { const on = !!d['t' + (i + 1)]; return `<li class="${on ? 'on' : ''}"><span class="bx">${on ? '<i data-ic="check"></i>' : pad(i + 1)}</span><span class="tt">${t}</span>${on && p.keys ? `<span class="key" title="مفتاح الموضوع">${p.keys[i]}</span>` : ''}</li>`; }).join('')}</ol>` : ''}
+      ${p.store ? `
+      <div class="pg-gate${open ? ' open' : ''}">
+        <div class="pg-word" aria-label="مفاتيحك">${(p.keys || []).map((k, i) => `<span class="${d['t' + (i + 1)] || open ? 'on' : ''}">${d['t' + (i + 1)] || open ? k : ''}</span>`).join('')}</div>
+        <div class="gt"><b>${open ? 'التطبيق العملي مفتوح' : 'التطبيق العملي مقفل'}</b><span>${open ? 'تبني فيه أتمتة بنفسك على جوالك.' : `ينفتح لما تخلّص المواضيع ${T.length === 5 ? 'الخمسة' : 'كلها'}، أو تكتب الكلمة في بطاقة القفل.`}</span></div>
+        <a class="btn ${open ? 'signal' : 'line'}" href="${R + p.read}#practice">${open ? 'افتح التطبيق العملي' : 'روح للقفل'}<i data-ic="arrow"></i></a>
+      </div>` : ''}
+      <div class="pact">
+        <a class="btn ink" href="${R + p.read}">اقرأ<i data-ic="arrow"></i></a>
+        ${p.book ? `<a class="btn line" href="${R + p.book}">كتاب<i data-ic="book"></i></a>` : ''}
+        ${p.pdf ? `<a class="btn line" href="${R + p.pdf}" download>PDF<i data-ic="down"></i></a>` : ''}
+      </div>
+    </div>`;
+  };
+
+  // ---------- the link to carry it all ----------
+  const moveLink = async () => {
+    const s = Resume.get(), p = parts().map((x) => [x.m.slug, x.p.n, x.p.store ? doneOf(x.p) : null, isOpen(x.p), Highlights.rows(Highlights.stored(x.hk))])
+      .filter(([, , d, o, rows]) => (d && Object.keys(d).some((k) => d[k])) || o || rows.length);
+    return location.origin + location.pathname + '#move=' + await Highlights.pack({ v: 1, r: s && safeHref(s.href) ? s : null, p });
+  };
+  const flash = (b, txt) => { const sp = b.querySelector('span'), was = sp.textContent; sp.textContent = txt; setTimeout(() => { sp.textContent = was; }, 2600); };
+  $('#pgMoveBtns [data-a="copy"]').addEventListener('click', async (e) => {
+    const b = e.currentTarget, link = await moveLink();
+    try { await navigator.clipboard.writeText(link); flash(b, 'تم النسخ'); }
+    catch (_) { const i = $('#pgLink'); i.hidden = false; i.value = link; i.focus(); i.select(); flash(b, 'انسخه من تحت'); }
+  });
+  $('#pgMoveBtns [data-a="send"]').addEventListener('click', async (e) => {
+    const b = e.currentTarget, link = await moveLink(), text = 'تقدّمي في أكاديمية رمـز: افتح الرابط من جهازك الثاني';
+    if (navigator.share) { try { await navigator.share({ title: 'أكاديمية رمـز', text, url: link }); flash(b, 'تم'); } catch (_) {} return; }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text + '\n' + link)}`, '_blank', 'noopener'); flash(b, 'فتحنا واتساب');
+  });
+
+  // ---------- start over on this device ----------
+  $('#pgClear').addEventListener('click', () => {
+    if (!confirm('تمسح من هذا الجهاز: مكانك، والمواضيع اللي خلّصتها، وفتح التطبيق العملي، وتظليلاتك وملاحظاتك. ما نقدر نرجعها لك. متأكد؟')) return;
+    del('resume');
+    parts().forEach((x) => { if (x.p.store) { del(x.p.store.done); del(x.p.store.open); } });
+    try { Object.keys(localStorage).filter((k) => k.startsWith(KEY + 'hl:')).forEach((k) => localStorage.removeItem(k)); } catch (_) {}
+    document.querySelectorAll('.rz-banner').forEach((b) => b.remove());
+    render(); say('مسحنا تقدّمك من هذا الجهاز.');
+  });
+
+  await takeMove();
+  render();
+  Site.ready();
+  // the link opened while «تقدّمي» is already open in this tab: only the #… changes, so take it from here
+  addEventListener('hashchange', async () => { if (/(?:^#|&)move=/.test(location.hash)) { await takeMove(); render(); scrollTo(0, 0); } });
+})();
+</script>
+</body>
+</html>

@@ -27,6 +27,7 @@ window.Resume = (function () {
   .rz-btn{display:inline-flex;align-items:center;gap:9px;padding:11px 18px 13px;border-radius:999px;font:800 15px/1 'Alan Sans';border:0;cursor:pointer;text-decoration:none;white-space:nowrap}
   .rz-btn.ink{background:#141413;color:#F2EFE8}.rz-btn.ink svg{color:#FF5A1F}
   .rz-btn.sig{background:#FF5A1F;color:#141413}
+  .rz-btn.line{background:transparent;color:#141413;box-shadow:inset 0 0 0 1.5px rgba(20,20,19,.18)}
   .rz-btn.ghost{background:transparent;color:#66625A;padding:10px}
   .rz-fab{position:fixed;left:22px;bottom:22px;z-index:60;display:inline-flex;align-items:center;gap:10px;padding:13px 20px 15px;border-radius:999px;background:#141413;color:#F2EFE8;font:800 15px/1 'Alan Sans';border:0;cursor:pointer;box-shadow:0 18px 36px -14px rgba(0,0,0,.55);transition:transform .2s,opacity .3s}
   .rz-fab svg{color:#FF5A1F}.rz-fab:hover{transform:translateY(-2px)}.rz-fab.hide{opacity:0;pointer-events:none;transform:translateY(10px)}
@@ -59,7 +60,7 @@ window.Resume = (function () {
     const s = get(); if (!s) return; style();
     const b = document.createElement('div'); b.className = 'rz-banner';
     b.innerHTML = `<span class="ic">${icon('bookmark', 22)}</span><div class="tx"><b>كمّل من حيث وقفت</b><span>${esc(s.label)} · ${esc(s.partName)} · مذكرة «${esc(s.memoTitle)}»</span></div>
-      <a class="rz-btn ink" href="${esc(root + s.href)}">كمّل القراءة${icon('arrow', 18)}</a>`;
+      <a class="rz-btn ink" href="${esc(root + s.href)}">كمّل القراءة${icon('arrow', 18)}</a><a class="rz-btn line" href="${esc(root)}progress/index.html">تقدّمي</a>`;
     afterEl.insertAdjacentElement('afterend', b);
   };
 

@@ -542,7 +542,7 @@
   $$('.ch.open').forEach((c) => c.addEventListener('click', () => location.hash = '#ch1'));
 
   // ---------- chapter topics, progress ----------
-  const TOP = [['t1', 'مقدمة في أتمتة الأعمال'], ['t2', 'المهام المتكررة وفرص الأتمتة'], ['t3', 'مكونات سير العمل'], ['t4', 'أنواع الأتمتة'], ['t5', 'الفرق بين الأتمتة والذكاء الاصطناعي']];
+  const TOP = PART.topics.map((t, i) => ['t' + (i + 1), t]);   // from catalog.js, so «تقدّمي» shows the same topics
   $('#opList').innerHTML = TOP.map(([, t], i) => `<li><span class="num">${String(i + 1).padStart(2, '0')}</span>${t}</li>`).join('');
   $('#toc').innerHTML =
     TOP.map(([id, t]) => `<li data-id="${id}"><a href="#${id}"><span class="bx"><i data-ic="check"></i></span>${t}</a></li>`).join('') +
@@ -556,22 +556,22 @@
   $('#toc').addEventListener('click', (e) => { if (e.target.closest('a')) tocOpen(false); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.aside')) tocOpen(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tocOpen(false); });
-  let done = store.get('done', {});
+  let done = store.get(PART.store.done, {});
   // each topic gives one letter of the word that opens the practice (the book and the PDF print it in the foot of the topic's last page)
-  const KEYS = ['ا', 'ن', 'ط', 'ل', 'ق'];
+  const KEYS = PART.keys;
   TOP.forEach(([id], i) => {
     const k = document.createElement('div'); k.className = 'tkey'; k.dataset.id = id;
     k.innerHTML = `<span class="kc"></span><div><b>مفتاح الموضوع ${String(i + 1).padStart(2, '0')}</b><span class="ks"></span></div>`;
     $('#' + id).appendChild(k);
     const b = document.createElement('button'); b.className = 'done-btn'; b.dataset.id = id;
     b.innerHTML = '<span class="bx"><i data-ic="check"></i></span><span>أنهيت هذا الموضوع</span>';
-    b.addEventListener('click', () => { const was = practiceOpen; done[id] = !done[id]; store.set('done', done); progress(); if (practiceOpen && !was) gateToast(); });
+    b.addEventListener('click', () => { const was = practiceOpen; done[id] = !done[id]; store.set(PART.store.done, done); progress(); if (practiceOpen && !was) gateToast(); });
     $('#' + id).appendChild(b);
   });
   // the practice opens once the five topics are marked finished, and stays open after that (kept in this browser)
-  let practiceOpen = !!store.get('practiceOpen', false);
+  let practiceOpen = !!store.get(PART.store.open, false);
   const gate = (n) => {
-    if (n === TOP.length && !practiceOpen) { practiceOpen = true; store.set('practiceOpen', true); }
+    if (n === TOP.length && !practiceOpen) { practiceOpen = true; store.set(PART.store.open, true); }
     $('#practice').classList.toggle('locked', !practiceOpen);
     $('#gateNote').classList.toggle('open', practiceOpen);
     $('#gateNote .gi').innerHTML = icon(practiceOpen ? 'unlock' : 'lock', 24);
@@ -591,7 +591,7 @@
   const norm = (w) => w.replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/[^\u0621-\u064A]/g, '');
   $('#gateCode').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (norm($('#gateWord').value) === KEYS.join('')) { practiceOpen = true; store.set('practiceOpen', true); progress(); gateToast(); }
+    if (norm($('#gateWord').value) === KEYS.join('')) { practiceOpen = true; store.set(PART.store.open, true); progress(); gateToast(); }
     else $('#gateMsg').textContent = 'الكلمة مو صحيحة. الحروف في أسفل آخر صفحة من كل موضوع، بالترتيب من 01 إلى 05.';
   });
   const progress = () => {

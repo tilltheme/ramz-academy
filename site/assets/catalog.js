@@ -38,6 +38,11 @@ window.CATALOG = {
           // what the reader can do after this part — one line per topic, then the practice
           skills: ['تحديد المهام التي تستحق الأتمتة', 'فهم القطع الخمس لسير العمل', 'قراءة المخطط الانسيابي وأشكاله',
             'التمييز بين أنواع الأتمتة', 'التفريق بين الأتمتة والذكاء الاصطناعي والتحوّل الرقمي', 'بناء أول أتمتة على جوالك'],
+          // the reading page's topics in order; each one, marked finished, gives a letter, and the five spell «انطلق»
+          topics: ['مقدمة في أتمتة الأعمال', 'المهام المتكررة وفرص الأتمتة', 'مكونات سير العمل', 'أنواع الأتمتة', 'الفرق بين الأتمتة والذكاء الاصطناعي'],
+          keys: ['ا', 'ن', 'ط', 'ل', 'ق'],
+          // where this browser keeps the reader's progress (localStorage, «ramz-academy:» + the name); «تقدّمي» reads it
+          store: { done: 'done', open: 'practiceOpen' },
           read: 'memos/automation-from-zero/part-1/index.html',
           book: 'memos/automation-from-zero/part-1/book.html',
           pdf: 'memos/automation-from-zero/part-1/automation-from-zero-part-1.pdf'

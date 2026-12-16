@@ -203,17 +203,24 @@ window.Highlights = (function () {
     if (t[0] === 'z') { const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')); return JSON.parse(new TextDecoder().decode(await new Response(st).arrayBuffer())); }
     return JSON.parse(new TextDecoder().decode(bytes));
   };
-  const hash = async () => list.length ? '#hl=' + await pack(list.map((h) => [h.exact, h.prefix, h.suffix, h.color, h.note || ''])) : '';
+  const rows = (l) => l.map((h) => [h.exact, h.prefix, h.suffix, h.color, h.note || '']);
+  // add packed rows to a list: a highlight already there (same words, same place) only takes a note it lacks
+  const merge = (into, rs) => { let n = 0;
+    rs.forEach(([exact, prefix, suffix, color, note]) => {
+      const old = into.find((h) => h.exact === exact && h.prefix === prefix);
+      if (old) { if (note && !old.note) old.note = note; return; }
+      into.push({ id: uid(), exact, prefix, suffix, color: color === 'y' ? 'y' : 'o', note: note || '', t: Date.now() + n }); n++;
+    });
+    return n; };
+  const hash = async () => list.length ? '#hl=' + await pack(rows(list)) : '';
+  // «تقدّمي» reads and adds a part's highlights without opening its page (key: «<memo>:<part>»)
+  const stored = (k) => { try { return JSON.parse(localStorage.getItem('ramz-academy:hl:' + k) || '[]'); } catch (_) { return []; } };
+  const addTo = (k, rs) => { const l = stored(k), n = merge(l, rs); try { localStorage.setItem('ramz-academy:hl:' + k, JSON.stringify(l)); } catch (_) {} return n; };
   const importFromHash = async () => {
     const m = location.hash.match(/(?:^#|&)hl=([^&]+)/); if (!m) return 0;
     let n = 0;
     try {
-      const rows = await unpack(m[1]);
-      rows.forEach(([exact, prefix, suffix, color, note]) => {
-        const old = list.find((h) => h.exact === exact && h.prefix === prefix);
-        if (old) { if (note && !old.note) old.note = note; return; }
-        list.push({ id: uid(), exact, prefix, suffix, color: color === 'y' ? 'y' : 'o', note: note || '', t: Date.now() + n }); n++;
-      });
+      n = merge(list, await unpack(m[1]));
     } catch (_) { tip('ما قدرنا نقرأ التظليلات من الرابط. افتحه من متصفح أحدث.'); }
     try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
     if (n) { save(); tip(`وصلتك ${n === 1 ? 'تظليلة' : n + ' تظليلات'} من رابطك`, true); }
@@ -247,5 +254,5 @@ window.Highlights = (function () {
     apply(); save();
     if (!list.length) { let seen = false; try { seen = !!localStorage.getItem('ramz-academy:hl-tip'); localStorage.setItem('ramz-academy:hl-tip', '1'); } catch (_) {} if (!seen) setTimeout(() => tip('حدّد أي سطر عشان تظلّله أو تضيف عليه ملاحظة'), 2500); }
   };
-  return { init, apply, openList, hash, count: () => list.length, all: () => list.slice() };
+  return { init, apply, openList, hash, count: () => list.length, all: () => list.slice(), pack, unpack, rows, stored, addTo };
 })();

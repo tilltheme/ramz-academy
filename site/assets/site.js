@@ -23,6 +23,7 @@ window.Site = (function () {
     copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>', nodes: '<circle cx="12" cy="5.5" r="2.5"/><circle cx="5.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M12 8v4M12 12l-5 4.2M12 12l5 4.2"/>',
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
+    send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', chart: '<path d="M4 20h16M7 16v-3M11 16V9M15 16v-5M19 16V5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
     shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -37,12 +38,13 @@ window.Site = (function () {
   const pub = (a) => a.parts.filter((p) => p.read);
   const latest = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[ps.length - 1]; };
   const header = (el, active) => {
-    const R = root(), l = latest(), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
+    const R = root(), l = latest(), back = !!(window.Resume && Resume.get()), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
     el.className = 'top';
     el.innerHTML = `<a class="brand" href="${R}index.html" id="top"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
       <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
-      ${l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
-    if (window.Resume) Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
+      ${back && active !== 'progress' ? `<a class="btn ink" href="${R}progress/index.html" style="font-size:15px;padding:11px 18px 12px">تقدّمي<i data-ic="chart"></i></a>`
+        : l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
+    if (back && active !== 'progress') Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
   };
   const footer = (el) => {
     const R = root();
@@ -52,7 +54,7 @@ window.Site = (function () {
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
           <p>مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
         <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}index.html#faq">الأسئلة الشائعة</a><a href="${R}courses/index.html">الدورات التدريبية</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
-        <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
+        <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}<a href="${R}progress/index.html">تقدّمي</a></div>${follow ? `
         <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
       <div class="fbottom on-dark"><span>© أكاديمية رمـز</span><span>مبادرة تعليمية من رمـز أتمتة الأعمال</span></div>`;
