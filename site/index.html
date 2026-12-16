@@ -32,7 +32,7 @@
       <div class="pocket hero-pocket">
         <span class="chip"><i data-ic="spark"></i>مبادرة تعليمية من رمـز أتمتة الأعمال</span>
         <h1><span>أكاديمية رمـز</span><span class="hl">الأتمتة من الصفر</span></h1>
-        <p class="lead">مذكرات عملية لتعلّم الأتمتة من الصفر، بأسلوب بسيط وأمثلة من تحدّيات بيئة العمل، تناسب حتى اللي ما عنده أي خلفية تقنية.</p>
+        <p class="lead">مذكرات عملية تعلّمك كيف تحوّل المهام المتكررة في عملك إلى أتمتة، بأسلوب بسيط وواضح.</p>
         <div class="hero-cta">
           <a class="btn ink" href="memos/automation-from-zero/part-1/index.html" data-start>ابدأ رحلة التعلم<i data-ic="arrow"></i></a>
           <a class="btn line" href="memos/index.html">تصفّح المذكرات</a>
@@ -53,14 +53,12 @@
     <div class="about-grid">
       <div>
         <span class="kicker"><i class="dot"></i>عن الأكاديمية</span>
-        <h2 class="h2">مبادرة تعليمية من <span class="hl">رمـز أتمتة الأعمال</span></h2>
+        <h2 class="h2">من تحدّيات العمل<br><span class="hl">إلى حلول تجرّبها بنفسك</span></h2>
       </div>
-      <p class="big">أكاديمية رمـز مبادرة تعليمية من رمـز أتمتة الأعمال. نستمدّ أمثلتنا من تحدّيات بيئة العمل، ونبني عليها أعمال وتجارب تعليمية في الأتمتة والذكاء الاصطناعي. في كل مذكرة، نضع بين يديك ما تحتاجه لتختبرها بنفسك وتطوّر بها حلًّا من واقع دراستك أو عملك.</p>
-    </div>
-    <div class="pillars">
-      <div class="pillar"><span class="ic"><i data-ic="brief"></i></span><span class="tt">من واقع العمل</span><span class="ts">نستمدّ أمثلتنا من تحدّيات بيئة العمل.</span></div>
-      <div class="pillar"><span class="ic"><i data-ic="cpu"></i></span><span class="tt">الأتمتة والذكاء الاصطناعي</span><span class="ts">نبني على هذه التحديات أعمالًا وتجارب تعليمية في الأتمتة والذكاء الاصطناعي.</span></div>
-      <div class="pillar dark"><span class="ic"><i data-ic="pen"></i></span><span class="tt">جرّبها بنفسك</span><span class="ts">نضع بين يديك ما تحتاجه لتختبرها بنفسك وتطوّر بها حلًّا من واقع دراستك أو عملك.</span></div>
+      <div>
+        <p class="big">أكاديمية رمـز مبادرة تعليمية من رمـز أتمتة الأعمال. نستمدّ أمثلتنا من تحدّيات بيئة العمل، ونبني عليها أعمال وتجارب تعليمية في الأتمتة والذكاء الاصطناعي. في كل مذكرة، نضع بين يديك ما تحتاجه لتختبرها بنفسك وتطوّر بها حلًّا من واقع دراستك أو عملك.</p>
+        <div class="links"><a class="btn signal" href="#" data-link="social" style="font-size:16px;padding:12px 20px 14px">تابع آخر أخبارنا على منصات التواصل</a><a class="btn line" href="#" data-link="community" style="font-size:16px;padding:12px 20px 14px">انضم إلى مجتمعاتنا</a></div>
+      </div>
     </div>
   </section>
 
@@ -76,27 +74,6 @@
   <!-- ================= signup, tied to the memos above (owner 1 Dec): messages about memos, parts and courses ================= -->
   <section class="block" id="signup"><div id="signupBox"></div></section>
 
-  <!-- ================= quotes ================= -->
-  <section class="block" id="quotes">
-    <div class="q-grid q-solo">
-        <div class="shape q-main on-dark" data-pocket="none" id="qMain" aria-live="polite">
-          <svg class="q-mark" width="58" height="44" viewBox="0 0 58 44" aria-hidden="true"><path fill="currentColor" d="M0 26C0 12 8 3 22 0l3 6C17 9 13 14 12.5 20H24v24H0zM33 26C33 12 41 3 55 0l3 6c-8 3-12 8-12.5 14H57v24H33z"/></svg>
-          <div class="q-text" id="qText"></div>
-          <div class="q-src" id="qSrc"></div>
-        </div>
-        <div class="pocket q-pocket">
-          <span class="kicker"><i class="dot"></i>من مذكراتنا</span>
-          <h2 class="h2">كلمات <span class="hl">تختصر الطريق</span></h2>
-          <span class="badge"><b id="qNum">01</b><span id="qOf">من 07</span></span>
-          <div class="q-ctrl">
-            <button class="rd q-prev" id="qPrev" aria-label="الاقتباس السابق"><i data-ic="arrow"></i></button>
-            <button class="rd q-next" id="qNext" aria-label="الاقتباس التالي"><i data-ic="arrow"></i></button>
-            <div class="q-dots" id="qDots"></div>
-          </div>
-          <button class="q-copy" id="qCopy"><i data-ic="copy"></i><span>انسخ الاقتباس</span></button>
-        </div>
-    </div>
-  </section>
 
   <!-- ================= method ================= -->
   <section class="block" id="method">
@@ -122,20 +99,64 @@
     <p class="closing-line">هنا لا تكتفي بما تعلمته… <span class="hl">بل اصنع طريقك وابتكر.</span></p>
   </section>
 
-  <!-- ================= team ================= -->
+  <!-- ================= quotes ================= -->
+  <section class="block" id="quotes">
+    <div class="q-grid q-solo">
+        <div class="shape q-main on-dark" data-pocket="none" id="qMain" aria-live="polite">
+          <svg class="q-mark" width="58" height="44" viewBox="0 0 58 44" aria-hidden="true"><path fill="currentColor" d="M0 26C0 12 8 3 22 0l3 6C17 9 13 14 12.5 20H24v24H0zM33 26C33 12 41 3 55 0l3 6c-8 3-12 8-12.5 14H57v24H33z"/></svg>
+          <div class="q-text" id="qText"></div>
+          <div class="q-src" id="qSrc"></div>
+        </div>
+        <div class="pocket q-pocket">
+          <span class="kicker"><i class="dot"></i>من مذكراتنا</span>
+          <h2 class="h2">كلمات <span class="hl">تختصر الطريق</span></h2>
+          <span class="badge"><b id="qNum">01</b><span id="qOf">من 07</span></span>
+          <div class="q-ctrl">
+            <button class="rd q-prev" id="qPrev" aria-label="الاقتباس السابق"><i data-ic="arrow"></i></button>
+            <button class="rd q-next" id="qNext" aria-label="الاقتباس التالي"><i data-ic="arrow"></i></button>
+            <div class="q-dots" id="qDots"></div>
+          </div>
+          <button class="q-copy" id="qCopy"><i data-ic="copy"></i><span>انسخ الاقتباس</span></button>
+        </div>
+    </div>
+  </section>
+
+  <!-- ================= team: Ramz, the company behind the academy (the academy itself is in «عن الأكاديمية») ================= -->
   <section class="block" id="team">
     <span class="kicker"><i class="dot"></i>من نحن</span>
     <h2 class="h2" style="margin-top:12px">من يقف خلف <span class="hl">الأكاديمية؟</span></h2>
-    <div class="about">
-      <div class="ab dark">
-        <div class="lg"><span class="mark"><img src="assets/brand/ramz-mark-orange.png" alt="رمـز"></span><span><b>أكاديمية رمـز</b></span></div>
-        <p>أكاديمية رمـز مبادرة تعليمية من رمـز أتمتة الأعمال. نستمدّ أمثلتنا من تحدّيات بيئة العمل، ونبني عليها أعمال وتجارب تعليمية في الأتمتة والذكاء الاصطناعي.</p>
-        <div class="links"><a class="btn signal" href="#" data-link="social" style="font-size:16px;padding:12px 20px 14px">تابع آخر أخبارنا على منصات التواصل</a><a class="btn line-d" href="#" data-link="community" style="font-size:16px;padding:12px 20px 14px">انضم إلى مجتمعاتنا</a></div>
-      </div>
+    <div class="about one">
       <div class="ab sand">
         <div class="lg"><span class="mark"><img src="assets/brand/ramz-mark-orange.png" alt="رمـز"></span><span><b>رمـز أتمتة الأعمال</b><small>عن رمـز</small></span></div>
         <p>رمـز أتمتة الأعمال شركة تقنية متخصصة في تطوير حلول الأتمتة والذكاء الاصطناعي. تعمل مع الشركات على تبسيط إجراءاتها وتحسين كفاءة عملياتها، من تحليل احتياجاتها وتصميم الحلول المناسبة إلى تنفيذها وتشغيلها.</p>
         <div class="links"><a class="btn ink" href="#" data-link="ramzNews" style="font-size:16px;padding:12px 20px 14px">تابع آخر أخبار رمـز</a><a class="btn line" href="#" data-link="partner" style="font-size:16px;padding:12px 20px 14px">انضم إلى رمـز كشريك تقني</a></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FAQ (owner 16 Dec): only what the site already does; nothing the team has not decided ================= -->
+  <section class="block" id="faq">
+    <div class="faq-grid">
+      <div class="faq-head">
+        <span class="kicker"><i class="dot"></i>الأسئلة الشائعة</span>
+        <h2 class="h2">عندك <span class="hl">سؤال؟</span></h2>
+        <p class="lead">أجوبة مختصرة عن القراءة، والتطبيق العملي، ورسائل الأكاديمية.</p>
+      </div>
+      <div class="faq">
+        <details><summary>لمن هذه المذكرات؟</summary>
+          <p>لأي أحد يبي يفهم الأتمتة ويطبّقها في عمله أو دراسته، من غير ما يكون مبرمج. مذكرتنا الأولى «مستوى تأسيسي»، وأمثلتها من مهام العمل اليومية.</p></details>
+        <details><summary>أحتاج حساب عشان أقرأ؟</summary>
+          <p>لا. افتح المذكرة واقرأ مباشرة. مكان قراءتك وتظليلك وملاحظاتك تنحفظ في متصفحك على جهازك، وما توصلنا.</p></details>
+        <details><summary>وش الفرق بين «اقرأ» و«كتاب» و«PDF»؟</summary>
+          <p>نفس المحتوى بثلاث طرق: «اقرأ» صفحة في الموقع فيها التظليل والملاحظات والتطبيق العملي، و«كتاب» صفحات تقلّبها مثل الكتاب وتطبعها، و«PDF» ملف تحمّله وتقرأه بدون إنترنت.</p></details>
+        <details><summary>أقدر أكمّل من جهاز ثاني؟</summary>
+          <p>إيه. في صفحة القراءة اضغط «احفظ مكاني»، وانسخ الرابط أو أرسله لنفسك، وافتحه من الجهاز الثاني: يرجّعك لنفس المكان، ومعه تظليلك وملاحظاتك.</p></details>
+        <details><summary>وش «التطبيق العملي»؟ وليش مقفل؟</summary>
+          <p>في آخر الجزء الأول تطبيق تبني فيه أتمتة بنفسك في تطبيق «الاختصارات» على الآيفون. ينفتح لما تعلّم المواضيع الخمسة «منتهية»: القفل تشجيع تخلّص القراءة أول، مو حماية. وإذا تقرأ الكتاب أو الـPDF، في آخر كل موضوع حرف؛ اجمع الحروف واكتب الكلمة في بطاقة القفل.</p></details>
+        <details><summary>كيف أعرف إذا نزل جزء جديد أو دورة؟</summary>
+          <p>سجّل في <a href="#signup">رسائل الأكاديمية</a> باسمك ورقم جوالك، واختر اللي يهمّك: أجزاء المذكرات القادمة، أو المذكرات الجديدة، أو <a href="courses/index.html">الدورات التدريبية</a> (قريبًا)، ونبلّغك أول ما ينزل.</p></details>
+        <details><summary>وش تسوون ببياناتي؟ وكيف أوقف الرسائل؟</summary>
+          <p>نستخدم اسمك ورقمك لرسائل الأكاديمية بس. توقفها متى ما تبي: رد على أي رسالة منا بكلمة «إيقاف»، ونحذف اسمك ورقمك نهائيًا. التفاصيل في <a href="privacy/index.html">سياسة الخصوصية</a>.</p></details>
       </div>
     </div>
   </section>

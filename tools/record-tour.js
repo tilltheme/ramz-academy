@@ -69,10 +69,13 @@ const OVERLAY = () => {
 
   await cap('عن الأكاديمية');
   await scrollTo('#about', 1600, 60); await wait(1800);
-  await scrollTo('.pillars', 1000, 260); await wait(1600);
 
   await cap('أحدث المذكرات');
   await scrollTo('#latest', 1700, 40); await wait(1600);
+
+  await cap('طريقتنا');
+  await scrollTo('#method', 1600, 60); await wait(1500);
+  await scrollTo('.stages', 1000, 220); await wait(1500);
 
   await cap('كلمات تختصر الطريق');
   await scrollTo('#quotes', 1600, 60); await wait(1800);
@@ -80,12 +83,12 @@ const OVERLAY = () => {
   await click('#qNext', 1800);
   await move(700, 640); await wait(900);
 
-  await cap('طريقتنا');
-  await scrollTo('#method', 1600, 60); await wait(1500);
-  await scrollTo('.stages', 1000, 220); await wait(1500);
-
   await cap('من يقف خلف الأكاديمية؟');
   await scrollTo('#team', 1600, 60); await wait(1600);
+
+  await cap('الأسئلة الشائعة');
+  await scrollTo('#faq', 1600, 60); await wait(1200);
+  await click('#faq summary', 1800);
   await scrollTo(1e6, 1200); await wait(1200);
 
   // ---- the memos page ----

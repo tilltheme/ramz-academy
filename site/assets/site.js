@@ -51,7 +51,7 @@ window.Site = (function () {
     el.innerHTML = `<div class="fgrid on-dark">
         <div class="fcol fbrand"><a class="brand" href="${R}index.html"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
           <p>مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.</p></div>
-        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}courses/index.html">الدورات التدريبية</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
+        <div class="fcol"><h3>الأكاديمية</h3><a href="${R}index.html#about">عن الأكاديمية</a><a href="${R}index.html#method">طريقتنا</a><a href="${R}index.html#team">من نحن</a><a href="${R}index.html#faq">الأسئلة الشائعة</a><a href="${R}courses/index.html">الدورات التدريبية</a><a href="${R}subscribe/index.html">رسائل الأكاديمية</a><a href="${R}privacy/index.html">سياسة الخصوصية</a></div>
         <div class="fcol"><h3>المذكرات</h3><a href="${R}memos/index.html">كل المذكرات</a>${C().memos.map((a) => `<a href="${R}memos/${a.slug}/index.html">${a.title} ${a.titleHl}</a>`).join('')}</div>${follow ? `
         <div class="fcol"><h3>تابعنا</h3>${follow}</div>` : ''}
       </div>
