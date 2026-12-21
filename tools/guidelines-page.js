@@ -140,15 +140,15 @@ th { color: var(--muted); font-weight: 800; }
 </div></header>
 
 <nav class="scroll" aria-label="أقسام الدليل">
-  <a href="#decide">قرارات مفتوحة</a><a href="#how">كيف يُحكم</a><a href="#levels">المستويات</a><a href="#memo">المذكرة</a>
+  <a href="#decide">القرارات</a><a href="#how">كيف يُحكم</a><a href="#levels">المستويات</a><a href="#memo">المذكرة</a>
   ${g.categories.map((c) => `<a href="#${c.id}">${esc(c.name)}</a>`).join('')}<a href="#dev">الجزء الأول</a>
 </nav>
 
 <main>
 <section class="band" id="decide"><div class="in decide">
-  <div class="kick"><i></i>تحتاج قرارك</div>
-  <h2>${g.openDecisions.length} قرارات مفتوحة قبل اعتماد الدليل</h2>
-  <ol>${g.openDecisions.map((d) => `<li><p>${ltr(d.q)}</p></li>`).join('')}</ol>
+  <div class="kick"><i></i>قرارات المالك</div>
+  <h2>${g.decisions.length} قرارات اعتمدها المالك</h2>
+  <ol>${g.decisions.map((d) => `<li><p><b style="color:var(--paper)">${esc(d.q)}:</b> ${ltr(d.a)}</p></li>`).join('')}</ol>
 </div></section>
 
 <section class="band" id="how"><div class="in">
