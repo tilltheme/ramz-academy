@@ -262,7 +262,7 @@ def ask_claude(key, context, prompt, images, effort='high'):
     content = [{'type': 'text', 'text': context, 'cache_control': {'type': 'ephemeral'}}]
     content += [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': b}} for b in images]
     content.append({'type': 'text', 'text': prompt})
-    body = {'model': MODEL, 'max_tokens': 16000, 'output_config': {'effort': effort},
+    body = {'model': MODEL, 'max_tokens': 32000, 'output_config': {'effort': effort},
             'fallbacks': 'default',                   # a safety decline is retried on the fallback model in the same call
             'messages': [{'role': 'user', 'content': content}]}
     req = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method='POST', headers={
@@ -1035,7 +1035,7 @@ CONTENT_JS = r'''
     list();
   }
   const pick=(f)=>{if(!f)return;if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){$('#cName').textContent='الملف لازم يكون PDF';return}
-    file=f;$('#cDrop').classList.add('has');$('#cName').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' ميجا';if(!$('#cTitle').value)$('#cTitle').value=f.name.replace(/\.pdf$/i,'');ready()};
+    file=f;$('#cDrop').classList.add('has');$('#cName').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' ميجا';if(!$('#cTitle').value)$('#cTitle').value=f.name.replace(/\.pdf$/i,'').replace(/\uFFFD/g,'').replace(/_/g,' ').trim();ready()};
   $('#cFile').addEventListener('change',(e)=>pick(e.target.files[0]));
   ['dragover','dragenter'].forEach((t)=>$('#cDrop').addEventListener(t,(e)=>e.preventDefault()));
   $('#cDrop').addEventListener('drop',(e)=>{e.preventDefault();pick(e.dataTransfer.files[0])});
@@ -1052,7 +1052,7 @@ CONTENT_JS = r'''
 
   $('#cForm').addEventListener('submit',async(e)=>{e.preventDefault();if($('#cGo').disabled)return;
     const [slug,n]=$('#cPart').value.split(':'),partN=+n,memo=G.memos.find((m)=>m.slug===slug),part=memo.parts.find((p)=>p.n===partN);
-    const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=$('#cTitle').value.trim()||file.name;
+    const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=($('#cTitle').value||file.name).replace(/[\uFFFD\u0000-\u001F]/g,'').replace(/_/g,' ').trim()||'مذكرة';
     busy=true;stop=false;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
     const t0=Date.now(),tick=setInterval(()=>{const m=Math.floor((Date.now()-t0)/60000),sec=Math.floor((Date.now()-t0)/1000)%60;
       $('#cRunT').textContent='جاري فحص «'+title+'» · '+m+':'+String(sec).padStart(2,'0')},1000);
@@ -1072,13 +1072,21 @@ CONTENT_JS = r'''
       step(1,'');const auto=checks(pages,meta,part);bar(.15);
       const ctx=context(memo,part,prev,level),chunks=[];for(let i=0;i<pages.length;i+=4)chunks.push(pages.slice(i,i+4));
       const found=[],notes=[];let done=0;step(2,'0 من '+chunks.length);
-      const one=async(ch)=>{const r=await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium');(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
+      const skipped=[],wait=(ms)=>new Promise((r)=>setTimeout(r,ms));
+      // a group that fails is retried once, then split in half; a single page that still fails is noted and the check goes on
+      const tryAsk=async(ch,again)=>{try{return await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium')}
+        catch(x){if(stop||(x&&x.code)==='stopped'||['no_key','bad_key','too_many','login','role'].includes(x&&x.code))throw x;
+          if(!again&&['busy','unreachable','api','json'].includes(x&&x.code)){await wait(4000);return tryAsk(ch,true)}
+          if(ch.length>1){const h=Math.ceil(ch.length/2),a=await tryAsk(ch.slice(0,h),true),b=await tryAsk(ch.slice(h),true);
+            return{findings:[...(a.findings||[]),...(b.findings||[])],pages:[...(a.pages||[]),...(b.pages||[])]}}
+          skipped.push(ch[0].n);return{findings:[],pages:[]}}};
+      const one=async(ch)=>{const r=await tryAsk(ch,false);(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
         done++;step(2,done+' من '+chunks.length);bar(.15+.65*done/chunks.length)};
       let next=0;const worker=async()=>{while(next<chunks.length)await one(chunks[next++])};
       await Promise.all([worker(),worker(),worker(),worker()]);                    // 4 groups at once
       step(3,'');notes.sort((a,b)=>a.page-b.page);
       const fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[]);bar(.95);
-      const report=build(auto,fin,found);step(4,'');
+      const report=build(auto,fin,found);if(skipped.length)report.skipped=skipped.sort((a,b)=>a-b);step(4,'');
       const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
       if(!j.ok)throw{code:j.error||'api'};
       step(5);bar(1);await list();await openItem(j.id);
@@ -1110,7 +1118,7 @@ CONTENT_JS = r'''
   function chunkPrompt(ch,total){
     return 'المهمة الآن: الصور المرفقة هي الصفحات '+ch.map((p)=>p.n).join('، ')+' من '+total+' (بالترتيب نفسه). ومعها النص المستخرج من الـPDF، وقد يكون ترتيب الكلمات العربية فيه مخربطًا، فاعتمد على الصورة في القراءة واستخدم النص للتأكد فقط.\n'+
       ch.map((p)=>'--- نص الصفحة '+p.n+' ---\n'+p.text.slice(0,4000)).join('\n')+
-      '\n\nافحص كل صفحة على كل بنود الدليل التي تظهر فيها (الهوية والألوان والخط والشعار، المخططات ورموزها، اللغة والقواعد والإملاء، المصطلحات وتعريفها، العبارات الآلية، الأمثلة، الأرقام والحسابات، الإحالات). كن دقيقًا ومنصفًا: لا تذكر إلا مخالفة واضحة تقدر تقتبسها من الصفحة، ولا تكرر نفس المخالفة لكل صفحة. اكتب بعربية بسيطة وقصيرة.\n'+
+      '\n\nافحص كل صفحة على كل بنود الدليل التي تظهر فيها (الهوية والألوان والخط والشعار، المخططات ورموزها، اللغة والقواعد والإملاء، المصطلحات وتعريفها، العبارات الآلية، الأمثلة، الأرقام والحسابات، الإحالات). كن دقيقًا ومنصفًا: لا تذكر إلا مخالفة واضحة تقدر تقتبسها من الصفحة، ولا تكرر نفس المخالفة لكل صفحة: إذا تكررت في أكثر من صفحة اذكرها مرة وحدة واكتب الصفحات في المشكلة. بحد أقصى 8 مخالفات لكل صفحة، الأهم أولًا. اكتب بعربية بسيطة وقصيرة: الاقتباس أقل من 15 كلمة، والمشكلة والإصلاح جملة وحدة لكل منهما.\n'+
       'أرجع JSON فقط بهذا الشكل:\n{"findings":[{"rule":"رقم البند مثل LG-03","page":رقم,"quote":"النص كما في الصفحة (قصير)","problem":"المشكلة في جملة","fix":"الإصلاح الجاهز في جملة"}],\n"pages":[{"page":رقم,"role":"وظيفة الصفحة (غلاف، أين أنت الآن، تذكّر، افتتاحية الفصل، موضوع NN، حصيلة، تطبيق عملي مقفل، ورقة عمل، اختبر فهمك، مفتاح الإجابات، تمهيد للجزء التالي، غلاف خلفي، أخرى)","title":"العنوان","topic":"اسم الموضوع إن وجد","key":"حرف المفتاح في أسفل الصفحة إن وجد","terms":["المصطلحات الجديدة المعرّفة في بطاقة مفهوم"],"terms_undefined":["مصطلحات تقنية جديدة استُخدمت بلا تعريف"],"refs":["إحالات مثل: الجزء الأول صفحة 9، أو صفحة 22"],"names":["أسماء الحالات أو الأدوات كما كُتبت"],"numbers":["أرقام المثال والحسابات"],"summary":"سطر واحد عن محتوى الصفحة"}]}'}
   function finalPrompt(auto,found,notes,total){
     return 'المهمة الآن: الحكم على الجزء كاملًا ('+total+' صفحة). عندك ملخص كل صفحة، والمخالفات التي وُجدت صفحة صفحة، ونتائج الفحص الآلي.\nملخص الصفحات:\n'+JSON.stringify(notes)+'\nالمخالفات صفحة صفحة:\n'+JSON.stringify(found)+'\nالفحص الآلي:\n'+JSON.stringify(auto)+
@@ -1138,7 +1146,7 @@ CONTENT_JS = r'''
     $('#cRepS').textContent=partName(s.memo,s.part)+' · '+s.pages+' صفحة · دليل '+(s.guidelines||'')+' · '+when(s.at)+(me.role==='owner'?' · '+s.by:'')+(s.reviewed_by?' · راجعه '+s.reviewed_by:'');
     const v=$('#cVerdict'),ok=r.verdict==='approved',h=el('h3');v.textContent='';
     h.append(document.createTextNode(ok?'مطابق للدليل ':'يحتاج تعديل '),el('em',null,ok?'جاهز لاعتماد المالك':((r.counts||{}).block?r.counts.block+' مانع':(r.counts||{}).major+' مهم')));
-    v.append(h,el('p',null,r.summary||''));const c=el('div','cnt');
+    v.append(h,el('p',null,r.summary||''));if(r.skipped&&r.skipped.length)v.append(el('p',null,'تنبيه: صفحات ما قدرنا نفحصها: '+r.skipped.join('، ')+'. راجعها بنفسك أو أعد الفحص.'));const c=el('div','cnt');
     [['block','مانع'],['major','مهم'],['minor','تحسين']].forEach(([k,t])=>{const sp=el('span');sp.append(el('b',null,String((r.counts||{})[k]||0)),document.createTextNode(' '+t));c.append(sp)});
     c.append(el('span','stt '+s.status,ST[s.status]||''));v.append(c);
     $('#cOwner').hidden=false;$('#cApprove').hidden=$('#cReturn').hidden=me.role!=='owner';
