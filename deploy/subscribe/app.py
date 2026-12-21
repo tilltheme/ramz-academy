@@ -148,6 +148,10 @@ def db_open(path):
         con.executescript('BEGIN; ' + users_sql.replace('users (', 'users_new (', 1) + '; INSERT INTO users_new SELECT * FROM users; '
                           'DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT;')
     con.execute(users_sql)
+    # Claude's answers, kept 14 days: the same step of the same file asked again (a retry after a stop) is answered from
+    # here, at no cost
+    con.execute('CREATE TABLE IF NOT EXISTS ask_cache (key TEXT PRIMARY KEY, text TEXT NOT NULL, at TEXT NOT NULL)')
+    con.execute("DELETE FROM ask_cache WHERE at < datetime('now','-14 days')")
     # the content platform: one row per check, with its report (JSON)
     con.execute('''CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, title TEXT NOT NULL, memo TEXT NOT NULL, part INTEGER NOT NULL,
         pages INTEGER NOT NULL, file TEXT, by TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL, guidelines TEXT, report TEXT NOT NULL,
@@ -282,12 +286,15 @@ def ask_claude(key, context, prompt, images, effort='high'):
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         print(f'claude api unreachable: {e}', file=sys.stderr, flush=True)
         raise AskError('unreachable')
+    u = res.get('usage') or {}
+    cost = (u.get('input_tokens', 0) * 4 + u.get('cache_creation_input_tokens', 0) * 5 + u.get('cache_read_input_tokens', 0) * 0.2
+            + u.get('output_tokens', 0) * 20) / 1e6       # dollars at this model's list prices (an estimate if a fallback ran)
     stop = res.get('stop_reason')
     if stop == 'refusal':
         raise AskError('refusal')
     if stop == 'max_tokens':
         raise AskError('too_long')
-    return ''.join(b.get('text', '') for b in res.get('content', []) if b.get('type') == 'text')
+    return ''.join(b.get('text', '') for b in res.get('content', []) if b.get('type') == 'text'), round(cost, 4)
 
 
 def sub_row(r, full=False):
@@ -467,7 +474,7 @@ def make_handler(db_path, token, api_key_file=None):
                             return self.reply(404, {'ok': False, 'error': 'job'})
                         if not j.get('done'):
                             return self.reply(200, {'ok': True, 'done': False})
-                        return self.reply(200, {k: v for k, v in j.items() if k in ('done', 'ok', 'text', 'error')})
+                        return self.reply(200, {k: v for k, v in j.items() if k in ('done', 'ok', 'text', 'error', 'cost', 'cached')})
                     mine = '' if me['role'] == 'owner' else ' WHERE by=?'
                     args = () if me['role'] == 'owner' else (me['name'],)
                     if path == '/api/admin/content':
@@ -580,6 +587,20 @@ def make_handler(db_path, token, api_key_file=None):
             # the result every few seconds. So no proxy or browser timeout on a long request can cut a check halfway.
             effort = body.get('effort') if body.get('effort') in ('medium', 'high') else 'high'
             jid = secrets.token_hex(12)
+            # the same step of the same file: the file's own hash (page images can differ by a few bytes between renders)
+            fkey = body.get('file') if isinstance(body.get('file'), str) and re.fullmatch(r'[0-9a-f]{64}', body.get('file')) else None
+            ckey = hashlib.sha256('\x00'.join([MODEL, effort, ctx, prompt] + ([fkey, str(len(images))] if fkey else images)).encode()).hexdigest()
+            with lock:
+                con = db_open(db_path)
+                try:
+                    hit = con.execute('SELECT text FROM ask_cache WHERE key=?', (ckey,)).fetchone()
+                finally:
+                    con.close()
+            if hit:                                                  # asked before: same answer, no cost
+                ans = {'ok': False, 'error': 'too_long'} if hit[0] == '\x00too_long' else {'ok': True, 'text': hit[0]}
+                with jobs_lock:
+                    jobs[jid] = {'user': me['name'], 't': time.monotonic(), 'done': True, 'cost': 0, 'cached': True, **ans}
+                return self.reply(200, {'ok': True, 'job': jid})
             with jobs_lock:
                 now = time.monotonic()
                 for k in [k for k, j in jobs.items() if now - j['t'] > 1800]:
@@ -589,9 +610,25 @@ def make_handler(db_path, token, api_key_file=None):
             def run():
                 with ASK_AT_ONCE:
                     try:
-                        out = {'done': True, 'ok': True, 'text': ask_claude(key, ctx, prompt, images, effort)}
+                        text, cost = ask_claude(key, ctx, prompt, images, effort)
+                        out = {'done': True, 'ok': True, 'text': text, 'cost': cost}
+                        with lock:
+                            con = db_open(db_path)
+                            try:
+                                con.execute('INSERT OR REPLACE INTO ask_cache VALUES (?,?,?)', (ckey, text, now_s()))
+                                con.commit()
+                            finally:
+                                con.close()
                     except AskError as e:
                         out = {'done': True, 'ok': False, 'error': str(e)}
+                        if str(e) == 'too_long':                  # remember it: a retry goes straight to smaller groups
+                            with lock:
+                                con = db_open(db_path)
+                                try:
+                                    con.execute('INSERT OR REPLACE INTO ask_cache VALUES (?,?,?)', (ckey, '\x00too_long', now_s()))
+                                    con.commit()
+                                finally:
+                                    con.close()
                     except Exception as e:                         # never leave a job hanging
                         print(f'content job failed: {e!r}', file=sys.stderr, flush=True)
                         out = {'done': True, 'ok': False, 'error': 'api'}
@@ -1048,7 +1085,7 @@ CONTENT_JS = r'''
     refusal:'Claude رفض يكمل هذي الخطوة.',too_long:'رد Claude طال زيادة. جرّب مرة ثانية.',too_many:'وصلت حد الفحوصات لهذي الساعة. جرّب بعد شوي.',
     too_big:'الطلب كبير زيادة.',api:'Claude رد بخطأ. جرّب مرة ثانية.',json:'رد Claude ما قدرنا نقراه. جرّب مرة ثانية.',pdf:'ما قدرنا نقرأ ملف الـPDF.',
     stopped:'أوقفت الفحص.',role:'هذا القسم مو ضمن صلاحيتك.',login:'انتهى الدخول. ادخل مرة ثانية.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.'};
-  let G=null,RULES={},file=null,stop=false,cur=null,booted=false,busy=false;
+  let G=null,RULES={},file=null,stop=false,cur=null,booted=false,busy=false,spent=0,saved=0,fhash='';
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const script=(src)=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
   const partName=(slug,n)=>{const m=G&&G.memos.find((x)=>x.slug===slug),p=m&&m.parts.find((x)=>x.n===n);return m?m.title+' · الجزء '+(NTH[n]||n)+(p?' «'+p.verb+'»':''):slug+' · '+n};
@@ -1075,7 +1112,7 @@ CONTENT_JS = r'''
     [...ol.children].forEach((li,k)=>{li.className=k<i?'done':k===i?'on':'';if(k===i&&sub!=null)li.lastChild.textContent=sub})}
   const bar=(x)=>{$('#cBar').style.width=Math.round(x*100)+'%'};
   async function ask(context,prompt,images,effort){if(stop)throw{code:'stopped'};
-    const s=await post('content/ask',{context,prompt,images:images||[],effort:effort||'high'});
+    const s=await post('content/ask',{context,prompt,images:images||[],effort:effort||'high',file:fhash});
     if(!s.ok)throw{code:s.error||(s.status===413?'too_big':'api')};
     let j=null,misses=0;const t0=Date.now();
     while(!j){await new Promise((r)=>setTimeout(r,3000));if(stop)throw{code:'stopped'};
@@ -1084,20 +1121,22 @@ CONTENT_JS = r'''
         const x=await r.json();misses=0;if(x.done)j=x;else if(!x.ok)throw{code:x.error||'api'}}
       catch(e){if(e&&e.code)throw e;if(++misses>20)throw{code:'net'}}}             // a few lost polls on a weak connection are fine
     if(!j.ok)throw{code:j.error||'api'};
+    spent+=+j.cost||0;if(j.cached)saved++;
     const t=String(j.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
     try{return JSON.parse(t.slice(a,b+1))}catch(_){throw{code:'json'}}}
 
   $('#cForm').addEventListener('submit',async(e)=>{e.preventDefault();if($('#cGo').disabled)return;
     const [slug,n]=$('#cPart').value.split(':'),partN=+n,memo=G.memos.find((m)=>m.slug===slug),part=memo.parts.find((p)=>p.n===partN);
     const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=($('#cTitle').value||file.name).replace(/[\uFFFD\u0000-\u001F]/g,'').replace(/_/g,' ').trim()||'مذكرة';
-    busy=true;stop=false;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
+    busy=true;stop=false;spent=0;saved=0;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
     const t0=Date.now(),tick=setInterval(()=>{const m=Math.floor((Date.now()-t0)/60000),sec=Math.floor((Date.now()-t0)/1000)%60;
       $('#cRunT').textContent='جاري فحص «'+title+'» · '+m+':'+String(sec).padStart(2,'0')},1000);
     $('#cRunT').textContent='جاري فحص «'+title+'»';$('#cRun').scrollIntoView({behavior:'smooth'});
     try{
       step(0,'');bar(.02);
       try{await script('/admin/pdf.min.js');await script('/admin/pdf.worker.min.js')}catch(_){throw{code:'pdf'}}
-      let doc;try{doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise}catch(_){throw{code:'pdf'}}
+      const buf=await file.arrayBuffer();try{fhash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map((b)=>b.toString(16).padStart(2,'0')).join('')}catch(_){fhash=''}
+      let doc;try{doc=await pdfjsLib.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise}catch(_){throw{code:'pdf'}}
       const meta=((await doc.getMetadata().catch(()=>({})))||{}).info||{},pages=[];
       for(let i=1;i<=doc.numPages;i++){if(stop)throw{code:'stopped'};
         const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
@@ -1113,7 +1152,7 @@ CONTENT_JS = r'''
       // a group that fails is retried once, then split in half; a single page that still fails is noted and the check goes on
       const tryAsk=async(ch,again)=>{try{return await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium')}
         catch(x){if(stop||(x&&x.code)==='stopped'||['no_key','bad_key','too_many','login','role'].includes(x&&x.code))throw x;
-          if(!again&&['busy','unreachable','api','json','net','job'].includes(x&&x.code)){await wait(4000);return tryAsk(ch,true)}
+          if(!again){await wait(4000);return tryAsk(ch,true)}
           if(ch.length>1){const h=Math.ceil(ch.length/2),a=await tryAsk(ch.slice(0,h),true),b=await tryAsk(ch.slice(h),true);
             return{findings:[...(a.findings||[]),...(b.findings||[])],pages:[...(a.pages||[]),...(b.pages||[])]}}
           skipped.push(ch[0].n);return{findings:[],pages:[]}}};
@@ -1122,8 +1161,12 @@ CONTENT_JS = r'''
       let next=0;const worker=async()=>{while(next<chunks.length)await one(chunks[next++])};
       await Promise.all([worker(),worker(),worker(),worker()]);                    // 4 groups at once
       step(3,'');notes.sort((a,b)=>a.page-b.page);
-      const fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[]);bar(.95);
-      const report=build(auto,fin,found);if(skipped.length)report.skipped=skipped.sort((a,b)=>a-b);step(4,'');
+      // the whole-part judgment: if it fails twice, the report is built from the page findings, never lost
+      let fin=null;for(let k=0;k<2&&!fin;k++){try{fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[])}
+        catch(x){if(stop||['stopped','no_key','bad_key','too_many','login','role'].includes(x&&x.code))throw x;await wait(4000)}}
+      bar(.95);
+      const report=build(auto,fin,found);if(skipped.length)report.skipped=skipped.sort((a,b)=>a-b);
+      if(!fin)report.partial=true;report.cost=Math.round(spent*100)/100;report.reused=saved;step(4,'');
       const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
       if(!j.ok)throw{code:j.error||'api'};
       step(5);bar(1);await list();await openItem(j.id);
@@ -1183,7 +1226,9 @@ CONTENT_JS = r'''
     $('#cRepS').textContent=partName(s.memo,s.part)+' · '+s.pages+' صفحة · دليل '+(s.guidelines||'')+' · '+when(s.at)+(me.role==='owner'?' · '+s.by:'')+(s.reviewed_by?' · راجعه '+s.reviewed_by:'');
     const v=$('#cVerdict'),ok=r.verdict==='approved',h=el('h3');v.textContent='';
     h.append(document.createTextNode(ok?'مطابق للدليل ':'يحتاج تعديل '),el('em',null,ok?'جاهز لاعتماد المالك':((r.counts||{}).block?r.counts.block+' مانع':(r.counts||{}).major+' مهم')));
-    v.append(h,el('p',null,r.summary||''));if(r.skipped&&r.skipped.length)v.append(el('p',null,'تنبيه: صفحات ما قدرنا نفحصها: '+r.skipped.join('، ')+'. راجعها بنفسك أو أعد الفحص.'));const c=el('div','cnt');
+    v.append(h,el('p',null,r.summary||(r.partial?'الحكم على الجزء كامل ما اكتمل، فهذا التقرير من فحص الصفحات وحده. ترتيب الأقسام والمفاتيح والربط ما انفحصت.':'')));
+    if(r.cost!=null)v.append(el('p',null,'تكلفة هذا الفحص تقريبًا: '+Number(r.cost).toFixed(2)+' دولار'+(r.reused?' · '+r.reused+' خطوة جات من فحص سابق بدون تكلفة':'')));
+    if(r.skipped&&r.skipped.length)v.append(el('p',null,'تنبيه: صفحات ما قدرنا نفحصها: '+r.skipped.join('، ')+'. راجعها بنفسك أو أعد الفحص.'));const c=el('div','cnt');
     [['block','مانع'],['major','مهم'],['minor','تحسين']].forEach(([k,t])=>{const sp=el('span');sp.append(el('b',null,String((r.counts||{})[k]||0)),document.createTextNode(' '+t));c.append(sp)});
     c.append(el('span','stt '+s.status,ST[s.status]||''));v.append(c);
     $('#cOwner').hidden=false;$('#cApprove').hidden=$('#cReturn').hidden=me.role!=='owner';
