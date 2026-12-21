@@ -167,8 +167,10 @@ th { color: var(--muted); font-weight: 800; }
 
 <section class="band" id="levels"><div class="in">
   <div class="kick"><i></i>التدرج</div>
-  <h2>مستوى لكل مذكرة</h2>
-  <p class="lead">تُقاس البساطة حسب مستوى المذكرة. المذكرة الأولى بسيطة جدًا، وكل مذكرة بعدها أصعب قليلًا وتبقى بسيطة.</p>
+  <h2>المذكرة ثلاثة أجزاء، والمستوى للمذكرة كاملة</h2>
+  <p class="lead">${esc(g.structure.rule)}</p>
+  <div class="parts">${g.structure.plan.map((m, i) => `<div class="part${i === 0 ? ' on' : ''}"><div class="st">${esc(m.level)}</div><h3>${esc(m.memo)}</h3><ul>${m.parts.map((p) => `<li><b>${esc(p.verb)}</b>${p.status ? ': ' + esc(p.status) : ''}</li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="lead" style="margin-top:22px">حدود كل مستوى (تنطبق على كل أجزاء المذكرة):</p>
   <div class="grid2">${g.levels.map((l) => `<div class="card${l.id === 1 ? ' dk' : ''}">
     <h3>${esc(l.name)}</h3>${l.nameStatus ? `<div class="tags"><span class="pend">${esc(l.nameStatus)}</span></div>` : ''}
     <p>${esc(l.for)} ${esc(l.allows)}</p>

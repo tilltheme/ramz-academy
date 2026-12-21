@@ -1,0 +1,383 @@
+<title>منصة المحتوى</title>
+<meta name="claude:search" content="منصة المحتوى في أكاديمية رمـز: صفحة تجربة يرفع فيها كاتب المحتوى مذكرة PDF، فيقرأ Claude صفحاتها ويفحصها على دليل كتابة المذكرات، ويعطي حكمًا وتقريرًا لكل بند مع الصفحة والنص والإصلاح. فيها قائمة بالملفات المرفوعة وحالتها، وزر اعتماد للمالك. صفحة عربية بألوان الورق والحبر والبرتقالي، تشبه أداة مراجعة تحريرية أو فاحص جودة.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-arabic-wght-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
+@font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-latin-wght-normal.woff2) format("woff2"); }
+:root { color-scheme: light; --paper:#F2EFE8; --ink:#141413; --ink2:#232321; --sand:#E5DFD3; --muted:#66625A; --signal:#FF5A1F; --line:rgba(20,20,19,.12); --pm:rgba(242,239,232,.66); }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 450 17px/1.8 "Alan Sans", system-ui, sans-serif; overflow-x: clip; }
+.band { padding-block: clamp(24px,4vw,52px); padding-left: max(5vw,16px,env(safe-area-inset-left,0px)); padding-right: max(5vw,16px,env(safe-area-inset-right,0px)); }
+.in { max-width: 1100px; margin-inline: auto; }
+bdi { unicode-bidi: isolate; direction: ltr; }
+h1,h2,h3 { margin: 0; font-weight: 800; line-height: 1.25; }
+button, select, input { font: inherit; }
+.hero { background: linear-gradient(170deg,#262624,#141413); color: var(--paper); margin-top: calc(-1*env(safe-area-inset-top,0px)); padding-top: calc(env(safe-area-inset-top,0px) + clamp(30px,5vw,64px)); border-radius: 0 0 clamp(46px,9vw,110px) 0; }
+.top { display: flex; align-items: center; gap: 10px; color: var(--signal); font-weight: 800; font-size: 15px; }
+.top i, .kick i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); flex: none; }
+.hero h1 { font-size: clamp(30px,5vw,54px); margin-top: 12px; }
+.hero h1 em { font-style: normal; color: var(--signal); }
+.hero p { color: var(--pm); max-width: 62ch; margin: 12px 0 0; }
+.up { background: var(--ink2); border-radius: 28px; padding: clamp(18px,3vw,28px); margin-top: 26px; display: grid; gap: 14px; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
+label { display: grid; gap: 6px; font-size: 15px; font-weight: 700; color: var(--pm); }
+select, input[type=text] { background: var(--paper); color: var(--ink); border: 0; border-radius: 16px; padding: 10px 14px; min-height: 48px; font-size: 16px; }
+.drop { border: 2px dashed rgba(242,239,232,.28); border-radius: 22px; padding: 22px; text-align: center; cursor: pointer; color: var(--paper); font-weight: 700; }
+.drop.has { border-color: var(--signal); }
+.drop small { display: block; color: var(--pm); font-weight: 500; font-size: 14px; }
+.btn { border: 0; border-radius: 999px; padding: 12px 26px 14px; font-weight: 800; font-size: 17px; cursor: pointer; min-height: 48px; }
+.btn.go { background: var(--signal); color: var(--ink); }
+.btn.ink { background: var(--ink); color: var(--paper); }
+.btn.line { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.note { font-size: 14px; color: var(--pm); margin: 0; }
+.kick { display: flex; align-items: center; gap: 10px; color: var(--signal); font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+h2 { font-size: clamp(24px,3.4vw,36px); }
+.lead { color: var(--muted); margin: 8px 0 0; }
+.steps { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
+.steps li { display: flex; gap: 12px; align-items: center; background: #FBF9F4; border: 1px solid var(--line); border-radius: 18px; padding: 10px 16px; }
+.steps li b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sand); font-size: 14px; }
+.steps li.on b { background: var(--signal); } .steps li.done b { background: var(--ink); color: var(--signal); }
+.steps li span { flex: 1; } .steps li small { color: var(--muted); }
+.bar { height: 8px; border-radius: 999px; background: var(--sand); overflow: hidden; margin-top: 14px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--signal); transition: width .4s; }
+.verdict { border-radius: 28px; padding: clamp(18px,3vw,28px); margin-top: 18px; background: var(--ink); color: var(--paper); }
+.verdict.ok { background: var(--ink); } .verdict h3 { font-size: clamp(22px,3vw,30px); }
+.verdict h3 em { font-style: normal; color: var(--signal); }
+.verdict p { color: var(--pm); margin: 8px 0 0; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.counts span { border-radius: 999px; padding: 4px 14px 6px; font-size: 14px; font-weight: 800; background: var(--ink2); }
+.counts b { color: var(--signal); }
+.list { display: grid; gap: 10px; margin-top: 16px; }
+.f { background: #FBF9F4; border: 1px solid var(--line); border-radius: 22px; padding: 14px 18px 16px; }
+.f .hd { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.f .hd b { color: var(--signal); font-weight: 900; font-size: 14px; }
+.f h4 { margin: 0; font-size: 17px; font-weight: 800; }
+.chip { border-radius: 999px; padding: 2px 10px 4px; font-size: 13px; font-weight: 800; }
+.s-block { background: var(--ink); color: var(--paper); } .s-major { background: var(--sand); } .s-minor { border: 1px solid var(--line); color: var(--muted); }
+.f p { margin: 6px 0 0; font-size: 16px; color: #3B3A36; }
+.f q { display: block; background: var(--sand); border-radius: 12px; padding: 4px 12px 6px; margin-top: 6px; quotes: none; font-size: 15px; }
+.f .fix { color: var(--ink); font-weight: 600; } .f .fix::before { content: "الإصلاح: "; color: var(--signal); font-weight: 800; }
+.ok { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 18px; }
+.ok li { font-size: 15px; padding-inline-start: 22px; position: relative; }
+.ok li::before { content: ""; position: absolute; inset-inline-start: 0; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--signal); }
+.subs { display: grid; gap: 8px; margin-top: 16px; }
+.sub { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; background: #FBF9F4; border: 1px solid var(--line); border-radius: 20px; padding: 12px 16px; }
+.sub button.open { all: unset; cursor: pointer; font-weight: 800; }
+.sub small { color: var(--muted); font-size: 14px; grid-column: 1; }
+.st { border-radius: 999px; padding: 3px 12px 5px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.st-needs_work { background: var(--sand); } .st-ai_ok { background: var(--ink); color: var(--paper); } .st-approved { background: var(--signal); } .st-returned { border: 1px solid var(--line); color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.empty { color: var(--muted); margin-top: 14px; }
+.err { background: var(--sand); border-radius: 18px; padding: 12px 16px; margin-top: 14px; }
+[hidden] { display: none !important; }
+@media (max-width: 700px) { .row, .ok { grid-template-columns: minmax(0,1fr); } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+
+<header class="band hero"><div class="in">
+  <div class="top"><i></i>أكاديمية رمـز · منصة المحتوى · تجربة</div>
+  <h1>ارفع المذكرة، <em>ونفحصها على الدليل</em></h1>
+  <p>Claude يقرأ صفحات الملف ونصّه، ويفحصها على <span id="gv">دليل كتابة المذكرات</span>: الهوية، والبنية، واللغة، والربط بالجزء السابق، والأمثلة، والاتساق. ويطلع حكم وتقرير لكل بند فيه الصفحة والنص والإصلاح.</p>
+  <form class="up" id="form">
+    <div class="row">
+      <label>المذكرة والجزء<select id="part"></select></label>
+      <label>اسم للملف (اختياري)<input type="text" id="title" placeholder="مثلًا: الجزء الثاني، نسخة 3"></label>
+    </div>
+    <label class="drop" id="drop" for="file">اختر ملف PDF أو اسحبه هنا<small id="fname">ملف المذكرة كامل، كل صفحاته</small></label>
+    <input type="file" id="file" accept="application/pdf" hidden>
+    <div class="acts" style="margin-top:0"><button class="btn go" id="go" type="submit" disabled>افحص المذكرة</button><button class="btn" type="button" id="stop" hidden style="background:var(--ink2);color:var(--paper)">أوقف</button></div>
+    <p class="note" id="cost">الفحص يقرأ كل صفحة بصورتها، وياخذ عادة من 3 إلى 10 دقائق حسب عدد الصفحات. ويُحسب من استخدامك في Claude.</p>
+  </form>
+</div></header>
+
+<main>
+<section class="band" id="run" hidden><div class="in">
+  <div class="kick"><i></i>الفحص</div>
+  <h2 id="runTitle">جاري الفحص</h2>
+  <ol class="steps" id="steps"></ol>
+  <div class="bar"><i id="barI"></i></div>
+  <div class="err" id="err" hidden></div>
+</div></section>
+
+<section class="band" id="rep" hidden><div class="in">
+  <div class="kick"><i></i><span id="repKick">التقرير</span></div>
+  <h2 id="repTitle"></h2>
+  <div class="verdict" id="verdict"></div>
+  <div id="ownerActs" class="acts" hidden>
+    <button class="btn ink" id="approve" type="button">اعتمد</button>
+    <button class="btn line" id="return" type="button">رجّعه للكاتب</button>
+  </div>
+  <div id="groups"></div>
+  <div id="passBox" hidden><h3 style="margin-top:26px;font-size:22px">مطابق</h3><ul class="ok" id="passes"></ul></div>
+</div></section>
+
+<section class="band" style="border-top:1px solid var(--line)"><div class="in">
+  <div class="kick"><i></i>الملفات</div>
+  <h2>الملفات المرفوعة</h2>
+  <p class="lead">كل ملف ينفحص ينحفظ تقريره هنا. الحالة: «يحتاج تعديل»، أو «مطابق» من الفحص، ثم «معتمد» من المالك.</p>
+  <div class="subs" id="subs"><p class="empty" id="subsMsg">نحمّل الملفات…</p></div>
+</div></section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SEV = { block: 'مانع', major: 'مهم', minor: 'تحسين' };
+const STATUS = { needs_work: 'يحتاج تعديل', ai_ok: 'مطابق (الفحص)', approved: 'معتمد', returned: 'رجع للكاتب' };
+let G = null, RULES = {}, pdfFile = null, ctl = null, sample = null, db = null, user = null, canEdit = false, current = null;
+
+// ---------- guidelines ----------
+fetch('guidelines.json').then((r) => r.json()).then((g) => {
+  G = g;
+  g.categories.forEach((c) => c.rules.forEach((r) => { RULES[r.id] = { ...r, cat: c.name }; }));
+  $('gv').textContent = 'دليل كتابة المذكرات (الإصدار ' + g.version + ')';
+  const sel = $('part');
+  g.memos.forEach((m) => m.parts.forEach((p) => {
+    const o = el('option', null, m.title + ' · الجزء ' + ['', 'الأول', 'الثاني', 'الثالث'][p.n] + ' «' + p.verb + '»');
+    o.value = m.slug + ':' + p.n; sel.append(o);
+  }));
+  sel.value = 'automation-from-zero:2';
+  ready();
+}).catch(() => { $('cost').textContent = 'ما قدرنا نحمّل ملف الدليل. حدّث الصفحة.'; });
+
+// ---------- file ----------
+const pick = (f) => {
+  if (!f || f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { $('fname').textContent = 'الملف لازم يكون PDF'; return; }
+  pdfFile = f; $('drop').classList.add('has');
+  $('fname').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' ميجا';
+  if (!$('title').value) $('title').value = f.name.replace(/\.pdf$/i, '');
+  ready();
+};
+$('file').onchange = (e) => pick(e.target.files[0]);
+['dragover', 'dragenter'].forEach((t) => $('drop').addEventListener(t, (e) => { e.preventDefault(); }));
+$('drop').addEventListener('drop', (e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); });
+function ready() { $('go').disabled = !(G && pdfFile && sample); }
+
+// ---------- capabilities ----------
+(async () => {
+  try { sample = await window.claude?.use?.('sample'); } catch (_) { sample = null; }
+  if (!sample) $('cost').textContent = 'الفحص يشتغل لما تفتح الصفحة من claude.ai وأنت مسجّل دخولك.';
+  ready();
+})();
+(async () => {
+  try { user = await window.claude?.use?.('user'); canEdit = (await user?.canEdit?.()) ?? false; } catch (_) {}
+  try { db = await window.claude?.use?.('db'); } catch (_) { db = null; }
+  if (!db) { $('subsMsg').textContent = 'حفظ الملفات يشتغل من claude.ai بعد تسجيل الدخول.'; return; }
+  const t = setTimeout(() => { $('subsMsg').textContent = 'ما قدرنا نوصل للملفات المحفوظة للحين.'; }, 10000);
+  db.collection('subs').orderBy('at', 'desc').limit(100).onSnapshot((snap) => {
+    if (!snap.metadata?.fromCache) clearTimeout(t);
+    renderSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  }, () => { clearTimeout(t); $('subsMsg').textContent = 'ما قدرنا نقرأ الملفات المحفوظة.'; });
+})();
+
+async function renderSubs(list) {
+  const box = $('subs'); box.textContent = '';
+  if (!list.length) { box.append(el('p', 'empty', 'ما فيه ملفات للحين. ارفع أول مذكرة من فوق.')); return; }
+  let names = {};
+  try { const ids = [...new Set(list.map((s) => s.by).filter(Boolean))]; if (ids.length && user?.profiles) names = await user.profiles(ids); } catch (_) {}
+  list.forEach((s) => {
+    const row = el('div', 'sub');
+    const open = el('button', 'open', s.title || 'ملف'); open.type = 'button';
+    open.onclick = () => { current = s; showReport(s); $('rep').scrollIntoView({ behavior: 'smooth' }); };
+    row.append(open, el('span', 'st st-' + s.status, STATUS[s.status] || s.status));
+    const who = (s.by && names[s.by]?.name) || '';
+    row.append(el('small', null, partName(s.memo, s.part) + ' · ' + s.pages + ' صفحة · ' + new Date(s.at).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (who ? ' · ' + who : '')));
+    box.append(row);
+  });
+}
+const partName = (slug, n) => { const m = G?.memos.find((x) => x.slug === slug); const p = m?.parts.find((x) => x.n === n); return m ? m.title + ' · ' + ['', 'الأول', 'الثاني', 'الثالث'][n] + (p ? ' «' + p.verb + '»' : '') : ''; };
+
+// ---------- the check ----------
+const STEPS = ['قراءة الملف', 'الفحص الآلي', 'قراءة الصفحات', 'الحكم على الجزء كامل', 'حفظ التقرير'];
+function setStep(i, sub) {
+  const ol = $('steps'); if (!ol.children.length) STEPS.forEach((t, k) => { const li = el('li'); li.append(el('b', null, String(k + 1)), el('span', null, t), el('small')); ol.append(li); });
+  [...ol.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'on' : ''; if (k === i && sub != null) li.lastChild.textContent = sub; });
+}
+const progress = (x) => { $('barI').style.width = Math.round(x * 100) + '%'; };
+
+$('stop').onclick = () => ctl?.abort();
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault(); if ($('go').disabled) return;
+  const [slug, n] = $('part').value.split(':'); const partN = +n;
+  const memo = G.memos.find((m) => m.slug === slug), part = memo.parts.find((p) => p.n === partN);
+  const prev = memo.parts.find((p) => p.n === partN - 1) || null, level = G.levels.find((l) => l.id === memo.level);
+  ctl = new AbortController();
+  $('go').disabled = true; $('stop').hidden = false; $('err').hidden = true; $('rep').hidden = true; $('run').hidden = false;
+  $('steps').textContent = ''; $('runTitle').textContent = 'جاري فحص «' + ($('title').value || pdfFile.name) + '»';
+  $('run').scrollIntoView({ behavior: 'smooth' });
+  try {
+    // 1) read
+    setStep(0, ''); progress(.02);
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await pdfFile.arrayBuffer()) }).promise;
+    const meta = (await doc.getMetadata().catch(() => ({}))).info || {};
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 });
+      const tc = await pg.getTextContent();
+      const text = tc.items.map((t) => t.str + (t.hasEOL ? '\n' : ' ')).join('').normalize('NFKC').replace(/[ \t]+/g, ' ').trim();
+      const scale = 1000 / vp.width, v2 = pg.getViewport({ scale });
+      const cv = document.createElement('canvas'); cv.width = v2.width; cv.height = v2.height;
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: v2 }).promise;
+      const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', .82));
+      pages.push({ n: i, w: Math.round(vp.width), h: Math.round(vp.height), text, blob });
+      setStep(0, i + ' من ' + doc.numPages); progress(.02 + .1 * i / doc.numPages);
+    }
+    // 2) script checks
+    setStep(1, ''); const auto = scriptChecks(pages, meta, part); progress(.15);
+    // 3) page reading in chunks
+    const lim = await sample.limits().catch(() => null);
+    if (!lim?.images) throw { code: 'images_unavailable' };
+    const size = Math.max(1, Math.min(4, lim.images.maxCount));
+    const chunks = []; for (let i = 0; i < pages.length; i += size) chunks.push(pages.slice(i, i + size));
+    const ctx = context(memo, part, prev, level);
+    const found = [], notes = [];
+    let done = 0;
+    const runChunk = async (ch) => {
+      const r = await sample.json(chunkPrompt(ctx, ch, pages.length), { images: ch.map((p) => p.blob), modelTier: 'complex', signal: ctl.signal });
+      (r?.findings || []).forEach((f) => found.push(f)); (r?.pages || []).forEach((p) => notes.push(p));
+      done++; setStep(2, done + ' من ' + chunks.length + ' مجموعات'); progress(.15 + .65 * done / chunks.length);
+    };
+    setStep(2, '0 من ' + chunks.length + ' مجموعات');
+    for (let i = 0; i < chunks.length; i += 2) await Promise.all(chunks.slice(i, i + 2).map(runChunk));
+    // 4) whole-part judgment
+    setStep(3, ''); notes.sort((a, b) => a.page - b.page);
+    const fin = await sample.json(finalPrompt(ctx, auto, found, notes, pages.length), { modelTier: 'complex', signal: ctl.signal });
+    progress(.95);
+    const report = buildReport(auto, fin, found);
+    const rec = { title: $('title').value || pdfFile.name, file: pdfFile.name, memo: slug, part: partN, pages: pages.length, guidelines: G.version,
+      at: Date.now(), status: report.verdict === 'approved' ? 'ai_ok' : 'needs_work', report };
+    // 5) save
+    setStep(4, '');
+    try { if (user?.id) rec.by = await user.id(); } catch (_) {}
+    if (db) { try { const ref = db.collection('subs').doc(); await ref.set(rec); rec.id = ref.id; } catch (_) { rec.unsaved = true; } }
+    setStep(5); progress(1);
+    current = rec; showReport(rec); $('rep').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    $('err').hidden = false;
+    $('err').textContent = ({ cancelled: 'أوقفت الفحص.', not_granted: 'ما سمحت للصفحة تستخدم Claude، فما نقدر نفحص.', rate_limited: 'وصلت حد الاستخدام في Claude للحين. جرّب بعد شوي.',
+      images_unavailable: 'هذي النسخة من الصفحة ما تقدر ترسل صور الصفحات لـ Claude. افتحها من claude.ai في المتصفح.', invalid_json: 'Claude رد برد ما قدرنا نقراه. جرّب مرة ثانية.',
+      sampling_disabled: 'استخدام Claude من الصفحات مقفل في حسابك.' })[e?.code] || ('صار خطأ أثناء الفحص' + (e?.message ? ': ' + e.message : '.'));
+  } finally { $('stop').hidden = true; ready(); ctl = null; }
+});
+
+function scriptChecks(pages, meta, part) {
+  const out = [], hit = (rule, page, quote, problem, fix) => out.push({ rule, page, quote, problem, fix, by: 'script' });
+  let author = String(meta.Author || '').trim();
+  if (author.startsWith('\u00FE\u00FF')) { const b = author.slice(2); author = ''; for (let i = 0; i + 1 < b.length; i += 2) author += String.fromCharCode((b.charCodeAt(i) << 8) | b.charCodeAt(i + 1)); author = author.trim(); }
+  if (author !== 'فريق أكاديمية رمـز') hit('ID-05', 0, '', 'خانة الكاتب في خصائص الـPDF: «' + (author || 'فاضية') + '».', 'اكتب فيها «فريق أكاديمية رمـز».');
+  const notA4 = pages.filter((p) => Math.abs(p.w - 595) > 3 || Math.abs(p.h - 842) > 3).map((p) => p.n);
+  if (notA4.length) hit('ID-10', notA4[0], '', 'صفحات مو بمقاس A4: ' + notA4.join('، ') + '.', 'اجعل كل الصفحات A4.');
+  const snip = (t, i) => t.slice(Math.max(0, i - 30), i + 30).replace(/\s+/g, ' ');
+  pages.forEach((p) => {
+    for (const m of p.text.matchAll(/[—–]/g)) hit('AI-01', p.n, snip(p.text, m.index), 'شرطة طويلة في النص.', 'استخدم الفاصلة أو النقطة أو النقطتين.');
+    for (const m of p.text.matchAll(/[\u{1F300}-\u{1FAFF}\u2600-\u26FF\u2B50]/gu)) hit('AI-04', p.n, snip(p.text, m.index), 'رمز تعبيري (إيموجي).', 'احذفه.');
+    if (/[٠-٩]/.test(p.text)) hit('ID-10', p.n, '', 'أرقام هندية (٠ ١ ٢).', 'اكتبها 0 1 2 مثل الجزء الأول.');
+    (RULES['ID-04'].patterns || []).forEach((w) => { if (p.text.includes(w)) hit('ID-04', p.n, w, 'الاسم مكتوب غلط.', 'اكتب «أكاديمية رمـز» بالكشيدة، و«رمـز أتمتة الأعمال».'); });
+    (RULES['LG-10'].patterns || []).forEach((w) => { if (p.text.includes(w.trim())) hit('LG-10', p.n, w.trim(), 'المحتوى اسمه «مذكرات».', 'استبدلها بـ«مذكرة».'); });
+  });
+  if (part.practiceUrl && !pages.some((p) => p.text.replace(/\s/g, '').includes(part.practiceUrl))) hit('ST-03', 0, '', 'رابط التطبيق العملي «' + part.practiceUrl + '» ما لقيناه في النص.', 'اكتب الرابط في صفحة التطبيق العملي المقفلة.');
+  return out;
+}
+
+function context(memo, part, prev, level) {
+  const rules = G.categories.map((c) => '## ' + c.id + ' ' + c.name + '\n' + c.rules.map((r) => '- ' + r.id + ' [' + SEV[r.severity] + '] ' + r.title + ': ' + r.rule).join('\n')).join('\n\n');
+  const p = (x) => x ? JSON.stringify({ n: x.n, verb: x.verb, chapter: x.chapter, topics: x.topics, keys: x.keys, keyPages: x.keyPages, practiceUrl: x.practiceUrl, tools: x.tools, terms: x.terms, glossary: x.glossary, mainExample: x.mainExample }) : 'لا يوجد (هذا أول جزء)';
+  return `أنت مراجع محتوى في «أكاديمية رمـز». تفحص مذكرة تعليمية على دليل الكتابة الرسمي (الإصدار ${G.version}).
+الجمهور: ${G.audience}
+المذكرة: «${memo.title}» · مستواها: ${level.name}. حدود المستوى: مصطلحان جديدان في الصفحة كحد أقصى (${level.maxNewTermsPerPageComparison} في صفحة مقارنة)، و${level.maxNewTermsPerPart} في الجزء، ومتوسط الجملة ${level.avgSentenceWords} كلمة، وأطول جملة ${level.maxSentenceWords}. ${level.assumes}
+الجزء المفحوص (المسجّل في الدليل): ${p(part)}
+الجزء السابق (المنشور، للتحقق من الربط وأرقام الصفحات): ${p(prev)}
+قرارات المالك: ${G.decisions.map((d) => d.q + ': ' + d.a).join(' | ')}
+ألوان الهوية: ${JSON.stringify(RULES['ID-02'].palette)}. الخط: Alan Sans فقط.
+
+دليل الكتابة (كل بند: رقمه [درجته] عنوانه: القاعدة):
+${rules}`;
+}
+
+function chunkPrompt(ctx, ch, total) {
+  return `${ctx}
+
+المهمة الآن: هذه الصور هي الصفحات ${ch.map((p) => p.n).join('، ')} من ${total} (بالترتيب نفسه). ومعها النص المستخرج من الـPDF، وقد يكون ترتيب الكلمات العربية فيه مخربطًا، فاعتمد على الصورة في القراءة واستخدم النص للتأكد فقط.
+${ch.map((p) => `--- نص الصفحة ${p.n} ---\n${p.text.slice(0, 4000)}`).join('\n')}
+
+افحص كل صفحة على كل بنود الدليل التي تظهر فيها (الهوية والألوان والخط والشعار، المخططات ورموزها، اللغة والقواعد والإملاء، المصطلحات وتعريفها، العبارات الآلية، الأمثلة، الأرقام والحسابات، الإحالات). كن دقيقًا ومنصفًا: لا تذكر إلا مخالفة واضحة تقدر تقتبسها من الصفحة. لا تكرر نفس المخالفة لكل صفحة.
+اكتب بعربية بسيطة وقصيرة.
+أرجع JSON فقط بهذا الشكل:
+{"findings":[{"rule":"رقم البند مثل LG-03","page":رقم,"quote":"النص كما في الصفحة (قصير)","problem":"المشكلة في جملة","fix":"الإصلاح الجاهز في جملة"}],
+ "pages":[{"page":رقم,"role":"وظيفة الصفحة (غلاف، أين أنت الآن، تذكّر، افتتاحية الفصل، موضوع NN، حصيلة، تطبيق عملي مقفل، ورقة عمل، اختبر فهمك، مفتاح الإجابات، تمهيد للجزء التالي، غلاف خلفي، أخرى)","title":"العنوان","topic":"اسم الموضوع إن وجد","key":"حرف المفتاح في أسفل الصفحة إن وجد","terms":["المصطلحات الجديدة المعرّفة في بطاقة مفهوم"],"terms_undefined":["مصطلحات تقنية جديدة استُخدمت بلا تعريف"],"refs":["إحالات مثل: الجزء الأول صفحة 9، أو صفحة 22"],"names":["أسماء الحالات أو الأدوات كما كُتبت"],"numbers":["أرقام المثال والحسابات"],"summary":"سطر واحد عن محتوى الصفحة"}]}`;
+}
+
+function finalPrompt(ctx, auto, found, notes, total) {
+  return `${ctx}
+
+المهمة الآن: الحكم على الجزء كاملًا (${total} صفحة). عندك ملخص كل صفحة، والمخالفات التي وُجدت صفحة صفحة، ونتائج الفحص الآلي.
+ملخص الصفحات:
+${JSON.stringify(notes)}
+المخالفات صفحة صفحة:
+${JSON.stringify(found)}
+الفحص الآلي:
+${JSON.stringify(auto)}
+
+افحص الآن البنود التي تحتاج رؤية الجزء كله: ترتيب الأقسام (ST-01)، خمسة مواضيع بأسماء متطابقة (ST-02)، حروف المفاتيح وصفحاتها والكلمة (ST-03)، الحصيلة والتطبيق والتمهيد (ST-04 إلى ST-06)، الربط بالجزء السابق وأرقام صفحاته (LK)، المثال الرئيسي (EX)، اسم واحد للشيء الواحد والأرقام المتطابقة والإحالات (CN)، التمارين وإجاباتها (EV)، وعدد المصطلحات في الجزء والتدرج (LG-04، LV).
+ثم راجع قائمة المخالفات: احذف المكرر، واحذف ما لا يخالف الدليل فعلًا.
+اكتب بعربية بسيطة وقصيرة.
+أرجع JSON فقط:
+{"findings":[{"rule":"...","page":رقم أو 0 إذا كانت على الجزء كله,"quote":"...","problem":"...","fix":"..."}],
+ "passes":["حتى 12 نقطة قصيرة عن أهم ما جاء مطابقًا، مع الأرقام والصفحات"],
+ "summary":"جملتان: الحكم العام وأهم ما يحتاج إصلاح"}`;
+}
+
+function buildReport(auto, fin, found) {
+  const keep = (f) => f && RULES[f.rule];
+  const all = [...auto, ...((fin?.findings) || found)].filter(keep).map((f) => ({ rule: f.rule, title: RULES[f.rule].title, severity: RULES[f.rule].severity,
+    page: +f.page || 0, quote: String(f.quote || '').slice(0, 300), problem: String(f.problem || '').slice(0, 400), fix: String(f.fix || '').slice(0, 400), by: f.by || 'ai' }));
+  const seen = new Set(), findings = all.filter((f) => { const k = f.rule + '|' + f.page + '|' + f.quote; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 80);
+  const counts = { block: 0, major: 0, minor: 0 }; findings.forEach((f) => counts[f.severity]++);
+  const verdict = counts.block || counts.major ? 'needs_work' : 'approved';
+  return { verdict, counts, findings, passes: (fin?.passes || []).map(String).slice(0, 14), summary: String(fin?.summary || '').slice(0, 600) };
+}
+
+// ---------- the report ----------
+function showReport(s) {
+  const r = s.report || {}; $('rep').hidden = false;
+  $('repKick').textContent = partName(s.memo, s.part) + ' · ' + s.pages + ' صفحة · الدليل ' + s.guidelines;
+  $('repTitle').textContent = s.title;
+  const v = $('verdict'); v.textContent = '';
+  const h = el('h3'); const ok = r.verdict === 'approved';
+  h.append(document.createTextNode(ok ? 'مطابق للدليل ' : 'يحتاج تعديل '), el('em', null, ok ? 'جاهز لاعتماد المالك' : (r.counts?.block ? r.counts.block + ' مانع' : r.counts?.major + ' مهم')));
+  v.append(h, el('p', null, r.summary || ''));
+  const c = el('div', 'counts'); [['block', 'مانع'], ['major', 'مهم'], ['minor', 'تحسين']].forEach(([k, t]) => { const sp = el('span'); sp.append(el('b', null, String(r.counts?.[k] || 0)), document.createTextNode(' ' + t)); c.append(sp); });
+  const st = el('span', 'st st-' + s.status, STATUS[s.status] || ''); c.append(st);
+  if (s.unsaved) c.append(el('span', null, 'ما انحفظ (ما فيه اتصال بالحفظ)'));
+  v.append(c);
+  $('ownerActs').hidden = !(canEdit && db && s.id);
+  const g = $('groups'); g.textContent = '';
+  ['block', 'major', 'minor'].forEach((sev) => {
+    const fs = (r.findings || []).filter((f) => f.severity === sev).sort((a, b) => a.page - b.page);
+    if (!fs.length) return;
+    g.append(el('h3', null, SEV[sev] + ' (' + fs.length + ')')); g.lastChild.style.cssText = 'margin-top:26px;font-size:22px';
+    const list = el('div', 'list');
+    fs.forEach((f) => {
+      const box = el('div', 'f'), hd = el('div', 'hd');
+      hd.append(el('b', null, f.page ? 'ص' + f.page : 'الجزء كله'), el('h4', null, f.title), el('span', 'chip s-' + f.severity, f.rule));
+      box.append(hd);
+      if (f.quote) box.append(el('q', null, f.quote));
+      if (f.problem) box.append(el('p', null, f.problem));
+      if (f.fix) box.append(el('p', 'fix', f.fix));
+      list.append(box);
+    });
+    g.append(list);
+  });
+  const ps = $('passes'); ps.textContent = ''; (r.passes || []).forEach((t) => ps.append(el('li', null, t)));
+  $('passBox').hidden = !(r.passes || []).length;
+}
+const setStatus = async (status) => { if (!current?.id || !db) return; try { await db.collection('subs').doc(current.id).update({ status }); current.status = status; showReport(current); } catch (_) {} };
+$('approve').onclick = () => setStatus('approved');
+$('return').onclick = () => setStatus('returned');
+}
+</script>
