@@ -5,7 +5,7 @@
   "scripts": {
     "check": "node tools/check-site.js",
     "pdf": "node tools/build-pdf.js",
-    "pdf:2": "RAMZ_PART=2 node tools/build-pdf.js",
+    "pdf:2": "cd tools/part-2 && python3 build.py && node render.js && python3 set_meta.py part2.pdf && cp part2.pdf ../../site/memos/automation-from-zero/part-2/automation-from-zero-part-2.pdf",
     "share-card": "node tools/share-card.js",
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",

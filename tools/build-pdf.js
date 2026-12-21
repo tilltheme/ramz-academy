@@ -1,5 +1,5 @@
 // RAMZ ACADEMY — the memo as a book: check every sheet, print the PDF, and screenshot the flip-book.
-// Usage: npm run pdf  (part one)  ·  npm run pdf:2  (part two: RAMZ_PART=2)  ·  optional first argument: the out dir
+// Usage: npm run pdf  (part one)  ·  part two has its own source: tools/part-2 (npm run pdf:2)  ·  optional first argument: the out dir
 // Fails if a glyph is not Alan Sans, an image does not load, or any sheet's content overflows its page.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
