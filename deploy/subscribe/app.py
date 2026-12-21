@@ -23,10 +23,17 @@ make new owners or lock the owners out. Passwords: PBKDF2-SHA256 (600,000 rounds
 Too many wrong passwords from one address or for one name → a 15-minute pause. Sessions: an HttpOnly, SameSite=Strict
 cookie for 7 days; signing out, a new password or removal ends them.
 
+Content platform («المحتوى», 21 Dec 2026): a third role, «writer» (كاتب محتوى), sees only this section: upload a memo PDF,
+check it against the academy's writing guidelines (guidelines.json beside this file), see the report. The browser reads the
+PDF and draws its pages (pdf.js, vendor/); this app only relays each request to Claude with the API key kept on the server
+(systemd credential «anthropic-key», or --api-key-file), then stores the report. Owners see every report and approve or send
+back; writers see their own. Members (the signup list) don't see it. Raw HTTP to the Messages API (urllib): this service is
+standard library only, by design, on a server it shares with Ramz.
+
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
-import argparse, csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, sys, threading, time, unicodedata
+import argparse, csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, sys, threading, time, unicodedata, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,6 +54,18 @@ FAILS = {'ip': (10, 900), 'name': (20, 900), 'code': (10, 900)}   # wrong tries 
 USER_RE = re.compile(r'[a-z0-9._-]{3,32}')
 CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'                     # no 0/O, 1/I/L: easy to read and type
 SERVER = 'الخادم'                                               # who did it, when it was done on the server
+
+ROLES = ('owner', 'member', 'writer')
+CONTENT_ROLES = ('owner', 'writer')                             # who sees «المحتوى»
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTENT_MAX_BODY = 12 * 1024 * 1024                             # a check: the rules, a prompt and up to 5 page images
+API_URL = os.environ.get('ACADEMY_API_URL', 'https://api.anthropic.com/v1/messages')
+API_VERSION = '2026-10-21'
+MODEL = 'claude-opus-5-5'
+ASK_RATE = (120, 3600)                                          # Claude calls per person per hour (a 24-page check ≈ 8)
+ASK_AT_ONCE = threading.Semaphore(3)                            # at most 3 calls in flight: the service has little memory
+STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 'vendor/pdf.worker.min.js'}
+STATUSES = ('needs_work', 'ai_ok', 'approved', 'returned')
 
 ARABIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
 
@@ -88,6 +107,11 @@ def norm_code(raw):
     return s if len(s) == 20 and all(c in CODE_ABC for c in s) else None
 
 
+def norm_text(raw, n):
+    s = re.sub(r'\s+', ' ', raw.strip()) if isinstance(raw, str) else ''
+    return s[:n]
+
+
 def sha(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
@@ -117,8 +141,17 @@ def db_open(path):
     # who did what on the admin page (deletions keep only a masked number, so the person is really gone)
     con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     # the team: who can sign in, their one-time links (only a hash of the code is kept), and open sessions (hashed too)
-    con.execute('''CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('owner','member')),
-        pw TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT)''')
+    users_sql = '''CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('owner','member','writer')),
+        pw TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT)'''
+    old = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+    if old and "'writer'" not in old[0]:          # before the writer role: rebuild the table with the wider check, same rows
+        con.executescript('BEGIN; ' + users_sql.replace('users (', 'users_new (', 1) + '; INSERT INTO users_new SELECT * FROM users; '
+                          'DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT;')
+    con.execute(users_sql)
+    # the content platform: one row per check, with its report (JSON)
+    con.execute('''CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, title TEXT NOT NULL, memo TEXT NOT NULL, part INTEGER NOT NULL,
+        pages INTEGER NOT NULL, file TEXT, by TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL, guidelines TEXT, report TEXT NOT NULL,
+        reviewed_by TEXT, reviewed_at TEXT)''')
     con.execute('''CREATE TABLE IF NOT EXISTS links (code_hash TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
         kind TEXT NOT NULL CHECK (kind IN ('invite','reset')), created_at TEXT NOT NULL, created_by TEXT, expires_at TEXT NOT NULL)''')
     con.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)')
@@ -209,12 +242,75 @@ def load_token(path):
     return None
 
 
+def load_api_key(path=None):
+    for p in filter(None, [path, os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'anthropic-key') if os.environ.get('CREDENTIALS_DIRECTORY') else None]):
+        try:
+            k = open(p, encoding='utf-8').read().strip()
+            if k.startswith('sk-ant-'):
+                return k
+        except OSError:
+            pass
+    return None
+
+
+class AskError(Exception):
+    pass
+
+
+def ask_claude(key, context, prompt, images):
+    """one check step: the rules (cached across the steps of one check), the page images, then the step's own instructions"""
+    content = [{'type': 'text', 'text': context, 'cache_control': {'type': 'ephemeral'}}]
+    content += [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': b}} for b in images]
+    content.append({'type': 'text', 'text': prompt})
+    body = {'model': MODEL, 'max_tokens': 16000, 'output_config': {'effort': 'high'},
+            'fallbacks': 'default',                   # a safety decline is retried on the fallback model in the same call
+            'messages': [{'role': 'user', 'content': content}]}
+    req = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method='POST', headers={
+        'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION,
+        'anthropic-beta': 'server-side-fallback-2026-07-01'})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = ''
+        try:
+            detail = json.loads(e.read()).get('error', {}).get('message', '')[:300]
+        except Exception:
+            pass
+        print(f'claude api {e.code}: {detail}', file=sys.stderr, flush=True)
+        raise AskError({401: 'bad_key', 403: 'bad_key', 413: 'too_big', 429: 'busy', 529: 'busy'}.get(e.code, 'busy' if e.code >= 500 else 'api'))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        print(f'claude api unreachable: {e}', file=sys.stderr, flush=True)
+        raise AskError('unreachable')
+    stop = res.get('stop_reason')
+    if stop == 'refusal':
+        raise AskError('refusal')
+    if stop == 'max_tokens':
+        raise AskError('too_long')
+    return ''.join(b.get('text', '') for b in res.get('content', []) if b.get('type') == 'text')
+
+
+def sub_row(r, full=False):
+    keys = ('id', 'title', 'memo', 'part', 'pages', 'file', 'by', 'at', 'status', 'guidelines', 'report', 'reviewed_by', 'reviewed_at')
+    d = dict(zip(keys, r))
+    rep = json.loads(d['report'] or '{}')
+    d['counts'], d['verdict'] = rep.get('counts', {}), rep.get('verdict')
+    if full:
+        d['report'] = rep
+    else:
+        d.pop('report')
+    return d
+
+
+SUB_COLS = 'id,title,memo,part,pages,file,by,at,status,guidelines,report,reviewed_by,reviewed_at'
+
+
 class Limiter:
-    def __init__(self):
-        self.hits, self.lock = {}, threading.Lock()
+    def __init__(self, rate=RATE):
+        self.hits, self.lock, self.rate = {}, threading.Lock(), rate
 
     def allow(self, key):
-        n, window = RATE
+        n, window = self.rate
         now = time.monotonic()
         with self.lock:
             hits = [t for t in self.hits.get(key, []) if now - t < window]
@@ -247,8 +343,8 @@ class Fails:
             self.d.setdefault((kind, key), []).append(time.monotonic())
 
 
-def make_handler(db_path, token):
-    limiter, fails, lock = Limiter(), Fails(), threading.Lock()
+def make_handler(db_path, token, api_key_file=None):
+    limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
     dummy = hash_pw(secrets.token_hex(8))          # a wrong name costs the same time as a wrong password
 
     class H(BaseHTTPRequestHandler):
@@ -315,12 +411,12 @@ def make_handler(db_path, token):
             con.commit()
             return self.cookie(t, SESSION_DAYS * 86400)
 
-        def body_json(self):
+        def body_json(self, limit=MAX_BODY):
             if not self.headers.get('Content-Type', '').startswith('application/json'):
                 return None
             try:
                 size = int(self.headers.get('Content-Length') or 0)
-                if size <= 0 or size > MAX_BODY:
+                if size <= 0 or size > limit:
                     return None
                 body = json.loads(self.rfile.read(size))
                 return body if isinstance(body, dict) else None
@@ -331,8 +427,16 @@ def make_handler(db_path, token):
             path = self.path.split('?')[0]
             if path == '/api/health':
                 return self.reply(200, {'ok': True})
-            if path not in ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team') or not self.admin_ok():
+            gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me',
+                    '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines')
+            if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
+            if path in STATIC:                                       # pdf.js, for reading the PDF in the browser
+                try:
+                    data = open(os.path.join(HERE, STATIC[path]), 'rb').read()
+                except OSError:
+                    return self.reply(404, {'ok': False})
+                return self.send(200, data, 'text/javascript; charset=utf-8')
             if path in ('/admin', '/admin/'):
                 return self.send(200, ADMIN_HTML.encode(), 'text/html; charset=utf-8',
                                  [('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"),
@@ -342,6 +446,26 @@ def make_handler(db_path, token):
                 me = self.me(con)
                 if not me:
                     return self.reply(401, {'ok': False, 'error': 'login'})
+                if path == '/api/admin/me':
+                    return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file))})
+                if path.startswith('/api/admin/content'):
+                    if me['role'] not in CONTENT_ROLES:
+                        return self.reply(403, {'ok': False, 'error': 'role'})
+                    if path == '/api/admin/content/guidelines':
+                        try:
+                            return self.send(200, open(os.path.join(HERE, 'guidelines.json'), 'rb').read(), 'application/json; charset=utf-8')
+                        except OSError:
+                            return self.reply(404, {'ok': False, 'error': 'guidelines'})
+                    mine = '' if me['role'] == 'owner' else ' WHERE by=?'
+                    args = () if me['role'] == 'owner' else (me['name'],)
+                    if path == '/api/admin/content':
+                        rows = [sub_row(r) for r in con.execute(f'SELECT {SUB_COLS} FROM submissions{mine} ORDER BY at DESC LIMIT 200', args)]
+                        return self.reply(200, {'ok': True, 'rows': rows})
+                    sid = (self.path.split('id=')[1].split('&')[0] if 'id=' in self.path else '')[:32]
+                    r = con.execute(f'SELECT {SUB_COLS} FROM submissions WHERE id=?' + (' AND by=?' if mine else ''), (sid,) + args).fetchone()
+                    return self.reply(200, {'ok': True, 'item': sub_row(r, True)}) if r else self.reply(404, {'ok': False})
+                if me['role'] == 'writer':                           # the signup list and the team are not for writers
+                    return self.reply(403, {'ok': False, 'error': 'role'})
                 if path == '/api/admin/list':
                     total, week, per = stats(con)
                     recent = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 15')]
@@ -365,9 +489,11 @@ def make_handler(db_path, token):
                     return self.reply(404, {'ok': False})
                 if not self.origin_ok(required=True):      # the admin page itself only: no other site can post with a session
                     return self.reply(403, {'ok': False})
-                body = self.body_json()
+                body = self.body_json(CONTENT_MAX_BODY if path.startswith('/api/admin/content/') else MAX_BODY)
                 if body is None:
                     return self.reply(400, {'ok': False, 'error': 'bad_request'})
+                if path == '/api/admin/content/ask':                # minutes long: the database lock is not held while Claude reads
+                    return self.content_ask(body)
                 with lock:
                     con = db_open(db_path)
                     try:
@@ -416,6 +542,72 @@ def make_handler(db_path, token):
                 finally:
                     con.close()
             self.reply(200, {'ok': True, 'status': 'updated' if old else 'new'})
+
+        def content_ask(self, body):
+            with lock:
+                con = db_open(db_path)
+                try:
+                    me = self.me(con)
+                finally:
+                    con.close()
+            if not me:
+                return self.reply(401, {'ok': False, 'error': 'login'})
+            if me['role'] not in CONTENT_ROLES:
+                return self.reply(403, {'ok': False, 'error': 'role'})
+            key = load_api_key(api_key_file)
+            if not key:
+                return self.reply(503, {'ok': False, 'error': 'no_key'})
+            ctx, prompt, images = body.get('context'), body.get('prompt'), body.get('images') or []
+            if not (isinstance(ctx, str) and isinstance(prompt, str) and 0 < len(ctx) < 200_000 and 0 < len(prompt) < 200_000
+                    and isinstance(images, list) and len(images) <= 5
+                    and all(isinstance(b, str) and 0 < len(b) < 3_000_000 and re.fullmatch(r'[A-Za-z0-9+/=]+', b) for b in images)):
+                return self.reply(400, {'ok': False, 'error': 'bad_request'})
+            if not asks.allow(me['name']):
+                return self.reply(429, {'ok': False, 'error': 'too_many'})
+            with ASK_AT_ONCE:
+                try:
+                    return self.reply(200, {'ok': True, 'text': ask_claude(key, ctx, prompt, images)})
+                except AskError as e:
+                    return self.reply(502, {'ok': False, 'error': str(e)})
+
+        def content_post(self, act, body, con, me):
+            if me['role'] not in CONTENT_ROLES:
+                return self.reply(403, {'ok': False, 'error': 'role'})
+            if act == 'content/save':
+                try:
+                    memo, part, pages = str(body['memo'])[:80], int(body['part']), int(body['pages'])
+                    title, file = norm_text(body.get('title'), 120) or 'مذكرة', norm_text(body.get('file'), 160)
+                    report = body['report']
+                    assert isinstance(report, dict) and 1 <= part <= 9 and 1 <= pages <= 600
+                    rep_s = json.dumps(report, ensure_ascii=False)
+                    assert len(rep_s) < 600_000
+                except (KeyError, ValueError, TypeError, AssertionError):
+                    return self.reply(400, {'ok': False, 'error': 'bad_request'})
+                sid = secrets.token_hex(8)
+                status = 'ai_ok' if report.get('verdict') == 'approved' else 'needs_work'
+                con.execute(f'INSERT INTO submissions ({SUB_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (sid, title, memo, part, pages, file, me['name'], now_s(), status, str(body.get('guidelines') or '')[:20], rep_s, None, None))
+                con.commit()
+                log(con, me['name'], 'content-check', title)
+                return self.reply(200, {'ok': True, 'id': sid, 'status': status})
+            sid = str(body.get('id') or '')[:32]
+            r = con.execute('SELECT by,title FROM submissions WHERE id=?', (sid,)).fetchone()
+            if not r or (me['role'] != 'owner' and r[0] != me['name']):
+                return self.reply(404, {'ok': False})
+            if act == 'content/status':
+                st = body.get('status')
+                if me['role'] != 'owner' or st not in ('approved', 'returned'):
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                con.execute('UPDATE submissions SET status=?, reviewed_by=?, reviewed_at=? WHERE id=?', (st, me['name'], now_s(), sid))
+                con.commit()
+                log(con, me['name'], 'content-' + st, r[1])
+                return self.reply(200, {'ok': True, 'status': st})
+            if act == 'content/delete':
+                con.execute('DELETE FROM submissions WHERE id=?', (sid,))
+                con.commit()
+                log(con, me['name'], 'content-delete', r[1])
+                return self.reply(200, {'ok': True})
+            return self.reply(404, {'ok': False})
 
         def admin_post(self, act, body, con):
             ip = self.ip()
@@ -472,6 +664,10 @@ def make_handler(db_path, token):
             me = self.me(con)
             if not me:
                 return self.reply(401, {'ok': False, 'error': 'login'})
+            if act.startswith('content/'):
+                return self.content_post(act, body, con, me)
+            if me['role'] == 'writer' and act != 'password':          # writers: their password, and the content section only
+                return self.reply(403, {'ok': False, 'error': 'role'})
             if act == 'remove':
                 phone = norm_phone(body.get('phone'))
                 if not phone:
@@ -504,7 +700,7 @@ def make_handler(db_path, token):
                 return self.reply(400, {'ok': False, 'error': 'name'})
             target = con.execute('SELECT role FROM users WHERE name=?', (name,)).fetchone()
             if act == 'invite':
-                role = body.get('role') if body.get('role') in ('owner', 'member') else None
+                role = body.get('role') if body.get('role') in ROLES else None
                 if not role:
                     return self.reply(400, {'ok': False, 'error': 'role'})
                 if target:
@@ -604,10 +800,34 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .newlink p{font-size:13px;font-weight:600;color:rgba(242,239,232,.62)}.newlink .ra .btn.line{color:var(--paper);box-shadow:inset 0 0 0 2px rgba(242,239,232,.14)}
 details.acct{margin-top:28px;background:var(--sand);border-radius:24px;padding:4px 16px}details.acct summary{cursor:pointer;font-size:17px;font-weight:800;min-height:48px;display:flex;align-items:center}
 details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+/* tabs and the content platform */
+.tabs{display:flex;gap:6px;margin-top:18px;border-bottom:2px solid var(--line)}.tabs button{background:none;border:0;cursor:pointer;font-size:16px;font-weight:800;color:var(--muted);padding:10px 14px 12px;min-height:44px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--signal)}
+.cup{margin-top:22px;background:var(--ink);color:var(--paper);border-radius:28px;padding:20px 18px;display:grid;gap:12px}
+.cup h2{font-size:22px;font-weight:800}.cup h2 .hl{color:var(--signal)}.cup p{font-size:14px;font-weight:600;color:rgba(242,239,232,.62)}
+.cup>*,.two>*{min-width:0}.cup select,.cup input.f{width:100%}
+.cup label.l{display:grid;gap:6px;font-size:14px;font-weight:800;color:rgba(242,239,232,.62)}.cup select,.cup input.f{min-height:48px;border-radius:16px;border:0;padding:10px 14px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+.drop{border:2px dashed rgba(242,239,232,.28);border-radius:20px;padding:18px;text-align:center;cursor:pointer;font-weight:800}.drop.has{border-color:var(--signal)}.drop small{display:block;font-weight:600;color:rgba(242,239,232,.62)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.steps{list-style:none;display:grid;gap:6px;margin-top:14px}.steps li{display:flex;gap:10px;align-items:center;background:#fff;border-radius:16px;padding:8px 14px;box-shadow:inset 0 0 0 1px var(--line);font-weight:700}
+.steps li b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--sand);font-size:13px}.steps li.on b{background:var(--signal)}.steps li.done b{background:var(--ink);color:var(--signal)}
+.steps li span{flex:1}.steps li small{color:var(--muted);font-size:13px}
+.bar{height:8px;border-radius:999px;background:var(--sand);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:var(--signal);transition:width .4s}
+.verdict{margin-top:16px;background:var(--ink);color:var(--paper);border-radius:26px;padding:18px}.verdict h3{font-size:22px;font-weight:800}.verdict h3 em{font-style:normal;color:var(--signal)}.verdict p{color:rgba(242,239,232,.62);font-size:15px;margin-top:6px}
+.cnt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cnt span{background:var(--ink-3);border-radius:999px;padding:3px 12px 5px;font-size:13px;font-weight:800}.cnt b{color:var(--signal)}
+.fd{background:#fff;border-radius:20px;padding:12px 16px 14px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}.fd .hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.fd .pg{color:var(--signal);font-weight:900;font-size:14px}.fd h4{font-size:16px;font-weight:800}.fd q{display:block;background:var(--sand);border-radius:12px;padding:4px 12px 6px;margin-top:6px;quotes:none;font-size:15px}
+.fd p{font-size:15px;margin-top:6px;color:#3B3A36}.fd .fx{font-weight:700;color:var(--ink)}.fd .fx::before{content:"الإصلاح: ";color:var(--signal);font-weight:800}
+.sv{border-radius:999px;padding:1px 10px 3px;font-size:12px;font-weight:800}.sv.block{background:var(--ink);color:var(--paper)}.sv.major{background:var(--sand)}.sv.minor{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;display:grid;gap:4px;margin-top:8px}ul.okl li{font-size:15px;font-weight:600;padding-right:20px;position:relative}ul.okl li::before{content:"";position:absolute;right:0;top:9px;width:10px;height:10px;border-radius:50%;background:var(--signal)}
+.stt{border-radius:999px;padding:2px 10px 4px;font-size:12px;font-weight:900;white-space:nowrap}.stt.needs_work{background:var(--sand)}.stt.ai_ok{background:var(--ink);color:var(--paper)}.stt.approved{background:var(--signal)}.stt.returned{box-shadow:inset 0 0 0 2px var(--line);color:var(--muted)}
+.crow{cursor:pointer}.crow:hover{box-shadow:inset 0 0 0 2px var(--signal)}
 @media(max-width:700px){.auth{place-items:start center;min-height:0;padding-top:28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.row,.mrow{grid-template-columns:minmax(0,1fr)}.ra{justify-content:flex-start}}
 </style></head><body><main class="wrap">
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><span class="me" id="me"></span><button class="btn line" id="reload">تحديث</button><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a><button class="btn line" id="out">خروج</button></div></div>
+
+<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -631,11 +851,29 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
 </form></section>
 
 <section id="vMain" hidden>
+<div id="subsBox">
 <div class="stats"><div class="st"><small>كل المسجّلين</small><b id="sTotal">—</b></div><div class="st new"><small>جدد من آخر زيارة</small><b id="sNew">—</b></div>
 <div class="st"><small>آخر 7 أيام</small><b id="sWeek">—</b></div><div class="st"><small>آخر تسجيل</small><b id="sLast" style="font-size:17px;line-height:1.6;direction:rtl">—</b></div></div>
 <div class="ints" id="ints"></div>
 <div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div>
 <p class="msg" id="msg" role="status"></p><div class="list" id="list"></div>
+</div>
+<div id="contentBox" hidden>
+<form class="cup" id="cForm" novalidate>
+<h2>افحص <span class="hl">مذكرة</span></h2>
+<p>ارفع ملف الجزء PDF، ونفحصه على دليل كتابة المذكرات صفحة صفحة، ويطلع تقرير فيه كل ملاحظة مع صفحتها وإصلاحها. ياخذ عادة من 5 إلى 12 دقيقة: خلّ الصفحة مفتوحة.</p>
+<div class="two"><label class="l">المذكرة والجزء<select id="cPart"></select></label><label class="l">اسم للملف<input class="f" id="cTitle" placeholder="مثلًا: الجزء الثاني، نسخة 3"></label></div>
+<label class="drop" id="cDrop" for="cFile">اختر ملف PDF أو اسحبه هنا<small id="cName">الجزء كامل، كل صفحاته</small></label>
+<input type="file" id="cFile" accept="application/pdf" hidden>
+<p class="err" id="cErr" role="alert"></p>
+<div class="acts"><button class="btn sig" id="cGo" disabled>افحص المذكرة</button><button class="btn line" type="button" id="cStop" hidden style="color:var(--paper)">أوقف</button></div>
+</form>
+<section id="cRun" hidden><h2 class="sec" id="cRunT">جاري الفحص</h2><ol class="steps" id="cSteps"></ol><div class="bar"><i id="cBar"></i></div></section>
+<section id="cRep" hidden><h2 class="sec" id="cRepT"></h2><p class="sub" id="cRepS"></p><div class="verdict" id="cVerdict"></div>
+<div class="acts" id="cOwner" hidden style="margin-top:12px"><button class="btn" id="cApprove">اعتمد</button><button class="btn line" id="cReturn">رجّعه للكاتب</button><button class="btn line" id="cDel">احذف التقرير</button></div>
+<div id="cGroups"></div><div id="cPassW" hidden><h3 class="grp">مطابق</h3><ul class="okl" id="cPass"></ul></div></section>
+<h2 class="sec">الملفات المفحوصة</h2><p class="sub" id="cListS">كل فحص ينحفظ تقريره هنا.</p><div class="list" id="cList"></div>
+</div>
 
 <section id="team" hidden><h2 class="sec">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
 <div class="tlist" id="tList"></div>
@@ -643,6 +881,7 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
 <label class="l">اسم المستخدم (حروف إنجليزية وأرقام)<input class="f" id="iName" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <div class="roles" role="radiogroup" aria-label="الصلاحية">
 <label><input type="radio" name="role" value="member" checked><span>عضو<small>يشوف المسجّلين، يتواصل معهم، يحذف من يطلب «إيقاف»، ويحمّل Excel</small></span></label>
+<label><input type="radio" name="role" value="writer"><span>كاتب محتوى<small>يرفع مذكراته ويفحصها ويشوف تقاريرها بس. ما يشوف المسجّلين ولا الفريق</small></span></label>
 <label id="rOwner"><input type="radio" name="role" value="owner"><span>مالك<small id="rOwnerS">ويضيف أعضاء ويشيلهم. المالكين اثنين بالكثير</small></span></label></div>
 <p class="err" id="iErr" role="alert"></p>
 <button class="btn">أنشئ رابط دعوة</button></form>
@@ -659,7 +898,7 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
 <p class="err" id="pErr" role="alert"></p><button class="btn">احفظ</button></form></details>
 
 <div class="logw" id="logw" hidden><h2>آخر العمليات</h2><ul id="log"></ul></div>
-<p class="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
+<p class="note" id="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
 </section>
 </main>
 <script>
@@ -669,7 +908,7 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
   const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const t=(s)=>new Date(s.replace(' ','T')+'Z');
   const when=(s)=>t(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'});
-  const ROLE={owner:'مالك',member:'عضو'};
+  const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى'};let tab='subs';
   const post=async(a,b)=>{try{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});let j={};try{j=await r.json()}catch(_){}return Object.assign({status:r.status},j)}catch(_){return{status:0,error:'net'}}};
   const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain'};
   const ERR={wrong:'الاسم أو كلمة السر غلط.',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
@@ -688,16 +927,22 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
   const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)',
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«<bdi>'+esc(n)+'</bdi>»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
-    password:()=>'غيّر كلمة سره','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
-  const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
-    if(r.status===401){me=null;show('vLogin');return}
-    try{if(!r.ok)throw 0;const j=await r.json();me={name:j.who,role:j.role};show('vMain');
+    password:()=>'غيّر كلمة سره','content-check':(d)=>'فحص «'+esc(d)+'»','content-approved':(d)=>'اعتمد «'+esc(d)+'»','content-returned':(d)=>'رجّع «'+esc(d)+'» للكاتب','content-delete':(d)=>'حذف تقرير «'+esc(d)+'»','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+  const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
+    if(r.status===401){me=null;show('vLogin');$('#tabs').hidden=true;return}
+    let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');
+    $('#me').innerHTML='داخل باسم: <b>'+esc(m.who)+'</b> · '+ROLE[m.role];$('#pUser').value=m.who;
+    if(m.role==='writer')tab='content';if(m.role==='member')tab='subs';
+    $('#tabs').hidden=m.role!=='owner';document.querySelectorAll('#tabs button').forEach((b)=>b.setAttribute('aria-selected',String(b.dataset.t===tab)));
+    $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#xl').hidden=tab!=='subs';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
+    $('#team').hidden=m.role!=='owner';if(m.role==='owner')loadTeam();
+    if(tab==='content'){CP.open();return}
+    try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
+    try{if(!r.ok)throw 0;const j=await r.json();
     rows=j.rows;labels=j.labels;$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
     $('#sNew').textContent=rows.filter((r)=>t(r.created_at).getTime()>seen).length;$('#sLast').textContent=rows.length?when(rows[0].created_at):'—';
     $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');draw();
-    $('#me').innerHTML='داخل باسم: <b>'+esc(j.who)+'</b> · '+ROLE[j.role];$('#pUser').value=j.who;
     $('#logw').hidden=!j.log.length;$('#log').innerHTML=j.log.map((l)=>'<li><b>'+esc(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>').join('');
-    $('#team').hidden=j.role!=='owner';if(j.role==='owner')loadTeam();
     try{localStorage.setItem(KEY,String(Date.now()))}catch(_){}}catch(_){$('#msg').textContent='ما قدرنا نجيب القائمة. حدّث الصفحة.';}};
   $('#q').addEventListener('input',draw);$('#reload').addEventListener('click',load);$('#xl').addEventListener('click',()=>setTimeout(load,1500));
   $('#list').addEventListener('click',async(e)=>{const b=e.target.closest('.del');if(!b)return;
@@ -708,6 +953,7 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
   $('#fLogin').addEventListener('submit',async(e)=>{e.preventDefault();$('#lErr').textContent='';
     const n=$('#lName').value.trim(),p=$('#lPass').value;if(!n||!p){$('#lErr').textContent='اكتب اسم المستخدم وكلمة السر.';return}
     const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
+  document.querySelectorAll('#tabs button').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load()}));
   $('#out').addEventListener('click',async()=>{await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')});
 
   // ---- a one-time link: choose your password ----
@@ -727,7 +973,7 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
   const loadTeam=async()=>{let j;try{const r=await fetch('/api/admin/team',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
     const u=j.users.map((x)=>'<div class="mrow"><div><span class="nm">'+esc(x.name)+'</span><span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
       '<div class="meta"><span>'+(x.created_by?'أضافه <bdi>'+esc(x.created_by)+'</bdi> · ':'')+esc(when(x.created_at))+'</span></div></div>'+
-      (x.role==='member'?'<div class="ra"><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
+      (x.role!=='owner'?'<div class="ra"><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
     const l=j.links.map((x)=>'<div class="mrow wait"><div><span class="nm">'+esc(x.name)+'</span><span class="tag soft">'+(x.kind==='reset'?'رابط كلمة سر':'دعوة '+ROLE[x.role])+' بانتظار</span>'+
       '<div class="meta"><span>ينتهي '+esc(when(x.expires_at))+'</span></div></div><div class="ra"><button class="btn quiet" data-a="cancel" data-n="'+esc(x.name)+'">إلغاء</button></div></div>').join('');
     $('#tList').innerHTML=u+l;const room=j.owner_room,o=$('#rOwner input');o.disabled=!room;$('#rOwner').classList.toggle('off',!room);
@@ -751,6 +997,9 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
     const j=await post('password',{current:c,password:p});if(j.ok){['#pCur','#pNew','#pNew2'].forEach((s)=>$(s).value='');$('#pErr').textContent='انحفظت. وطلعنا من الأجهزة الثانية.';load()}
     else $('#pErr').textContent=j.error==='wrong'?'كلمة السر الحالية غلط.':err(j)});
 
+  // ---- the content platform ----
+  const CP=(function(){__CONTENT_JS__})();
+
   // a link opened from WhatsApp: #join=CODE (the code never goes to the server in the address, and leaves the address bar)
   const m=location.hash.match(/^#join=([A-Za-z0-9-]{20,40})$/);
   if(m){history.replaceState(null,'',location.pathname);openLink(m[1])}else load();
@@ -759,11 +1008,156 @@ details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{di
 '''
 
 
+CONTENT_JS = r'''
+  const STEPS=['قراءة الملف','الفحص الآلي','قراءة الصفحات','الحكم على الجزء كامل','حفظ التقرير'];
+  const SEV={block:'مانع',major:'مهم',minor:'تحسين'},ST={needs_work:'يحتاج تعديل',ai_ok:'مطابق (الفحص)',approved:'معتمد',returned:'رجع للكاتب'};
+  const NTH=['','الأول','الثاني','الثالث','الرابع','الخامس'];
+  const CERR={no_key:'مفتاح Claude ما انضاف على الخادم للحين. المالك يضيفه من Workbench: bash deploy/subscribe/install.sh --api-key',
+    busy:'Claude مشغول الحين. جرّب بعد دقايق.',bad_key:'مفتاح Claude على الخادم غلط أو انتهى.',unreachable:'الخادم ما قدر يوصل لـ Claude.',
+    refusal:'Claude رفض يكمل هذي الخطوة.',too_long:'رد Claude طال زيادة. جرّب مرة ثانية.',too_many:'وصلت حد الفحوصات لهذي الساعة. جرّب بعد شوي.',
+    too_big:'الطلب كبير زيادة.',api:'Claude رد بخطأ. جرّب مرة ثانية.',json:'رد Claude ما قدرنا نقراه. جرّب مرة ثانية.',pdf:'ما قدرنا نقرأ ملف الـPDF.',
+    stopped:'أوقفت الفحص.',role:'هذا القسم مو ضمن صلاحيتك.',login:'انتهى الدخول. ادخل مرة ثانية.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.'};
+  let G=null,RULES={},file=null,stop=false,cur=null,booted=false,busy=false;
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  const script=(src)=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+  const partName=(slug,n)=>{const m=G&&G.memos.find((x)=>x.slug===slug),p=m&&m.parts.find((x)=>x.n===n);return m?m.title+' · الجزء '+(NTH[n]||n)+(p?' «'+p.verb+'»':''):slug+' · '+n};
+  const when=(s)=>new Date(s.replace(' ','T')+'Z').toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
+  const ready=()=>{$('#cGo').disabled=!(G&&file)||busy};
+
+  async function open(){
+    if(!booted){booted=true;
+      try{const r=await fetch('/api/admin/content/guidelines',{cache:'no-store'});if(!r.ok)throw 0;G=await r.json()}catch(_){$('#cErr').textContent='ما قدرنا نحمّل دليل الكتابة من الخادم.';return}
+      G.categories.forEach((c)=>c.rules.forEach((r)=>{RULES[r.id]=r}));
+      const sel=$('#cPart');G.memos.forEach((m)=>m.parts.forEach((p)=>{const o=el('option',null,partName(m.slug,p.n));o.value=m.slug+':'+p.n;sel.append(o)}));
+      const nxt=G.memos[0].parts.find((p)=>p.status!=='منشور');if(nxt)sel.value=G.memos[0].slug+':'+nxt.n;ready()}
+    if(!me.ai)$('#cErr').textContent=CERR.no_key;
+    list();
+  }
+  const pick=(f)=>{if(!f)return;if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){$('#cName').textContent='الملف لازم يكون PDF';return}
+    file=f;$('#cDrop').classList.add('has');$('#cName').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' ميجا';if(!$('#cTitle').value)$('#cTitle').value=f.name.replace(/\.pdf$/i,'');ready()};
+  $('#cFile').addEventListener('change',(e)=>pick(e.target.files[0]));
+  ['dragover','dragenter'].forEach((t)=>$('#cDrop').addEventListener(t,(e)=>e.preventDefault()));
+  $('#cDrop').addEventListener('drop',(e)=>{e.preventDefault();pick(e.dataTransfer.files[0])});
+  $('#cStop').addEventListener('click',()=>{stop=true;$('#cStop').disabled=true});
+
+  function step(i,sub){const ol=$('#cSteps');if(!ol.children.length)STEPS.forEach((t,k)=>{const li=el('li');li.append(el('b',null,String(k+1)),el('span',null,t),el('small'));ol.append(li)});
+    [...ol.children].forEach((li,k)=>{li.className=k<i?'done':k===i?'on':'';if(k===i&&sub!=null)li.lastChild.textContent=sub})}
+  const bar=(x)=>{$('#cBar').style.width=Math.round(x*100)+'%'};
+  async function ask(context,prompt,images){if(stop)throw{code:'stopped'};
+    const j=await post('content/ask',{context,prompt,images:images||[]});
+    if(!j.ok)throw{code:j.error||(j.status===413?'too_big':'api')};
+    const t=String(j.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
+    try{return JSON.parse(t.slice(a,b+1))}catch(_){throw{code:'json'}}}
+
+  $('#cForm').addEventListener('submit',async(e)=>{e.preventDefault();if($('#cGo').disabled)return;
+    const [slug,n]=$('#cPart').value.split(':'),partN=+n,memo=G.memos.find((m)=>m.slug===slug),part=memo.parts.find((p)=>p.n===partN);
+    const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=$('#cTitle').value.trim()||file.name;
+    busy=true;stop=false;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
+    $('#cRunT').textContent='جاري فحص «'+title+'»';$('#cRun').scrollIntoView({behavior:'smooth'});
+    try{
+      step(0,'');bar(.02);
+      try{await script('/admin/pdf.min.js');await script('/admin/pdf.worker.min.js')}catch(_){throw{code:'pdf'}}
+      let doc;try{doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise}catch(_){throw{code:'pdf'}}
+      const meta=((await doc.getMetadata().catch(()=>({})))||{}).info||{},pages=[];
+      for(let i=1;i<=doc.numPages;i++){if(stop)throw{code:'stopped'};
+        const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+        const text=tc.items.map((t)=>t.str+(t.hasEOL?'\n':' ')).join('').normalize('NFKC').replace(/[ \t]+/g,' ').trim();
+        const v2=pg.getViewport({scale:1000/vp.width}),cv=document.createElement('canvas');cv.width=v2.width;cv.height=v2.height;
+        await pg.render({canvasContext:cv.getContext('2d'),viewport:v2}).promise;
+        pages.push({n:i,w:Math.round(vp.width),h:Math.round(vp.height),text,img:cv.toDataURL('image/jpeg',.8).split(',')[1]});cv.width=cv.height=0;
+        step(0,i+' من '+doc.numPages);bar(.02+.1*i/doc.numPages)}
+      step(1,'');const auto=checks(pages,meta,part);bar(.15);
+      const ctx=context(memo,part,prev,level),chunks=[];for(let i=0;i<pages.length;i+=4)chunks.push(pages.slice(i,i+4));
+      const found=[],notes=[];let done=0;step(2,'0 من '+chunks.length);
+      const one=async(ch)=>{const r=await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img));(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
+        done++;step(2,done+' من '+chunks.length);bar(.15+.65*done/chunks.length)};
+      for(let i=0;i<chunks.length;i+=2)await Promise.all(chunks.slice(i,i+2).map(one));
+      step(3,'');notes.sort((a,b)=>a.page-b.page);
+      const fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[]);bar(.95);
+      const report=build(auto,fin,found);step(4,'');
+      const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
+      if(!j.ok)throw{code:j.error||'api'};
+      step(5);bar(1);await list();await openItem(j.id);
+    }catch(x){$('#cErr').textContent=CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
+    finally{busy=false;$('#cStop').hidden=true;ready()}});
+
+  function checks(pages,meta,part){const out=[],hit=(rule,page,quote,problem,fix)=>out.push({rule,page,quote,problem,fix,by:'script'});
+    let au=String(meta.Author||'').trim();if(au.startsWith('\u00FE\u00FF')){const b=au.slice(2);au='';for(let i=0;i+1<b.length;i+=2)au+=String.fromCharCode((b.charCodeAt(i)<<8)|b.charCodeAt(i+1));au=au.trim()}
+    if(au!=='فريق أكاديمية رمـز')hit('ID-05',0,'','خانة الكاتب في خصائص الـPDF: «'+(au||'فاضية')+'».','اكتب فيها «فريق أكاديمية رمـز».');
+    const notA4=pages.filter((p)=>Math.abs(p.w-595)>3||Math.abs(p.h-842)>3).map((p)=>p.n);
+    if(notA4.length)hit('ID-10',notA4[0],'','صفحات مو بمقاس A4: '+notA4.join('، ')+'.','اجعل كل الصفحات A4.');
+    const snip=(t,i)=>t.slice(Math.max(0,i-30),i+30).replace(/\s+/g,' ');
+    pages.forEach((p)=>{for(const m of p.text.matchAll(/[\u2014\u2013]/g))hit('AI-01',p.n,snip(p.text,m.index),'شرطة طويلة في النص.','استخدم الفاصلة أو النقطة أو النقطتين.');
+      for(const m of p.text.matchAll(/[\u{1F300}-\u{1FAFF}\u2600-\u26FF\u2B50]/gu))hit('AI-04',p.n,snip(p.text,m.index),'رمز تعبيري (إيموجي).','احذفه.');
+      if(/[\u0660-\u0669]/.test(p.text))hit('ID-10',p.n,'','أرقام هندية.','اكتبها 0 1 2.');
+      (RULES['ID-04'].patterns||[]).forEach((w)=>{if(p.text.includes(w))hit('ID-04',p.n,w,'الاسم مكتوب غلط.','اكتب «أكاديمية رمـز» بالكشيدة، و«رمـز أتمتة الأعمال».')});
+      (RULES['LG-10'].patterns||[]).forEach((w)=>{if(p.text.includes(w.trim()))hit('LG-10',p.n,w.trim(),'المحتوى اسمه «مذكرات».','استبدلها بـ«مذكرة».')})});
+    if(part.practiceUrl&&!pages.some((p)=>p.text.replace(/\s/g,'').includes(part.practiceUrl)))hit('ST-03',0,'','رابط التطبيق العملي «'+part.practiceUrl+'» ما لقيناه في النص.','اكتب الرابط في صفحة التطبيق العملي المقفلة.');
+    return out}
+
+  function context(memo,part,prev,level){
+    const rules=G.categories.map((c)=>'## '+c.id+' '+c.name+'\n'+c.rules.map((r)=>'- '+r.id+' ['+SEV[r.severity]+'] '+r.title+': '+r.rule).join('\n')).join('\n\n');
+    const p=(x)=>x?JSON.stringify({n:x.n,verb:x.verb,chapter:x.chapter,topics:x.topics,keys:x.keys,keyPages:x.keyPages,practiceUrl:x.practiceUrl,tools:x.tools,terms:x.terms,glossary:x.glossary,mainExample:x.mainExample}):'لا يوجد (هذا أول جزء)';
+    return 'أنت مراجع محتوى في «أكاديمية رمـز». تفحص مذكرة تعليمية على دليل الكتابة الرسمي (الإصدار '+G.version+').\nالجمهور: '+G.audience+
+      '\nالمذكرة: «'+memo.title+'» · مستواها: '+level.name+'. حدود المستوى: '+level.maxNewTermsPerPage+' مصطلح جديد في الصفحة كحد أقصى ('+level.maxNewTermsPerPageComparison+' في صفحة مقارنة)، و'+level.maxNewTermsPerPart+' في الجزء، ومتوسط الجملة '+level.avgSentenceWords+' كلمة، وأطول جملة '+level.maxSentenceWords+'. '+level.assumes+
+      '\n'+(G.structure?G.structure.rule:'')+
+      '\nالجزء المفحوص (المسجّل في الدليل): '+p(part)+'\nالجزء السابق (المنشور، للتحقق من الربط وأرقام الصفحات): '+p(prev)+
+      '\nألوان الهوية: '+JSON.stringify(RULES['ID-02'].palette)+'. الخط: Alan Sans فقط.\n\nدليل الكتابة (كل بند: رقمه [درجته] عنوانه: القاعدة):\n'+rules}
+  function chunkPrompt(ch,total){
+    return 'المهمة الآن: الصور المرفقة هي الصفحات '+ch.map((p)=>p.n).join('، ')+' من '+total+' (بالترتيب نفسه). ومعها النص المستخرج من الـPDF، وقد يكون ترتيب الكلمات العربية فيه مخربطًا، فاعتمد على الصورة في القراءة واستخدم النص للتأكد فقط.\n'+
+      ch.map((p)=>'--- نص الصفحة '+p.n+' ---\n'+p.text.slice(0,4000)).join('\n')+
+      '\n\nافحص كل صفحة على كل بنود الدليل التي تظهر فيها (الهوية والألوان والخط والشعار، المخططات ورموزها، اللغة والقواعد والإملاء، المصطلحات وتعريفها، العبارات الآلية، الأمثلة، الأرقام والحسابات، الإحالات). كن دقيقًا ومنصفًا: لا تذكر إلا مخالفة واضحة تقدر تقتبسها من الصفحة، ولا تكرر نفس المخالفة لكل صفحة. اكتب بعربية بسيطة وقصيرة.\n'+
+      'أرجع JSON فقط بهذا الشكل:\n{"findings":[{"rule":"رقم البند مثل LG-03","page":رقم,"quote":"النص كما في الصفحة (قصير)","problem":"المشكلة في جملة","fix":"الإصلاح الجاهز في جملة"}],\n"pages":[{"page":رقم,"role":"وظيفة الصفحة (غلاف، أين أنت الآن، تذكّر، افتتاحية الفصل، موضوع NN، حصيلة، تطبيق عملي مقفل، ورقة عمل، اختبر فهمك، مفتاح الإجابات، تمهيد للجزء التالي، غلاف خلفي، أخرى)","title":"العنوان","topic":"اسم الموضوع إن وجد","key":"حرف المفتاح في أسفل الصفحة إن وجد","terms":["المصطلحات الجديدة المعرّفة في بطاقة مفهوم"],"terms_undefined":["مصطلحات تقنية جديدة استُخدمت بلا تعريف"],"refs":["إحالات مثل: الجزء الأول صفحة 9، أو صفحة 22"],"names":["أسماء الحالات أو الأدوات كما كُتبت"],"numbers":["أرقام المثال والحسابات"],"summary":"سطر واحد عن محتوى الصفحة"}]}'}
+  function finalPrompt(auto,found,notes,total){
+    return 'المهمة الآن: الحكم على الجزء كاملًا ('+total+' صفحة). عندك ملخص كل صفحة، والمخالفات التي وُجدت صفحة صفحة، ونتائج الفحص الآلي.\nملخص الصفحات:\n'+JSON.stringify(notes)+'\nالمخالفات صفحة صفحة:\n'+JSON.stringify(found)+'\nالفحص الآلي:\n'+JSON.stringify(auto)+
+      '\n\nافحص الآن البنود التي تحتاج رؤية الجزء كله: ترتيب الأقسام (ST-01)، خمسة مواضيع بأسماء متطابقة (ST-02)، حروف المفاتيح وصفحاتها والكلمة (ST-03)، الحصيلة والتطبيق والتمهيد (ST-04 إلى ST-06)، الربط بالجزء السابق وأرقام صفحاته (LK)، المثال الرئيسي (EX)، اسم واحد للشيء الواحد والأرقام المتطابقة والإحالات (CN)، التمارين وإجاباتها (EV)، وعدد المصطلحات في الجزء والتدرج (LG-04، LV).\nثم راجع قائمة المخالفات: احذف المكرر، واحذف ما لا يخالف الدليل فعلًا. اكتب بعربية بسيطة وقصيرة.\n'+
+      'أرجع JSON فقط:\n{"findings":[{"rule":"...","page":رقم أو 0 إذا كانت على الجزء كله,"quote":"...","problem":"...","fix":"..."}],\n"passes":["حتى 12 نقطة قصيرة عن أهم ما جاء مطابقًا، مع الأرقام والصفحات"],\n"summary":"جملتان: الحكم العام وأهم ما يحتاج إصلاح"}'}
+  function build(auto,fin,found){
+    const all=[...auto,...((fin&&fin.findings)||found)].filter((f)=>f&&RULES[f.rule]).map((f)=>({rule:f.rule,title:RULES[f.rule].title,severity:RULES[f.rule].severity,
+      page:+f.page||0,quote:String(f.quote||'').slice(0,300),problem:String(f.problem||'').slice(0,400),fix:String(f.fix||'').slice(0,400),by:f.by||'ai'}));
+    const seen=new Set(),findings=all.filter((f)=>{const k=f.rule+'|'+f.page+'|'+f.quote;if(seen.has(k))return false;seen.add(k);return true}).slice(0,80);
+    const counts={block:0,major:0,minor:0};findings.forEach((f)=>counts[f.severity]++);
+    return{verdict:counts.block||counts.major?'needs_work':'approved',counts,findings,passes:((fin&&fin.passes)||[]).map(String).slice(0,14),summary:String((fin&&fin.summary)||'').slice(0,600)}}
+
+  async function list(){let j;try{const r=await fetch('/api/admin/content',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
+    const box=$('#cList');box.textContent='';$('#cListS').textContent=me.role==='owner'?'كل الفحوصات من كل الكتّاب. افتح التقرير، ثم اعتمده أو رجّعه للكاتب.':'فحوصاتك أنت. المالك يشوفها ويعتمدها.';
+    if(!j.rows.length){box.append(el('p','empty','ما فيه فحوصات للحين. ارفع أول مذكرة من فوق.'));return}
+    j.rows.forEach((s)=>{const row=el('div','row crow'),who=el('div','who');row.tabIndex=0;row.setAttribute('role','button');
+      who.append(el('b',null,s.title));const meta=el('div','meta');
+      meta.append(el('span','c',partName(s.memo,s.part)),el('span',null,s.pages+' صفحة'),el('span',null,when(s.at)));if(me.role==='owner')meta.append(el('span',null,'· '+s.by));
+      const c=s.counts||{};meta.append(el('span',null,'· '+(c.block||0)+' مانع، '+(c.major||0)+' مهم'));who.append(meta);
+      row.append(who,el('span','stt '+s.status,ST[s.status]||s.status));const go=()=>openItem(s.id);row.addEventListener('click',go);row.addEventListener('keydown',(e)=>{if(e.key==='Enter')go()});box.append(row)})}
+
+  async function openItem(id){let j;try{const r=await fetch('/api/admin/content/item?id='+encodeURIComponent(id),{cache:'no-store'});j=await r.json()}catch(_){return}
+    if(!j.ok)return;cur=j.item;show2(cur);$('#cRep').scrollIntoView({behavior:'smooth'})}
+  function show2(s){const r=s.report||{};$('#cRep').hidden=false;$('#cRepT').textContent=s.title;
+    $('#cRepS').textContent=partName(s.memo,s.part)+' · '+s.pages+' صفحة · دليل '+(s.guidelines||'')+' · '+when(s.at)+(me.role==='owner'?' · '+s.by:'')+(s.reviewed_by?' · راجعه '+s.reviewed_by:'');
+    const v=$('#cVerdict'),ok=r.verdict==='approved',h=el('h3');v.textContent='';
+    h.append(document.createTextNode(ok?'مطابق للدليل ':'يحتاج تعديل '),el('em',null,ok?'جاهز لاعتماد المالك':((r.counts||{}).block?r.counts.block+' مانع':(r.counts||{}).major+' مهم')));
+    v.append(h,el('p',null,r.summary||''));const c=el('div','cnt');
+    [['block','مانع'],['major','مهم'],['minor','تحسين']].forEach(([k,t])=>{const sp=el('span');sp.append(el('b',null,String((r.counts||{})[k]||0)),document.createTextNode(' '+t));c.append(sp)});
+    c.append(el('span','stt '+s.status,ST[s.status]||''));v.append(c);
+    $('#cOwner').hidden=false;$('#cApprove').hidden=$('#cReturn').hidden=me.role!=='owner';
+    const g=$('#cGroups');g.textContent='';
+    ['block','major','minor'].forEach((sev)=>{const fs=(r.findings||[]).filter((f)=>f.severity===sev).sort((a,b)=>a.page-b.page);if(!fs.length)return;
+      g.append(el('h3','grp',SEV[sev]+' ('+fs.length+')'));
+      fs.forEach((f)=>{const d=el('div','fd'),hd=el('div','hd');hd.append(el('span','pg',f.page?'ص'+f.page:'الجزء كله'),el('h4',null,f.title),el('span','sv '+f.severity,f.rule));d.append(hd);
+        if(f.quote)d.append(el('q',null,f.quote));if(f.problem)d.append(el('p',null,f.problem));if(f.fix)d.append(el('p','fx',f.fix));g.append(d)})});
+    const ps=$('#cPass');ps.textContent='';(r.passes||[]).forEach((t)=>ps.append(el('li',null,t)));$('#cPassW').hidden=!(r.passes||[]).length}
+  const setSt=async(status)=>{if(!cur)return;const j=await post('content/status',{id:cur.id,status});if(j.ok){cur.status=status;show2(cur);list()}};
+  $('#cApprove').addEventListener('click',()=>setSt('approved'));$('#cReturn').addEventListener('click',()=>setSt('returned'));
+  $('#cDel').addEventListener('click',async()=>{if(!cur||!confirm('تحذف تقرير «'+cur.title+'»؟'))return;const j=await post('content/delete',{id:cur.id});if(j.ok){cur=null;$('#cRep').hidden=true;list()}});
+  return{open};
+'''
+ADMIN_HTML = ADMIN_HTML.replace('__CONTENT_JS__', CONTENT_JS)
+
+
 def cmd_serve(a):
     db_open(a.db).close()
     token = load_token(a.admin_token_file)
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token))
-    print(f'academy-subscribe on 127.0.0.1:{a.port}, db {a.db}, admin page {"on" if token else "off (no token)"}', flush=True)
+    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file))
+    print(f'academy-subscribe on 127.0.0.1:{a.port}, db {a.db}, admin page {"on" if token else "off (no token)"}, '
+          f'content checks {"on" if load_api_key(a.api_key_file) else "off (no API key)"}', flush=True)
     srv.serve_forever()
 
 
@@ -803,11 +1197,14 @@ def cmd_owner_link(a):
     log(con, SERVER, 'owner-link', name)
 
 
+ROLE_AR = {'owner': 'مالك', 'member': 'عضو', 'writer': 'كاتب محتوى'}
+
+
 def cmd_users(a):
     con = db_open(a.db)
     users, links = team(con)
     for x in users:
-        print(f"  • {x['name']} — {'مالك' if x['role'] == 'owner' else 'عضو'} (من {x['created_at']} UTC)")
+        print(f"  • {x['name']} — {ROLE_AR.get(x['role'], x['role'])} (من {x['created_at']} UTC)")
     for x in links:
         print(f"  • {x['name']} — رابط {'دعوة' if x['kind'] == 'invite' else 'كلمة سر'} بانتظار، ينتهي {x['expires_at']} UTC")
     if not users and not links:
@@ -839,6 +1236,7 @@ if __name__ == '__main__':
         if name == 'serve':
             s.add_argument('--port', type=int, default=8740)
             s.add_argument('--admin-token-file')
+            s.add_argument('--api-key-file')
         if name == 'remove':
             s.add_argument('--phone', required=True)
         if name in ('owner-link', 'remove-user'):

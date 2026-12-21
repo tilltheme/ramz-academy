@@ -1,5 +1,6 @@
 # أكاديمية رمـز — مستقبِل التسجيل (الاسم والجوال) لرسائل المذكرات والدورات. يسمع على 127.0.0.1:8740 فقط؛ Caddy يوصله /api/*.
-# Its own throwaway user, its own data folder (/var/lib/academy-subscribe), read-only everywhere else, 64 MB at most.
+# Its own throwaway user, its own data folder (/var/lib/academy-subscribe), read-only everywhere else, 128 MB at most
+# (content checks relay page images to Claude; the signup part alone needs far less).
 [Unit]
 Description=Ramz Academy signup receiver (127.0.0.1:8740)
 After=network.target
@@ -8,13 +9,15 @@ After=network.target
 ExecStart=/usr/bin/python3 /opt/academy-subscribe/app.py serve --db /var/lib/academy-subscribe/subscribers.db --port 8740
 # the admin page token (root-only file), handed to the service by systemd
 LoadCredential=admin-token:/etc/academy-subscribe/admin-token
+# the Claude API key for content checks (root-only file; empty = checks off). install.sh --api-key writes it.
+LoadCredential=anthropic-key:/etc/academy-subscribe/anthropic-key
 DynamicUser=yes
 StateDirectory=academy-subscribe
 StateDirectoryMode=0700
 UMask=0077
 Restart=on-failure
 RestartSec=5
-MemoryMax=64M
+MemoryMax=128M
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
