@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دليل كتابة المذكرات</title>
-<meta name="claude:search" content="دليل كتابة مذكرات أكاديمية رمـز: القواعد التي تفحص عليها منصة المحتوى كل مذكرة قبل اعتمادها. يشمل الهوية البصرية، وبنية الجزء، واللغة والوضوح، وعلامات الكتابة الآلية، والربط بين الأجزاء، والأمثلة، والاتساق، والتمارين، ومستوى كل مذكرة. صفحة عربية بألوان الورق والحبر والبرتقالي، فيها بطاقة لكل قاعدة مع درجتها وطريقة فحصها. يشبه دليل الأسلوب أو معايير التحرير.">
+<meta name="claude:search" content="دليل كتابة مذكرات أكاديمية رمـز: القواعد التي يمشي عليها كل كاتب في كل مذكرة، وعليها تُفحص قبل اعتمادها. يشمل الهوية البصرية، وبنية الجزء، واللغة والوضوح، وعلامات الكتابة الآلية، والربط بين الأجزاء، والأمثلة، والاتساق، والتمارين، ومستوى كل مذكرة. صفحة عربية بألوان الورق والحبر والبرتقالي، فيها بطاقة لكل قاعدة مع درجتها وسببها. يشبه دليل الأسلوب أو معايير التحرير.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-arabic-wght-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
@@ -42,7 +42,7 @@ h2 { font-size: clamp(28px,4vw,44px); }
 .decide li { background: var(--ink2); border-radius: 22px; padding: 16px 20px 18px; display: flex; gap: 14px; counter-increment: d; }
 .decide li::before { content: counter(d); flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--signal); color: var(--ink); font-weight: 900; display: grid; place-items: center; }
 .decide p { margin: 0; color: var(--pm); }
-.grid2 { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 22px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 14px; margin-top: 22px; }
 .card { background: var(--sand); border-radius: 28px; padding: 20px 22px; }
 .card h3 { font-size: 21px; }
 .card p { margin: 8px 0 0; color: #3B3A36; font-size: 16px; }
@@ -100,33 +100,27 @@ th { color: var(--muted); font-weight: 800; }
 </head>
 <body>
 <header class="band hero"><div class="in">
-  <div class="top"><i></i>أكاديمية رمـز · منصة المحتوى</div>
+  <div class="top"><i></i>أكاديمية رمـز</div>
   <h1>دليل كتابة <em>المذكرات</em></h1>
-  <p>هذا الدليل هو المرجع الذي تفحص عليه منصة المحتوى كل مذكرة أو جزء يُرفع. كل بند فيه: القاعدة، وسببها، وطريقة فحصها (بسكربت أو بالذكاء الاصطناعي أو بالاثنين)، ودرجتها، ومثال خطأ وصوابه. أي تعديل في الدليل يرفع رقم الإصدار، والتقرير يذكر رقم الإصدار الذي فُحص عليه الملف.</p>
-  <div class="meta"><span>الإصدار <b><bdi>1.4</bdi></b></span><span><bdi>2026-12-21</bdi></span><span>معتمد من المالك (21 ديسمبر 2026)</span></div>
+  <p>هذا دليل كتابة مذكرات أكاديمية رمـز: القواعد التي يمشي عليها كل كاتب في كل مذكرة وكل جزء، وعليها تُفحص المذكرة قبل اعتمادها. لكل قاعدة درجة: «مانع» لا تُعتمد المذكرة بدونه، و«مهم» يُصلح قبل النشر، و«تحسين» يرفع الجودة.</p>
+  <div class="meta"><span>الإصدار <b><bdi>2.0</bdi></b></span><span><bdi>2026-12-21</bdi></span><span>معتمد</span></div>
   <div class="stats">
     <div><b>53</b><span>قاعدة في 9 أقسام</span></div>
     <div><b>22</b><span>«مانع»: لا اعتماد بدونها</span></div>
     <div><b>26</b><span>«مهم»: تُصلح قبل النشر</span></div>
-    <div><b>27</b><span>يفحصها سكربت بنتيجة قاطعة</span></div>
+    <div><b>5</b><span>«تحسين»: ترفع الجودة</span></div>
   </div>
 </div></header>
 
 <nav class="scroll" aria-label="أقسام الدليل">
-  <a href="#decide">القرارات</a><a href="#how">كيف يُحكم</a><a href="#levels">المستويات</a><a href="#memo">المذكرة</a>
-  <a href="#ID">الهوية البصرية</a><a href="#ST">بنية الجزء</a><a href="#LG">اللغة والوضوح</a><a href="#AI">علامات الكتابة الآلية</a><a href="#LK">الربط بين الأجزاء</a><a href="#EX">الأمثلة</a><a href="#CN">الاتساق والدقة</a><a href="#EV">التمارين والتقييم</a><a href="#LV">المستوى والتدرج</a><a href="#dev">الجزء الأول</a>
+  <a href="#how">الدرجات</a><a href="#levels">المذكرات والمستويات</a>
+  <a href="#ID">الهوية البصرية</a><a href="#ST">بنية الجزء</a><a href="#LG">اللغة والوضوح</a><a href="#AI">علامات الكتابة الآلية</a><a href="#LK">الربط بين الأجزاء</a><a href="#EX">الأمثلة</a><a href="#CN">الاتساق والدقة</a><a href="#EV">التمارين والتقييم</a><a href="#LV">المستوى والتدرج</a>
 </nav>
 
 <main>
-<section class="band" id="decide"><div class="in decide">
-  <div class="kick"><i></i>قرارات المالك</div>
-  <h2>5 قرارات اعتمدها المالك</h2>
-  <ol><li><p><b style="color:var(--paper)">اللهجة:</b> فصحى مبسطة في الشرح والتعريفات، ولهجة سعودية خفيفة مسموحة في العناوين الجاذبة والجمل القصيرة والتطبيق العملي فقط (مثل الجزء الأول). الفصحى في كل الجزء مسموحة.</p></li><li><p><b style="color:var(--paper)">التمارين:</b> من الجزء الثاني فما بعده: «اختبر فهمك» وورقة العمل ومفتاح الإجابات مسموحة، بدون خطوط كتابة. الخانات بطاقات فاضية، والأسئلة بطاقات بدون سطور.</p></li><li><p><b style="color:var(--paper)">أسماء المستويات:</b> المستوى الأول «مستوى تأسيسي»، والثاني «مستوى متوسط»، والثالث «مستوى متقدم».</p></li><li><p><b style="color:var(--paper)">جملة الغلاف الخلفي:</b> تتصحح إلى «هنا لا تكتفِ بما تعلمته… بل اصنع طريقك وابتكر.» في كل الأجزاء والموقع.</p></li><li><p><b style="color:var(--paper)">التدرج:</b> المستوى يتغيّر بين المذكرات لا بين الأجزاء. داخل المذكرة كل جزء أصعب قليلًا من الذي قبله. والمذكرة التالية تبدأ من مستوى قريب من آخر جزء قبلها، وفي أولها صفحة «قبل ما تبدأ».</p></li></ol>
-</div></section>
-
 <section class="band" id="how"><div class="in">
-  <div class="kick"><i></i>الحكم</div>
-  <h2>كيف تحكم المنصة على الملف</h2>
+  <div class="kick"><i></i>الدرجات</div>
+  <h2>لكل قاعدة درجة</h2>
   <p class="lead">لمن تُكتب المذكرة: طلاب المدارس والجامعات، ومن يتعلم الأتمتة من الصفر. يقرأ الطالب المذكرة وحده بدون معلم، فكل ما يحتاجه لفهمها يجب أن يكون داخلها أو في جزء سابق منها.</p>
   <div class="grid2">
     <div class="card dk"><h3>مانع</h3><p>الملف لا يُعتمد حتى يُصلح هذا البند.</p></div><div class="card"><h3>مهم</h3><p>يُصلح قبل النشر، إلا إذا قرر المالك استثناءه وكتب السبب.</p></div><div class="card"><h3>تحسين</h3><p>ملاحظة تُحسّن الجودة، ولا تمنع الاعتماد.</p></div>
@@ -134,7 +128,6 @@ th { color: var(--muted); font-weight: 800; }
   <div class="grid2">
     <div class="card dk"><h3>مطابق</h3><p>لا يوجد أي بند «مانع» ولا «مهم» غير مطابق.</p></div>
     <div class="card"><h3>يحتاج تعديل</h3><p>بند «مانع» واحد على الأقل، أو بند «مهم» بلا استثناء مكتوب من المالك.</p></div>
-    <div class="card"><h3>التقرير</h3><p>لكل بند غير مطابق: رقم البند، والصفحة، والنص كما ورد، وسبب المخالفة، واقتراح صياغة جاهز للنسخ. وفي أعلى التقرير حكم عام وعدد المخالفات حسب الدرجة.</p></div>
   </div>
 </div></section>
 
@@ -162,34 +155,6 @@ th { color: var(--muted); font-weight: 800; }
   </div></div>
 </div></section>
 
-<section class="band" id="memo"><div class="in">
-  <div class="kick"><i></i>مستوى تأسيسي</div>
-  <h2>أتمتة الأعمال من الصفر</h2>
-  <p class="lead">ما تعرفه المنصة عن المذكرة لتفحص الربط بين أجزائها: المواضيع، وكلمة المفاتيح، وأدوات كل جزء وصفحاتها.</p>
-  <div class="parts"><div class="part">
-    <div class="n"><bdi>01</bdi></div><h3>اكتشف</h3><div class="st">منشور</div>
-    <p style="margin:8px 0 0;font-size:15px">الفصل الأول: من المهمة المتكررة إلى الأتمتة</p>
-    <div class="key">كلمة المفاتيح: <b>انطلق</b></div>
-    <ul><li>مقدمة في أتمتة الأعمال</li><li>المهام المتكررة وفرص الأتمتة</li><li>مكونات سير العمل</li><li>أنواع الأتمتة</li><li>الفرق بين الأتمتة والذكاء الاصطناعي</li></ul>
-    <p style="margin:10px 0 0;font-size:14px;color:var(--muted)">الأدوات: الأسئلة الخمسة (ص 9)، مثال نورة (ص 10)، القطع الخمس لسير العمل (ص 11)، أشكال المخطط الانسيابي (ص 12)، أنواع الأتمتة (ص 13)</p>
-    
-  </div><div class="part on">
-    <div class="n"><bdi>02</bdi></div><h3>صمّم</h3><div class="st">مكتوب، لم يُرفع للمنصة بعد</div>
-    <p style="margin:8px 0 0;font-size:15px">الفصل الثاني: من الفكرة إلى المخطط</p>
-    <div class="key">كلمة المفاتيح: <b>تصميم</b></div>
-    <ul><li>ارسم الوضع الحالي</li><li>ابحث عن سبب المشكلة</li><li>صمّم الطريقة الجديدة</li><li>حدّد من يفعل ماذا</li><li>استعدّ للأخطاء</li></ul>
-    
-    <p style="margin:10px 0 0;font-size:14px"><b>حالات الطلب:</b> <code>بانتظار المراجعة</code> <code>بانتظار الدفع</code> <code>مؤكد</code> <code>ملغى</code></p>
-  </div><div class="part">
-    <div class="n"><bdi>03</bdi></div><h3>شغّل</h3><div class="st">لم يُكتب بعد</div>
-    
-    
-    
-    
-    
-  </div></div>
-</div></section>
-
 <section class="band cat" id="ID"><div class="in">
   <div class="kick"><i></i>القسم <bdi>ID</bdi></div>
   <h3>الهوية البصرية <small>10 قواعد</small></h3>
@@ -197,113 +162,73 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="ID-01">
     <header><span class="rid">ID-01</span><h4>خط واحد فقط: Alan Sans</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">كل النص بخط <bdi>Alan Sans</bdi>، بما فيه الأرقام والكلمات الإنجليزية والمخططات. لا خط ثانٍ.</p>
+    
     <p class="why"><b>ليش؟</b> الخط من أوضح علامات الهوية، وخلط الخطوط يُفقد المذكرة شكلها الموحّد.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة قائمة الخطوط المضمّنة في الـ<bdi>PDF</bdi>. أي خط لا يبدأ اسمه بـ <bdi>AlanSans</bdi> أو <bdi>Alan Sans</bdi> مخالفة، مع الصفحات التي يظهر فيها.</p></details>
   </article>
   <article class="rule" id="ID-02">
     <header><span class="rid">ID-02</span><h4>الألوان من لوحة الأكاديمية فقط</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">ثلاثة ألوان تبني الصفحة: الورق <bdi>#F2EFE8</bdi>، والحبر <bdi>#141413</bdi>، والبرتقالي <bdi>#FF5A1F</bdi>. والباقي درجات منها: الرمل <bdi>#E5DFD3</bdi> للبطاقات الفاتحة، والرمادي <bdi>#66625A</bdi> للنص الثانوي، ونص البطاقة الرملية <bdi>#3B3A36</bdi>، ودرجات الحبر <bdi>#262624</bdi> و<bdi>#232321</bdi> و<bdi>#2E2E2B</bdi> داخل الأشكال الداكنة.</p>
-    <p class="why"><b>ليش؟</b> لون جديد (أزرق، أخضر، بنفسجي) يجعل الجزء يبدو من سلسلة أخرى. وهذا كان من عيوب مسودة الجزء الثاني الأصلية.</p>
-    
     <div class="sw"><span style="--c:#F2EFE8"><i></i><bdi>#F2EFE8</bdi></span><span style="--c:#141413"><i></i><bdi>#141413</bdi></span><span style="--c:#FF5A1F"><i></i><bdi>#FF5A1F</bdi></span><span style="--c:#E5DFD3"><i></i><bdi>#E5DFD3</bdi></span><span style="--c:#66625A"><i></i><bdi>#66625A</bdi></span><span style="--c:#3B3A36"><i></i><bdi>#3B3A36</bdi></span><span style="--c:#262624"><i></i><bdi>#262624</bdi></span><span style="--c:#232321"><i></i><bdi>#232321</bdi></span><span style="--c:#2E2E2B"><i></i><bdi>#2E2E2B</bdi></span></div>
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>استخراج ألوان النص والأشكال من الـ<bdi>PDF</bdi>، ومقارنتها باللوحة بهامش تقريب صغير. كل لون خارجها يُذكر مع صفحاته.</p></details>
+    <p class="why"><b>ليش؟</b> لون جديد يجعل الجزء يبدو من سلسلة أخرى.</p>
   </article>
   <article class="rule" id="ID-03">
     <header><span class="rid">ID-03</span><h4>البرتقالي للإشارة، لا للخلفية</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">البرتقالي لكلمة أو كلمتين في العنوان، والأرقام، والأيقونات، والمعيّن في المخطط، وزر رئيسي واحد. لا مساحات برتقالية كبيرة، ولا فقرة كاملة بالبرتقالي. والنص فوق البرتقالي بلون الحبر، لا بالأبيض.</p>
+    
     <p class="why"><b>ليش؟</b> البرتقالي يشد العين إلى المهم. إذا كثر، ضاع المهم.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة صور الصفحات: هل يوجد سطح برتقالي كبير، أو نص طويل برتقالي، أو نص أبيض فوق البرتقالي؟</p></details>
   </article>
   <article class="rule" id="ID-04">
     <header><span class="rid">ID-04</span><h4>الاسم والشعار</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الاسم «أكاديمية رمـز» بالعربي وبالكشيدة في «رمـز». لا «<bdi>Ramz Academy</bdi>» ولا «أكاديمية رمز» بدون كشيدة. واسم الشركة «رمـز أتمتة الأعمال» لا «رمـز لأتمتة الأعمال». والشعار البرتقالي يوضع مباشرة على الصفحة، بلا مربع أو خلفية، ولا يُعاد رسمه أو تلوينه.</p>
+    
     <p class="why"><b>ليش؟</b> قرارات ثابتة من المالك.</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>Ramz Academy</code> <code>أكاديمية رمز</code> <code>رمـز لأتمتة الأعمال</code> <code>رمز لأتمتة الأعمال</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يبحث عن الصيغ الخاطئة في النص. والذكاء الاصطناعي ينظر في صورة الغلاف والترويسة: هل الشعار على مربع أو بلون آخر؟</p></details>
   </article>
   <article class="rule" id="ID-05">
     <header><span class="rid">ID-05</span><h4>سطر الإعداد</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الغلاف والغلاف الخلفي يقولان «إعداد فريق أكاديمية رمـز». لا «بقلم» ولا اسم شخص. وكذلك حقل الكاتب في خصائص الـ<bdi>PDF</bdi>.</p>
+    
     <p class="why"><b>ليش؟</b> قرار المالك (11 ديسمبر).</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>بقلم</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>البحث عن «إعداد فريق أكاديمية رمـز» في الغلاف، وعن «بقلم» في كل الملف، وقراءة حقل <bdi>Author</bdi> في خصائص الـ<bdi>PDF</bdi>.</p></details>
   </article>
   <article class="rule" id="ID-06">
     <header><span class="rid">ID-06</span><h4>الترويسة والتذييل</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت</span></div>
-    <p class="r">الترويسة في كل صفحة داخلية: «أكاديمية رمـز / أتمتة الأعمال من الصفر» (أو اسم المذكرة) مع الشعار وخط تحتها. والتذييل: اسم القسم مثل «الفصل الثاني / 03»، ورقم الصفحة من رقمين. وفي آخر صفحة من كل موضوع شارة «مفتاح الموضوع <bdi>NN</bdi>» مع حرفه.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">الترويسة في كل صفحة داخلية: «أكاديمية رمـز / اسم المذكرة» مع الشعار وخط تحتها. والتذييل: اسم القسم (الفصل ورقم الموضوع)، ورقم الصفحة من رقمين. وفي آخر صفحة من كل موضوع شارة «مفتاح الموضوع <bdi>NN</bdi>» مع حرفه.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يعرف دائمًا أين هو. والشارة جزء من فكرة المفاتيح التي تفتح التطبيق العملي.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>استخراج نص أعلى وأسفل كل صفحة ومقارنته بالصيغة. ورقم الصفحة في التذييل يطابق ترتيبها الفعلي في الملف.</p></details>
   </article>
   <article class="rule" id="ID-07">
     <header><span class="rid">ID-07</span><h4>العناصر الثابتة في كل جزء</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">الشكل الداكن الناعم مع «الجيب» الفاتح (على شكل حرف L) في: الغلاف، وافتتاحية الفصل، وحصيلة الفصل، والتطبيق العملي. وأحجار الدومينو في الغلاف: عدد البرتقالي منها يساوي رقم الجزء.</p>
+    
     <p class="why"><b>ليش؟</b> هذه العناصر تربط الأجزاء ببعض بصريًا.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة صور هذه الصفحات الأربع وعدّ أحجار الدومينو البرتقالية في الغلاف.</p></details>
   </article>
   <article class="rule" id="ID-08">
     <header><span class="rid">ID-08</span><h4>الوسوم الثابتة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">البطاقات تحمل وسمًا من هذه فقط: تنبيه، نصيحة، مفهوم، مثال من الحياة، مثال تقني، لمحة تاريخية. واقتباس المذكرة في بطاقة «من المذكرة». لا وسوم جديدة بأسماء أخرى.</p>
+    
     <p class="why"><b>ليش؟</b> الجزء الأول يشرح هذه الوسوم في «دليل التعلّم»، والطالب تعوّد عليها.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يجمع عناوين البطاقات القصيرة، والذكاء الاصطناعي يحكم هل هي وسم جديد أم عنوان عادي.</p></details>
   </article>
   <article class="rule" id="ID-09">
     <header><span class="rid">ID-09</span><h4>المخططات برموز الجزء الأول</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">أي مخطط يستخدم أشكال صفحة 12 في الجزء الأول فقط: البيضاوي للبداية والنهاية، ومتوازي الأضلاع لإدخال البيانات، والمعيّن البرتقالي للقرار أو الشرط، والمستطيل للإجراء، وأسهم للاتجاه. ولكل معيّن مخرجان مكتوب عليهما (نعم/لا، أو ما يقابلهما).</p>
-    <p class="why"><b>ليش؟</b> الطالب تعلّم هذه الرموز ويجب أن يراها نفسها. وكانت من عيوب المسودة الأصلية.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة صورة كل مخطط: أي شكل غير هذه الأربعة، أو قرار بلا مخرجين مكتوبين، أو مخطط بلا بداية ونهاية.</p></details>
+    <p class="why"><b>ليش؟</b> الطالب تعلّم هذه الرموز، ويجب أن يراها نفسها في كل مخطط.</p>
   </article>
   <article class="rule" id="ID-10">
     <header><span class="rid">ID-10</span><h4>مقاس الصفحة والأرقام</h4></header>
-    <div class="tags"><span class="sev minor">تحسين</span><span class="chk">سكربت</span></div>
-    <p class="r">صفحات <bdi>A4</bdi>. والأرقام بالأرقام العربية المستخدمة في الجزء الأول (0 1 2 3...)، لا الهندية (٠ ١ ٢ ٣). ورقم الموضوع والصفحة من رقمين: 01، 02.</p>
-    <p class="why"><b>ليش؟</b> توحيد الشكل مع الجزء الأول.</p>
+    <div class="tags"><span class="sev minor">تحسين</span></div>
+    <p class="r">صفحات <bdi>A4</bdi>. والأرقام 0 1 2 3، لا ٠ ١ ٢ ٣. ورقم الموضوع والصفحة من رقمين: 01، 02.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة مقاس الصفحات من الـ<bdi>PDF</bdi>، والبحث عن الأرقام الهندية.</p></details>
+    <p class="why"><b>ليش؟</b> توحيد الشكل بين كل الأجزاء.</p>
   </article></div>
 </div></section><section class="band cat" id="ST"><div class="in">
   <div class="kick"><i></i>القسم <bdi>ST</bdi></div>
@@ -312,69 +237,45 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="ST-01">
     <header><span class="rid">ST-01</span><h4>ترتيب الأقسام</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
-    <p class="r">1) الغلاف. 2) «أين أنت الآن؟»: خريطة الأجزاء الثلاثة وموقع هذا الجزء. 3) «تذكّر من الجزء السابق» (من الجزء الثاني فما بعده). 4) افتتاحية الفصل: المواضيع الخمسة و«عبارة الفصل». 5) المواضيع الخمسة. 6) حصيلة الفصل في صفحة. 7) التطبيق العملي المقفل. 8) ورقة العمل واختبار الفهم ومفتاح الإجابات (انظر القرار المفتوح). 9) تمهيد للجزء التالي. 10) الغلاف الخلفي.</p>
+    <div class="tags"><span class="sev block">مانع</span></div>
+    <p class="r">1) الغلاف. 2) «أين أنت الآن؟»: خريطة الأجزاء الثلاثة وموقع هذا الجزء. 3) «تذكّر من الجزء السابق» (من الجزء الثاني فما بعده). 4) افتتاحية الفصل: المواضيع الخمسة و«عبارة الفصل». 5) المواضيع الخمسة. 6) حصيلة الفصل في صفحة. 7) التطبيق العملي المقفل. 8) ورقة العمل، و«اختبر فهمك»، ومفتاح الإجابات. 9) تمهيد للجزء التالي. 10) الغلاف الخلفي.</p>
+    
     <p class="why"><b>ليش؟</b> الترتيب الثابت يقلل التشتت، ويجعل المنصة تعرف أين تبحث عن كل قسم.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يبحث عن عناوين الأقسام بالترتيب. والذكاء الاصطناعي يحكم إذا جاء القسم بعنوان مختلف قليلًا.</p></details>
   </article>
   <article class="rule" id="ST-02">
     <header><span class="rid">ST-02</span><h4>خمسة مواضيع</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الفصل فيه خمسة مواضيع بالضبط. أول صفحة من كل موضوع تحمل «<bdi>NN</bdi> من 05» واسم الموضوع بالعربي، وتحته اسمه الإنجليزي صغيرًا. وأسماء المواضيع في الافتتاحية والصفحات والحصيلة وقائمة المفاتيح متطابقة حرفيًا.</p>
+    
     <p class="why"><b>ليش؟</b> فكرة المفاتيح الخمسة والقفل مبنية على خمسة مواضيع.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>جمع أسماء المواضيع من الافتتاحية ومن رؤوس المواضيع ومن قائمة المفاتيح، ومقارنتها.</p></details>
   </article>
   <article class="rule" id="ST-03">
     <header><span class="rid">ST-03</span><h4>حروف المفاتيح</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
-    <p class="r">في أسفل آخر صفحة من كل موضوع حرف واحد. الحروف الخمسة بالترتيب تكوّن كلمة الجزء (الجزء الأول «انطلق»، الثاني «تصميم»). وصفحة التطبيق العملي تذكر لكل مفتاح رقم صفحته الصحيح، ورابط التطبيق في الموقع بالصيغة: <bdi>academy.ramz.net.sa/memos</bdi>/&lt;المذكرة&gt;/<bdi>part-N/#practice</bdi></p>
+    <div class="tags"><span class="sev block">مانع</span></div>
+    <p class="r">في أسفل آخر صفحة من كل موضوع حرف واحد. الحروف الخمسة بالترتيب تكوّن كلمة الجزء. وصفحة التطبيق العملي تذكر لكل مفتاح رقم صفحته الصحيح، ورابط التطبيق في الموقع بالصيغة: <bdi>academy.ramz.net.sa/memos</bdi>/&lt;المذكرة&gt;/<bdi>part-N/#practice</bdi></p>
+    
     <p class="why"><b>ليش؟</b> القارئ يجمع الحروف ليفتح التطبيق العملي في الموقع. حرف خطأ أو رقم صفحة خطأ يعني أن القفل لا ينفتح.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة شارات «مفتاح الموضوع» وصفحاتها، وتكوين الكلمة ومقارنتها بالمسجّل للجزء، ومقارنة أرقام الصفحات في قائمة المفاتيح، وفحص الرابط.</p></details>
   </article>
   <article class="rule" id="ST-04">
     <header><span class="rid">ST-04</span><h4>حصيلة الفصل في صفحة واحدة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">صفحة واحدة تجمع أهم فكرة من كل موضوع، بنفس أسماء المواضيع والأدوات. لا معلومة جديدة فيها.</p>
+    
     <p class="why"><b>ليش؟</b> الحصيلة مراجعة، لا شرح جديد.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>مقارنة محتوى الحصيلة بالمواضيع: هل فيها فكرة لم تُشرح؟ هل نقص موضوع؟</p></details>
   </article>
   <article class="rule" id="ST-05">
     <header><span class="rid">ST-05</span><h4>التطبيق العملي</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">تطبيق واحد ينفّذه الطالب بنفسه، مربوط بأدوات الجزء بأسمائها (مثلًا القطع الخمس). الخطوات مرقمة، وأسماء الأزرار بالعربي ثم الإنجليزي بين قوسين. ويُذكر ما يحتاجه قبل البدء. وإذا لم تُجرَّب الخطوات على جهاز حقيقي، يُكتب ذلك في ملاحظة للفريق.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">تطبيق واحد ينفّذه الطالب بنفسه، مربوط بأدوات الجزء بأسمائها. الخطوات مرقمة، وأسماء الأزرار بالعربي ثم الإنجليزي بين قوسين. ويُذكر ما يحتاجه قبل البدء. وإذا لم تُجرَّب الخطوات على جهاز حقيقي، يُكتب ذلك في ملاحظة للفريق.</p>
+    
     <p class="why"><b>ليش؟</b> التطبيق هو المكان الذي تتحول فيه الفكرة إلى عمل.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة صفحات التطبيق: هل الخطوات كاملة ومرتبة، وهل كل خطوة مربوطة بأداة من الجزء؟</p></details>
   </article>
   <article class="rule" id="ST-06">
     <header><span class="rid">ST-06</span><h4>تمهيد للجزء التالي والغلاف الخلفي</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">قبل الغلاف الخلفي صفحة تقول للطالب ماذا سيتعلم في الجزء التالي، وتطلب منه أن يحتفظ بعمله في هذا الجزء لأنه سيبني عليه. والغلاف الخلفي فيه عبارة الأكاديمية الثابتة وسطر الإعداد.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يعرف أن السلسلة مستمرة، ولا يرمي عمله.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>البحث عن صفحة التمهيد قبل الأخيرة، والذكاء الاصطناعي يتأكد أنها تطلب الاحتفاظ بالعمل.</p></details>
   </article></div>
 </div></section><section class="band cat" id="LG"><div class="in">
   <div class="kick"><i></i>القسم <bdi>LG</bdi></div>
@@ -383,113 +284,73 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="LG-01">
     <header><span class="rid">LG-01</span><h4>جمل قصيرة وفكرة واحدة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">فكرة واحدة في كل فقرة. وطول الجملة حسب مستوى المذكرة (المستوى التأسيسي: متوسط 16 كلمة، وأقصى 28).</p>
+    
     <p class="why"><b>ليش؟</b> الجملة الطويلة تُضيّع الطالب قبل أن يصل إلى آخرها.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يحسب طول الجمل ويُخرج الأطول من الحد. والذكاء الاصطناعي يقترح تقسيمها.</p></details>
   </article>
   <article class="rule" id="LG-02">
     <header><span class="rid">LG-02</span><h4>كلمات يعرفها طالب المدرسة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">استخدم الكلمة الشائعة. إذا وُجدت كلمتان بنفس المعنى، اختر الأقرب للطالب. لا تعبيرات غامضة أو مركّبة.</p>
+    
     <p class="why"><b>ليش؟</b> الكلمة الغريبة توقف الفهم.</p>
-    <div class="ex"><p class="bad"><span>خطأ</span>مشتريات متزامنة</p><p class="good"><span>صواب</span>طلبات تصل في الوقت نفسه</p></div>
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يقرأ كل صفحة بعين طالب في الثانوية، ويستخرج كل كلمة أو عبارة قد لا يفهمها، مع بديل.</p></details>
   </article>
   <article class="rule" id="LG-03">
     <header><span class="rid">LG-03</span><h4>كل مصطلح جديد يُعرَّف قبل استخدامه</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">أول مرة يظهر فيها مصطلح جديد، يكون في بطاقة «مفهوم»: الاسم العربي، وتحته الاسم الإنجليزي صغيرًا، وتعريف من سطر واحد. لا يُستخدم المصطلح في صفحة قبل صفحة تعريفه. والمصطلحات المعرّفة في جزء سابق لا تحتاج تعريفًا جديدًا.</p>
-    <p class="why"><b>ليش؟</b> أكبر عيب في المسودة الأصلية للجزء الثاني: نحو 20 مصطلحًا، كثير منها بلا تعريف.</p>
-    <div class="ex"><p class="bad"><span>خطأ</span>نرسم مخطط <bdi>Swimlane</bdi> للعملية.</p><p class="good"><span>صواب</span>بطاقة «مفهوم»: مخطط المسارات (<bdi>Swimlane</bdi>): مخطط يقسم الخطوات على من ينفّذها، لكل شخص أو نظام صف خاص.</p></div>
     
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>استخراج كل مصطلح تقني (عربي أو إنجليزي) مع أول صفحة يظهر فيها، والتحقق من وجود بطاقة «مفهوم» له في تلك الصفحة أو قبلها، أو في جزء سابق.</p></details>
+    <p class="why"><b>ليش؟</b> المصطلح بلا تعريف يوقف فهم الطالب، وهو يقرأ وحده.</p>
   </article>
   <article class="rule" id="LG-04">
     <header><span class="rid">LG-04</span><h4>عدد المصطلحات الجديدة في الصفحة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">مصطلحان جديدان في الصفحة كحد أقصى. وفي صفحة مقارنة بين أنواع (مثل أنواع الأتمتة الثلاثة) ثلاثة كحد أقصى. وعدد المصطلحات الجديدة في الجزء كله لا يتجاوز حد المستوى.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">مصطلحان جديدان في الصفحة كحد أقصى، وثلاثة في صفحة تقارن بين أنواع. وعدد المصطلحات الجديدة في الجزء كله لا يتجاوز حد المستوى.</p>
+    
     <p class="why"><b>ليش؟</b> كثرة المصطلحات في مكان واحد تجعل الصفحة صعبة الحفظ والفهم.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>من قائمة المصطلحات في البند <bdi>LG-03</bdi>، عدّها لكل صفحة وللجزء، وقارنها بحدود المستوى.</p></details>
   </article>
   <article class="rule" id="LG-05">
     <header><span class="rid">LG-05</span><h4>القواعد: تمييز العدد</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
-    <p class="r">من 3 إلى 10: المعدود جمع مجرور («3 علب»، «10 طلبات»). من 11 إلى 99: المعدود مفرد منصوب («40 طلبًا»، «15 دقيقة»). والمئة والألف: مفرد مجرور («100 طلب»).</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">من 3 إلى 10: المعدود جمع مجرور. من 11 إلى 99: المعدود مفرد منصوب. والمئة والألف: مفرد مجرور.</p>
+    
     <p class="why"><b>ليش؟</b> خطأ شائع يلاحظه القارئ فورًا.</p>
-    
-    
-    <div class="scroll"><table><thead><tr><th>المفرد</th><th>3 إلى 10</th><th>11 إلى 99</th></tr></thead><tbody><tr><td>طلب</td><td>3 طلبات</td><td>15 طلبًا</td></tr><tr><td>ساعة</td><td>3 ساعات</td><td>15 ساعة</td></tr><tr><td>دقيقة</td><td>3 دقائق</td><td>15 دقيقة</td></tr><tr><td>يوم</td><td>3 أيام</td><td>15 يومًا</td></tr><tr><td>علبة</td><td>3 علب</td><td>15 علبة</td></tr><tr><td>خطوة</td><td>3 خطوات</td><td>15 خطوة</td></tr><tr><td>صفحة</td><td>3 صفحات</td><td>15 صفحة</td></tr><tr><td>سؤال</td><td>3 أسئلة</td><td>15 سؤالًا</td></tr><tr><td>موضوع</td><td>3 مواضيع</td><td>15 موضوعًا</td></tr><tr><td>عميل</td><td>3 عملاء</td><td>15 عميلًا</td></tr><tr><td>ريال</td><td>3 ريالات</td><td>15 ريالًا</td></tr></tbody></table></div>
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يجد كل رقم بعده اسم من القائمة ويطبّق القاعدة. والذكاء الاصطناعي يراجع الأسماء غير الموجودة في القائمة.</p></details>
   </article>
   <article class="rule" id="LG-06">
     <header><span class="rid">LG-06</span><h4>القواعد: فعل النهي مجزوم</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
-    <p class="r">بعد «لا» الناهية يُجزم الفعل: «لا تكتفِ»، «لا تخترْ»، «لا تنسَ»، «لا تقلْ»، «لا تكنْ». أما «لا» النافية في جملة خبرية فيبقى الفعل كما هو: «أنت لا تكتفي بالقراءة».</p>
-    <p class="why"><b>ليش؟</b> كان في مسودة الجزء الثاني «لا تكتفي» و«لا تختار» في موضع النهي.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">بعد «لا» الناهية يُجزم الفعل. أما «لا» النافية في جملة خبرية فيبقى الفعل كما هو.</p>
     
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>لا تكتفي</code> <code>لا تختار</code> <code>لا تنسى</code> <code>لا تبقى</code> <code>لا ترمي</code> <code>لا تمشي</code> <code>لا تقول</code> <code>لا تكون</code> <code>لا تنتهي</code> <code>لا تخاف</code> <code>لا تبني</code> <code>لا تلغي</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يلتقط هذه الصيغ. والذكاء الاصطناعي يحكم: هل «لا» ناهية (خطأ) أم نافية (صحيح)؟</p></details>
+    <p class="why"><b>ليش؟</b> خطأ شائع يلاحظه القارئ فورًا.</p>
   </article>
   <article class="rule" id="LG-07">
     <header><span class="rid">LG-07</span><h4>إملاء وصيغ متفق عليها</h4></header>
-    <div class="tags"><span class="sev minor">تحسين</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
-    <p class="r">«ملغى» بالألف المقصورة. «بدلًا من» أفضل من «بدل». التنوين على الألف: «تلقائيًا» لا «تلقائياً». «المورّد» لا «الموّرد». الهمزات صحيحة.</p>
+    <div class="tags"><span class="sev minor">تحسين</span></div>
+    <p class="r">«ملغى» بالألف المقصورة. «بدلًا من» أفضل من «بدل». التنوين على الحرف قبل الألف (ـًا). الشدة والهمزات في مكانها الصحيح.</p>
+    
     <p class="why"><b>ليش؟</b> أخطاء ظهرت في المسودات السابقة.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يبحث عن الصيغ الخاطئة المعروفة. والذكاء الاصطناعي يراجع الإملاء والهمزات في كل الملف.</p></details>
   </article>
   <article class="rule" id="LG-08">
     <header><span class="rid">LG-08</span><h4>لا كلمات تُقرأ بأكثر من معنى</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">تجنّب الجملة التي تُفهم بطريقتين. إذا كانت الكلمة تحتمل قراءتين، أعد صياغتها.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يقرأ وحده، ولا أحد يصحح له الفهم.</p>
-    <div class="ex"><p class="bad"><span>خطأ</span>فقد توقف العمل</p><p class="good"><span>صواب</span>فقد يتوقف العمل</p></div>
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يبحث عن جمل تحتمل معنيين ويقترح صياغة واحدة واضحة.</p></details>
   </article>
   <article class="rule" id="LG-09">
     <header><span class="rid">LG-09</span><h4>اللهجة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">فصحى مبسطة في الشرح والتعريفات، ولهجة سعودية خفيفة مسموحة في العناوين الجاذبة والجمل القصيرة والتطبيق العملي فقط (مثل الجزء الأول). الفصحى في كل الجزء مسموحة. لا لهجة في بطاقات «مفهوم» ولا في التعريفات.</p>
-    <p class="why"><b>ليش؟</b> الجزء الأول يخلط بهذا الشكل، والجزء الثاني الجديد فصحى فقط. يجب أن تكون الأجزاء على نفس النمط.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">فصحى مبسطة في الشرح والتعريفات. واللهجة السعودية الخفيفة مسموحة في العناوين الجاذبة والجمل القصيرة والتطبيق العملي فقط. والفصحى في كل الجزء مسموحة. لا لهجة في بطاقات «مفهوم» ولا في التعريفات.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يستخرج الجمل العامية ويتحقق أنها في الأماكن المسموحة فقط.</p></details>
+    <p class="why"><b>ليش؟</b> الأجزاء كلها على نمط لغوي واحد.</p>
   </article>
   <article class="rule" id="LG-10">
     <header><span class="rid">LG-10</span><h4>كلمات ممنوعة في الأكاديمية</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">المحتوى اسمه «مذكرات»، لا «مقالة» ولا «مقالات».</p>
+    
     <p class="why"><b>ليش؟</b> قرار ثابت للأكاديمية.</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>مقالة</code> <code>مقالات</code> <code>المقال </code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>بحث نصي.</p></details>
   </article></div>
 </div></section><section class="band cat" id="AI"><div class="in">
   <div class="kick"><i></i>القسم <bdi>AI</bdi></div>
@@ -498,69 +359,45 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="AI-01">
     <header><span class="rid">AI-01</span><h4>لا شرطة طويلة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">لا تُستخدم الشرطة الطويلة (—) ولا المتوسطة (–) داخل النص العربي. استخدم الفاصلة أو النقطة أو النقطتين.</p>
+    
     <p class="why"><b>ليش؟</b> من أوضح علامات النص المولّد آليًا.</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>—</code> <code>–</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>بحث نصي، مع ذكر الصفحة والجملة.</p></details>
   </article>
   <article class="rule" id="AI-02">
     <header><span class="rid">AI-02</span><h4>عبارات مستهلكة ممنوعة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">لا تُستخدم هذه العبارات: «رحلة» و«رحلتك» بالمعنى المجازي، «عالم الأتمتة»، «ليس مجرد... بل» و«مو مجرد»، «القاعدة الذهبية»، «بكل سهولة»، «سحر» و«سحري»، «ثوري» و«ثورة».</p>
+    
     <p class="why"><b>ليش؟</b> عبارات تتكرر في النصوص المولّدة وتجعل الكلام عامًا.</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>رحلة</code> <code>رحلتك</code> <code>رحلتنا</code> <code>عالم الأتمتة</code> <code>ليس مجرد</code> <code>ليست مجرد</code> <code>مو مجرد</code> <code>مجرد فكرة</code> <code>القاعدة الذهبية</code> <code>بكل سهولة</code> <code>سحر</code> <code>سحري</code> <code>ثوري</code> <code>ثورة</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يلتقطها. والذكاء الاصطناعي يستبعد المعنى الحقيقي (مثل «رحلة الفصل» في تمرين عن رحلة مدرسية) ويقترح بديلًا للمجازي.</p></details>
   </article>
   <article class="rule" id="AI-03">
     <header><span class="rid">AI-03</span><h4>عبارات تحتاج انتباهًا</h4></header>
-    <div class="tags"><span class="sev minor">تحسين</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev minor">تحسين</span></div>
     <p class="r">تجنّب أيضًا: «في عالمنا المتسارع»، «لا شك أن»، «مما لا شك فيه»، «تجدر الإشارة»، «الجدير بالذكر»، «في الختام»، «دعونا»، «هيا بنا»، «أطلق العنان»، «نقلة نوعية»، «يُعد من أهم»، «حجر الأساس»، «بلا حدود»، «عالم ال...» بالمعنى المجازي.</p>
+    
     <p class="why"><b>ليش؟</b> ليست خطأ دائمًا، لكنها تُضعف النص وتشبه الكتابة الآلية.</p>
-    
-    
-    
-    <p class="pat"><b>يلتقطها السكربت:</b> <code>عالمنا المتسارع</code> <code>لا شك أن</code> <code>مما لا شك فيه</code> <code>تجدر الإشارة</code> <code>الجدير بالذكر</code> <code>في الختام</code> <code>دعونا</code> <code>هيا بنا</code> <code>أطلق العنان</code> <code>نقلة نوعية</code> <code>من أهم</code> <code>حجر الأساس</code> <code>بلا حدود</code> <code>في عالم ال</code></p>
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يلتقطها، والذكاء الاصطناعي يقترح جملة مباشرة بدلها.</p></details>
   </article>
   <article class="rule" id="AI-04">
     <header><span class="rid">AI-04</span><h4>لا إيموجي</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">لا رموز تعبيرية في النص. الأيقونات تأتي من تصميم الأكاديمية فقط.</p>
+    
     <p class="why"><b>ليش؟</b> لا تناسب هوية المذكرة.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>البحث عن أي رمز في نطاقات الإيموجي.</p></details>
   </article>
   <article class="rule" id="AI-05">
     <header><span class="rid">AI-05</span><h4>لا مبالغة ولا جمل فارغة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">كل جملة تقول شيئًا يستفيد منه الطالب. لا تزيين، ولا وعود كبيرة، ولا ثلاثيات متكررة («أسرع، وأدق، وأذكى») في كل فقرة، ولا جمل عامة تصلح لأي موضوع.</p>
+    <div class="tags"><span class="sev major">مهم</span></div>
+    <p class="r">كل جملة تقول شيئًا يستفيد منه الطالب. لا تزيين، ولا وعود كبيرة، ولا ثلاثيات متكررة في كل فقرة، ولا جمل عامة تصلح لأي موضوع.</p>
+    
     <p class="why"><b>ليش؟</b> الجملة الفارغة تأخذ وقت الطالب ولا تعطيه شيئًا.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يستخرج الجمل التي لو حُذفت لما نقص شيء من الفهم، ويقترح حذفها أو استبدالها بمعلومة.</p></details>
   </article>
   <article class="rule" id="AI-06">
     <header><span class="rid">AI-06</span><h4>نبرة إنسانية ثابتة</h4></header>
-    <div class="tags"><span class="sev minor">تحسين</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev minor">تحسين</span></div>
     <p class="r">النبرة نفسها في كل الجزء: نخاطب الطالب مباشرة بـ«أنت» وبجمل بسيطة. لا انتقال مفاجئ إلى لغة رسمية جامدة أو لغة تسويقية.</p>
+    
     <p class="why"><b>ليش؟</b> تغيّر النبرة بين الصفحات يكشف أن النص مجمّع من أكثر من مصدر.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يقارن نبرة الصفحات ويذكر الصفحات المختلفة.</p></details>
   </article></div>
 </div></section><section class="band cat" id="LK"><div class="in">
   <div class="kick"><i></i>القسم <bdi>LK</bdi></div>
@@ -569,69 +406,45 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="LK-01">
     <header><span class="rid">LK-01</span><h4>«أين أنت الآن؟»</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">بعد الغلاف خريطة للأجزاء الثلاثة بأفعالها («اكتشف»، «صمّم»، «شغّل») يظهر فيها هذا الجزء مميزًا، وما قبله منتهيًا.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يعرف موقعه في السلسلة.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>البحث عن الصفحة وأفعال الأجزاء الثلاثة بنفس الترتيب.</p></details>
   </article>
   <article class="rule" id="LK-02">
     <header><span class="rid">LK-02</span><h4>«تذكّر من الجزء السابق» بأرقام صفحات صحيحة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">من الجزء الثاني فما بعده: صفحة تذكّر بأدوات الجزء السابق، ومع كل أداة رقم صفحتها هناك. والأرقام تطابق الجزء المنشور فعلًا.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يرجع للمكان الصحيح إذا نسي.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>المنصة تحفظ الأجزاء المنشورة. السكربت يقارن كل «صفحة <bdi>NN</bdi>» في هذه الصفحة بمكان الأداة في الجزء السابق، والذكاء الاصطناعي يتأكد أن الأداة المذكورة هي نفسها.</p></details>
   </article>
   <article class="rule" id="LK-03">
     <header><span class="rid">LK-03</span><h4>أدوات الجزء السابق بأسمائها داخل الشرح</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">الشرح يستخدم أدوات الجزء السابق بأسمائها نفسها، ولا يكفي ذكرها في صفحة التذكير. مثلًا في الجزء الثاني: تطبيق «الأسئلة الخمسة» على المثال الرئيسي، واستخدام «القطع الخمس» و«أشكال المخطط الانسيابي» في المخططات.</p>
-    <p class="why"><b>ليش؟</b> كانت من عيوب المسودة الأصلية: لم تذكر الأسئلة الخمسة ولا القطع الخمس ولا الأشكال.</p>
+    <div class="tags"><span class="sev block">مانع</span></div>
+    <p class="r">الشرح يستخدم أدوات الجزء السابق بأسمائها نفسها داخل المواضيع، ولا يكفي ذكرها في صفحة التذكير.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يبحث عن كل أداة من أدوات الجزء السابق في صفحات الشرح، ويذكر الأدوات الغائبة والأماكن التي كان يجب أن تظهر فيها.</p></details>
+    <p class="why"><b>ليش؟</b> الطالب يرى أن ما تعلّمه يُستخدم فعلًا، ولا يحس أنه يبدأ من جديد.</p>
   </article>
   <article class="rule" id="LK-04">
     <header><span class="rid">LK-04</span><h4>لا معرفة لم تُشرح</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">لا يأتي مفهوم يفترض معرفة لم تُشرح في هذا الجزء أو في جزء سابق.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يقرأ وحده.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يقارن ما يفترضه الشرح بما شُرح في الأجزاء المنشورة وفي هذا الجزء قبل تلك الصفحة.</p></details>
   </article>
   <article class="rule" id="LK-05">
     <header><span class="rid">LK-05</span><h4>التمهيد للجزء التالي</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">آخر الجزء يقول بوضوح ماذا سيأتي، ويطلب من الطالب الاحتفاظ بعمله (المخطط، ورقة العمل) لأنه سيستخدمه في الجزء التالي.</p>
+    
     <p class="why"><b>ليش؟</b> استمرار العمل بين الأجزاء يجعل السلسلة مشروعًا واحدًا.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>قراءة صفحة التمهيد.</p></details>
   </article>
   <article class="rule" id="LK-06">
     <header><span class="rid">LK-06</span><h4>الشكل نفسه للجزء السابق</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الجزء الجديد يشبه الجزء السابق في التصميم: نفس الغلاف، والترويسة، والبطاقات، والأشكال. الجزء يمكن أن يضيف عنصرًا جديدًا، لكن بنفس الأسلوب.</p>
-    <p class="why"><b>ليش؟</b> المسودة الأصلية للجزء الثاني كانت بهوية مختلفة.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يقارن صور صفحات مقابلة من الجزأين: الغلاف، وافتتاحية الفصل، وصفحة موضوع، والحصيلة.</p></details>
+    <p class="why"><b>ليش؟</b> الشكل الموحّد يربط الأجزاء ببعض بصريًا.</p>
   </article></div>
 </div></section><section class="band cat" id="EX"><div class="in">
   <div class="kick"><i></i>القسم <bdi>EX</bdi></div>
@@ -640,47 +453,31 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="EX-01">
     <header><span class="rid">EX-01</span><h4>مثال رئيسي واحد في الجزء</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">مثال واحد من الحياة اليومية يستمر في الجزء كله، وكل موضوع يطبّق فكرته عليه. الأمثلة الجانبية القصيرة مسموحة داخل بطاقات «مثال من الحياة».</p>
+    
     <p class="why"><b>ليش؟</b> مثال واحد يتابعه الطالب أسهل من أمثلة كثيرة يبدأ مع كل واحد منها من جديد.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يحدد المثال الرئيسي، ويذكر المواضيع التي لم تطبّق عليه.</p></details>
   </article>
   <article class="rule" id="EX-02">
     <header><span class="rid">EX-02</span><h4>أمثلة التمارين من حياة الطالب</h4></header>
-    <div class="tags"><span class="sev minor">تحسين</span><span class="chk">ذكاء اصطناعي</span></div>
-    <p class="r">التمارين وورقة العمل بأمثلة يعيشها طالب المدرسة أو الجامعة: نادي المدرسة، رحلة الفصل، طلبات تصميم الشعارات من الأصدقاء، تنظيم مسابقة.</p>
+    <div class="tags"><span class="sev minor">تحسين</span></div>
+    <p class="r">التمارين وورقة العمل بأمثلة يعيشها طالب المدرسة أو الجامعة.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يطبّق أسهل على شيء يعرفه.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يحكم على قرب كل مثال تمرين من حياة الطالب.</p></details>
   </article>
   <article class="rule" id="EX-03">
     <header><span class="rid">EX-03</span><h4>الأمثلة المؤلَّفة يُذكر أنها مؤلَّفة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">إذا كان المثال أو أرقامه من تأليفنا، يُكتب ذلك صراحة في أول ظهور له. ولا تُنسب أرقام أو إحصاءات لجهة حقيقية بدون مصدر.</p>
+    
     <p class="why"><b>ليش؟</b> الأمانة مع القارئ، وعدم اختراع معلومات.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يبحث عن كل رقم أو إحصاء أو اسم جهة، ويتحقق من وجود مصدر أو تصريح بأنه مثال مؤلَّف.</p></details>
   </article>
   <article class="rule" id="EX-04">
     <header><span class="rid">EX-04</span><h4>مثال لكل مفهوم</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">كل مفهوم جديد يتبعه مثال قريب منه في نفس الصفحة أو التي بعدها.</p>
+    
     <p class="why"><b>ليش؟</b> التعريف بدون مثال يُحفظ ولا يُفهم.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>لكل بطاقة «مفهوم»، البحث عن مثال يطبّقها قريبًا منها.</p></details>
   </article></div>
 </div></section><section class="band cat" id="CN"><div class="in">
   <div class="kick"><i></i>القسم <bdi>CN</bdi></div>
@@ -689,47 +486,31 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="CN-01">
     <header><span class="rid">CN-01</span><h4>اسم واحد للشيء الواحد</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الحالات والمصطلحات وأسماء المواضيع والأدوات تُكتب بنفس الصيغة في كل مكان: الشرح، والجداول، والمخططات، والحصيلة، والإجابات.</p>
+    
     <p class="why"><b>ليش؟</b> إذا ظهرت الحالة الواحدة باسمين، يظن الطالب أنهما حالتان.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يستخدم قاموس الجزء (<bdi>glossary</bdi>) ويبحث عن الصيغ الخاطئة المسجّلة. والذكاء الاصطناعي يبحث عن أسماء متقاربة لنفس الشيء غير مسجّلة.</p></details>
   </article>
   <article class="rule" id="CN-02">
     <header><span class="rid">CN-02</span><h4>الأرقام متطابقة والحسابات صحيحة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">الرقم في القصة هو نفسه في الحسابات والجداول والحصيلة. وكل عملية حسابية صحيحة.</p>
+    
     <p class="why"><b>ليش؟</b> خطأ رقمي واحد يُفقد الطالب الثقة في المذكرة كلها.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يجمع كل الأرقام المرتبطة بالمثال الرئيسي ويقارنها، ويعيد كل حساب.</p></details>
   </article>
   <article class="rule" id="CN-03">
     <header><span class="rid">CN-03</span><h4>كل إحالة إلى صفحة صحيحة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">كل «انظر صفحة <bdi>NN</bdi>» أو «الحل في الصفحة التالية» أو «صفحة <bdi>NN</bdi>» في المفاتيح والإجابات يشير إلى الصفحة الصحيحة.</p>
+    
     <p class="why"><b>ليش؟</b> إحالة خطأ تُضيّع الطالب.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يجمع كل إحالة ورقمها، والذكاء الاصطناعي يتأكد أن المحتوى المقصود موجود في تلك الصفحة.</p></details>
   </article>
   <article class="rule" id="CN-04">
     <header><span class="rid">CN-04</span><h4>لا معلومات مخترعة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">لا روابط ولا أسماء أدوات ولا أسماء أزرار ولا إحصاءات غير مؤكدة. الرابط الوحيد الثابت هو رابط التطبيق العملي في الموقع.</p>
+    
     <p class="why"><b>ليش؟</b> قاعدة ثابتة في الأكاديمية.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يجمع كل الروابط ويقارنها بالمسموح. والذكاء الاصطناعي يذكر كل معلومة تحتاج تأكيدًا.</p></details>
   </article></div>
 </div></section><section class="band cat" id="EV"><div class="in">
   <div class="kick"><i></i>القسم <bdi>EV</bdi></div>
@@ -738,36 +519,24 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="EV-01">
     <header><span class="rid">EV-01</span><h4>لكل تمرين إجابة</h4></header>
-    <div class="tags"><span class="sev block">مانع</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev block">مانع</span></div>
     <p class="r">كل تمرين داخل الفصل له إجابة في صفحة الإجابات أو في الصفحة التالية، ومعه رقم صفحة الإجابة.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يقرأ وحده، ويحتاج يعرف هل أجاب صح.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>السكربت يعدّ التمارين والإجابات، والذكاء الاصطناعي يتأكد أن كل إجابة تطابق سؤالها.</p></details>
   </article>
   <article class="rule" id="EV-02">
     <header><span class="rid">EV-02</span><h4>أسئلة تقيس الفهم لا الحفظ</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">أسئلة «اختبر فهمك» تعطي موقفًا جديدًا وتطلب تطبيق الفكرة عليه، لا تكرار تعريف. وتكون الأسئلة بطاقات بدون سطور للكتابة؛ الإجابات في صفحة «مفتاح الإجابات».</p>
+    
     <p class="why"><b>ليش؟</b> الحفظ ينتهي بعد الاختبار، والفهم يبقى.</p>
-    <div class="ex"><p class="bad"><span>خطأ</span>ما تعريف الوضع الحالي؟</p><p class="good"><span>صواب</span>نادي المدرسة يجمع الاشتراكات يدويًا. ما أول خطوة لترسم وضعه الحالي؟</p></div>
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يصنّف كل سؤال: حفظ أم فهم، ويقترح صياغة للأسئلة التي تقيس الحفظ.</p></details>
   </article>
   <article class="rule" id="EV-03">
     <header><span class="rid">EV-03</span><h4>ورقة العمل تطبّق خطوات الجزء</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">ورقة العمل تأخذ الطالب في خطوات الجزء نفسها، بنفس أسمائها، على مهمة يختارها هو. الخانات بطاقات فاضية، بدون خطوط كتابة.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يخرج من الجزء بعمل حقيقي يبني عليه في الجزء التالي.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>مقارنة خطوات ورقة العمل بالمواضيع الخمسة.</p></details>
   </article></div>
 </div></section><section class="band cat" id="LV"><div class="in">
   <div class="kick"><i></i>القسم <bdi>LV</bdi></div>
@@ -776,60 +545,38 @@ th { color: var(--muted); font-weight: 800; }
   <div class="rules">
   <article class="rule" id="LV-01">
     <header><span class="rid">LV-01</span><h4>مناسب لمستوى المذكرة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">سكربت + ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">يُحكم على البساطة حسب مستوى المذكرة المسجّل في هذا الدليل: عدد المصطلحات الجديدة، وطول الجمل، وما يفترضه من معرفة.</p>
+    
     <p class="why"><b>ليش؟</b> ما يناسب المذكرة الثانية قد يكون صعبًا على قارئ المذكرة الأولى.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>تطبيق حدود المستوى في البنود <bdi>LG-01</bdi> و<bdi>LG-04</bdi>، والذكاء الاصطناعي يحكم على ما يفترضه الشرح.</p></details>
   </article>
   <article class="rule" id="LV-02">
     <header><span class="rid">LV-02</span><h4>التدرج داخل الجزء</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">المواضيع من الأسهل إلى الأصعب، وكل موضوع يبني على الذي قبله. وكل جزء أصعب قليلًا من الجزء الذي قبله في نفس المذكرة، وعلى مستواها نفسه: الجزء الثاني لا يقفز إلى مستوى أعلى.</p>
-    <p class="why"><b>ليش؟</b> القفزة الكبيرة في المستوى كانت أول عيب في المسودة الأصلية للجزء الثاني.</p>
     
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>الذكاء الاصطناعي يقيّم صعوبة كل موضوع، ويذكر أي قفزة مع سببها.</p></details>
+    <p class="why"><b>ليش؟</b> القفزة في الصعوبة تجعل الطالب يتوقف.</p>
   </article>
   <article class="rule" id="LV-03">
     <header><span class="rid">LV-03</span><h4>الجديد في المذكرة التالية مبني على السابقة</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">في المذكرة الثانية فما بعدها، كل محتوى جديد يذكر صراحة أي فكرة من المذكرة السابقة يبني عليها.</p>
+    
     <p class="why"><b>ليش؟</b> التقدم يكون واضحًا للطالب، لا مجموعة أفكار منفصلة.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>لكل موضوع، البحث عن ربطه بفكرة من المذكرة السابقة.</p></details>
   </article>
   <article class="rule" id="LV-04">
     <header><span class="rid">LV-04</span><h4>صفحة «قبل ما تبدأ» وبداية المذكرة التالية</h4></header>
-    <div class="tags"><span class="sev major">مهم</span><span class="chk">ذكاء اصطناعي</span></div>
+    <div class="tags"><span class="sev major">مهم</span></div>
     <p class="r">من المذكرة الثانية فما بعدها: في أول الجزء الأول صفحة «قبل ما تبدأ» فيها ما يجب أن يعرفه الطالب من المذكرة السابقة، مع اسم الجزء ورقم الصفحة، وتقول لمن لم يقرأها أن يبدأ منها. وصعوبة الجزء الأول قريبة من الجزء الثالث في المذكرة السابقة: لا أسهل منه بكثير ولا أصعب.</p>
+    
     <p class="why"><b>ليش؟</b> الطالب يعرف من أين يبدأ، والصعوبة تصعد كالدرج بلا قفزة.</p>
-    
-    
-    
-    
-    <details><summary>كيف تفحصها المنصة</summary><p>البحث عن صفحة «قبل ما تبدأ» في الجزء الأول من المذكرة الثانية فما بعدها، ومقارنة صعوبته بآخر جزء منشور من المذكرة السابقة.</p></details>
   </article></div>
 </div></section>
 
-<section class="band cat" id="dev"><div class="in">
-  <div class="kick"><i></i>للعلم</div>
-  <h3>مواضع في الجزء الأول تخالف الدليل</h3>
-  <p class="lead">مواضع في الجزء الأول المنشور تخالف هذا الدليل. «لا تكتفي» تتصحح بقرار المالك، والباقي يُصلح لاحقًا.</p>
-  <ul class="dev"><li><a href="#AI-02"><bdi>AI-02</bdi></a>: «رحلتك» و«بدأت رحلة العمل» و«بدأت رحلة الأتمتة» و«تبدأ رحلتك» و«خمس أفكار بدأت بها رحلتك» و«رحلتك في ثلاثة أجزاء»</li><li><a href="#AI-03"><bdi>AI-03</bdi></a>: «في عالم الأعمال» و«في عالم التقنية والأعمال» و«عوالم التعلّم والتقنية»</li><li><a href="#LG-06"><bdi>LG-06</bdi></a>: «هنا لا تكتفي بما تعلمته… بل اصنع طريقك وابتكر.» في دليل التعلّم والغلاف الخلفي (وفي اقتباسات الموقع). مع «اصنع» بعدها، «لا» هنا ناهية، والصواب «لا تكتفِ». قرار المالك: تتصحح.</li><li><a href="#LG-07"><bdi>LG-07</bdi></a>: «بدل أن تنفّذ الخطوات المتكررة» (اقتباس في الرئيسية أيضًا)</li></ul>
-</div></section>
 </main>
 
 <footer class="band foot"><div class="in">
-  <b>أكاديمية رمـز</b> · مبادرة تعليمية من رمـز أتمتة الأعمال. هذه الصفحة تُبنى من ملف الدليل نفسه الذي تقرأه المنصة: <code>studio/guidelines/guidelines.json</code>
+  <b>أكاديمية رمـز</b> · مبادرة تعليمية من رمـز أتمتة الأعمال. دليل كتابة المذكرات، الإصدار <bdi>2.0</bdi>.
 </div></footer>
 </body>
 </html>

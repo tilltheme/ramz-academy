@@ -15,14 +15,10 @@ const memo = g.memos[0];
 const rule = (r) => `
   <article class="rule" id="${r.id}">
     <header><span class="rid">${r.id}</span><h4>${esc(r.title)}</h4></header>
-    <div class="tags"><span class="sev ${r.severity}">${esc(SEV[r.severity].name)}</span><span class="chk">${CHK[r.check]}</span>${r.ruleStatus ? `<span class="pend">${esc(r.ruleStatus)}</span>` : ''}</div>
+    <div class="tags"><span class="sev ${r.severity}">${esc(SEV[r.severity].name)}</span></div>
     <p class="r">${ltr(r.rule)}</p>
-    <p class="why"><b>ليش؟</b> ${ltr(r.why)}</p>
-    ${(r.examples || []).map((e) => `<div class="ex"><p class="bad"><span>خطأ</span>${ltr(e.bad)}</p><p class="good"><span>صواب</span>${ltr(e.good)}</p></div>`).join('')}
     ${r.palette ? `<div class="sw">${Object.values(r.palette).map((c) => `<span style="--c:${c}"><i></i><bdi>${c}</bdi></span>`).join('')}</div>` : ''}
-    ${r.nouns ? `<div class="scroll"><table><thead><tr><th>المفرد</th><th>3 إلى 10</th><th>11 إلى 99</th></tr></thead><tbody>${r.nouns.map((n) => `<tr><td>${esc(n.singular)}</td><td>3 ${esc(n.plural)}</td><td>15 ${esc(n.accusative)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${r.patterns && r.check !== 'ai' && !/[\[\\]/.test(r.patterns.join('')) ? `<p class="pat"><b>يلتقطها السكربت:</b> ${r.patterns.map((p) => `<code>${esc(p)}</code>`).join(' ')}</p>` : ''}
-    <details><summary>كيف تفحصها المنصة</summary><p>${ltr(r.how)}</p></details>
+    <p class="why"><b>ليش؟</b> ${ltr(r.why)}</p>
   </article>`;
 
 const html = `<!doctype html>
@@ -31,7 +27,7 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دليل كتابة المذكرات</title>
-<meta name="claude:search" content="دليل كتابة مذكرات أكاديمية رمـز: القواعد التي تفحص عليها منصة المحتوى كل مذكرة قبل اعتمادها. يشمل الهوية البصرية، وبنية الجزء، واللغة والوضوح، وعلامات الكتابة الآلية، والربط بين الأجزاء، والأمثلة، والاتساق، والتمارين، ومستوى كل مذكرة. صفحة عربية بألوان الورق والحبر والبرتقالي، فيها بطاقة لكل قاعدة مع درجتها وطريقة فحصها. يشبه دليل الأسلوب أو معايير التحرير.">
+<meta name="claude:search" content="دليل كتابة مذكرات أكاديمية رمـز: القواعد التي يمشي عليها كل كاتب في كل مذكرة، وعليها تُفحص قبل اعتمادها. يشمل الهوية البصرية، وبنية الجزء، واللغة والوضوح، وعلامات الكتابة الآلية، والربط بين الأجزاء، والأمثلة، والاتساق، والتمارين، ومستوى كل مذكرة. صفحة عربية بألوان الورق والحبر والبرتقالي، فيها بطاقة لكل قاعدة مع درجتها وسببها. يشبه دليل الأسلوب أو معايير التحرير.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-arabic-wght-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
@@ -69,7 +65,7 @@ h2 { font-size: clamp(28px,4vw,44px); }
 .decide li { background: var(--ink2); border-radius: 22px; padding: 16px 20px 18px; display: flex; gap: 14px; counter-increment: d; }
 .decide li::before { content: counter(d); flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--signal); color: var(--ink); font-weight: 900; display: grid; place-items: center; }
 .decide p { margin: 0; color: var(--pm); }
-.grid2 { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 22px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 14px; margin-top: 22px; }
 .card { background: var(--sand); border-radius: 28px; padding: 20px 22px; }
 .card h3 { font-size: 21px; }
 .card p { margin: 8px 0 0; color: #3B3A36; font-size: 16px; }
@@ -127,7 +123,7 @@ th { color: var(--muted); font-weight: 800; }
 </head>
 <body>
 <header class="band hero"><div class="in">
-  <div class="top"><i></i>أكاديمية رمـز · منصة المحتوى</div>
+  <div class="top"><i></i>أكاديمية رمـز</div>
   <h1>دليل كتابة <em>المذكرات</em></h1>
   <p>${esc(g.about)}</p>
   <div class="meta"><span>الإصدار <b><bdi>${esc(g.version)}</bdi></b></span><span><bdi>${esc(g.date)}</bdi></span><span>${esc(g.status)}</span></div>
@@ -135,25 +131,19 @@ th { color: var(--muted); font-weight: 800; }
     <div><b>${all.length}</b><span>قاعدة في ${g.categories.length} أقسام</span></div>
     <div><b>${count('block')}</b><span>«مانع»: لا اعتماد بدونها</span></div>
     <div><b>${count('major')}</b><span>«مهم»: تُصلح قبل النشر</span></div>
-    <div><b>${all.filter((r) => r.check !== 'ai').length}</b><span>يفحصها سكربت بنتيجة قاطعة</span></div>
+    <div><b>${count('minor')}</b><span>«تحسين»: ترفع الجودة</span></div>
   </div>
 </div></header>
 
 <nav class="scroll" aria-label="أقسام الدليل">
-  <a href="#decide">القرارات</a><a href="#how">كيف يُحكم</a><a href="#levels">المستويات</a><a href="#memo">المذكرة</a>
-  ${g.categories.map((c) => `<a href="#${c.id}">${esc(c.name)}</a>`).join('')}<a href="#dev">الجزء الأول</a>
+  <a href="#how">الدرجات</a><a href="#levels">المذكرات والمستويات</a>
+  ${g.categories.map((c) => `<a href="#${c.id}">${esc(c.name)}</a>`).join('')}
 </nav>
 
 <main>
-<section class="band" id="decide"><div class="in decide">
-  <div class="kick"><i></i>قرارات المالك</div>
-  <h2>${g.decisions.length} قرارات اعتمدها المالك</h2>
-  <ol>${g.decisions.map((d) => `<li><p><b style="color:var(--paper)">${esc(d.q)}:</b> ${ltr(d.a)}</p></li>`).join('')}</ol>
-</div></section>
-
 <section class="band" id="how"><div class="in">
-  <div class="kick"><i></i>الحكم</div>
-  <h2>كيف تحكم المنصة على الملف</h2>
+  <div class="kick"><i></i>الدرجات</div>
+  <h2>لكل قاعدة درجة</h2>
   <p class="lead">لمن تُكتب المذكرة: ${esc(g.audience)}</p>
   <div class="grid2">
     ${Object.entries(SEV).map(([k, s]) => `<div class="card${k === 'block' ? ' dk' : ''}"><h3>${esc(s.name)}</h3><p>${esc(s.meaning)}</p></div>`).join('')}
@@ -161,7 +151,6 @@ th { color: var(--muted); font-weight: 800; }
   <div class="grid2">
     <div class="card dk"><h3>مطابق</h3><p>${esc(g.verdict.approved.replace(/^مطابق: /, ''))}</p></div>
     <div class="card"><h3>يحتاج تعديل</h3><p>${esc(g.verdict.needsWork.replace(/^يحتاج تعديل: /, ''))}</p></div>
-    <div class="card"><h3>التقرير</h3><p>${esc(g.verdict.report)}</p></div>
   </div>
 </div></section>
 
@@ -179,37 +168,17 @@ th { color: var(--muted); font-weight: 800; }
   </div>`).join('')}</div>
 </div></section>
 
-<section class="band" id="memo"><div class="in">
-  <div class="kick"><i></i>${esc(g.levels.find((l) => l.id === memo.level).name)}</div>
-  <h2>${esc(memo.title)}</h2>
-  <p class="lead">ما تعرفه المنصة عن المذكرة لتفحص الربط بين أجزائها: المواضيع، وكلمة المفاتيح، وأدوات كل جزء وصفحاتها.</p>
-  <div class="parts">${memo.parts.map((p) => `<div class="part${p.n === 2 ? ' on' : ''}">
-    <div class="n"><bdi>0${p.n}</bdi></div><h3>${esc(p.verb)}</h3><div class="st">${esc(p.status)}</div>
-    ${p.chapter ? `<p style="margin:8px 0 0;font-size:15px">${esc(p.chapter)}</p>` : ''}
-    ${p.keys ? `<div class="key">كلمة المفاتيح: <b>${esc(p.keys)}</b></div>` : ''}
-    ${p.topics ? `<ul>${p.topics.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    ${p.tools ? `<p style="margin:10px 0 0;font-size:14px;color:var(--muted)">الأدوات: ${p.tools.map((t) => `${esc(t.name)} (ص ${t.page})`).join('، ')}</p>` : ''}
-    ${p.glossary ? p.glossary.map((gl) => `<p style="margin:10px 0 0;font-size:14px"><b>${esc(gl.of)}:</b> ${gl.canonical.map((c) => `<code>${esc(c)}</code>`).join(' ')}</p>`).join('') : ''}
-  </div>`).join('')}</div>
-</div></section>
-
 ${g.categories.map((c) => `<section class="band cat" id="${c.id}"><div class="in">
   <div class="kick"><i></i>القسم <bdi>${c.id}</bdi></div>
-  <h3>${esc(c.name)} <small>${c.rules.length} قواعد</small></h3>
+  <h3>${esc(c.name)} <small>${c.rules.length} ${c.rules.length > 10 ? "قاعدة" : "قواعد"}</small></h3>
   <p class="lead">${esc(c.intro)}</p>${c.ruleStatus ? `<div class="tags"><span class="pend">${esc(c.ruleStatus)}</span></div>` : ''}
   <div class="rules">${c.rules.map(rule).join('')}</div>
 </div></section>`).join('')}
 
-<section class="band cat" id="dev"><div class="in">
-  <div class="kick"><i></i>للعلم</div>
-  <h3>مواضع في الجزء الأول تخالف الدليل</h3>
-  <p class="lead">${esc(g.knownDeviations.note)}</p>
-  <ul class="dev">${g.knownDeviations.items.map((d) => `<li><a href="#${d.rule}"><bdi>${d.rule}</bdi></a>: ${esc(d.text)}</li>`).join('')}</ul>
-</div></section>
 </main>
 
 <footer class="band foot"><div class="in">
-  <b>أكاديمية رمـز</b> · مبادرة تعليمية من رمـز أتمتة الأعمال. هذه الصفحة تُبنى من ملف الدليل نفسه الذي تقرأه المنصة: <code>studio/guidelines/guidelines.json</code>
+  <b>أكاديمية رمـز</b> · مبادرة تعليمية من رمـز أتمتة الأعمال. دليل كتابة المذكرات، الإصدار <bdi>${esc(g.version)}</bdi>.
 </div></footer>
 </body>
 </html>
