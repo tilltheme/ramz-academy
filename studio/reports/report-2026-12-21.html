@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تقرير فحص الجزء الثاني</title>
+<meta name="claude:search" content="تقرير منصة المحتوى في أكاديمية رمـز: فحص مسودة الجزء الثاني من Canva والجزء الثاني الجديد والجزء الأول على دليل كتابة المذكرات. لكل ملف حكم عام، وقائمة بالملاحظات مع رقم الصفحة والنص واقتراح الإصلاح. صفحة عربية بألوان الورق والحبر والبرتقالي، تشبه تقرير مراجعة تحريرية أو تدقيق جودة.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-arabic-wght-normal.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
+@font-face { font-family: "Alan Sans"; font-weight: 300 900; font-display: swap; src: url(fonts/alan-sans-latin-wght-normal.woff2) format("woff2"); }
+:root { color-scheme: light; --paper:#F2EFE8; --ink:#141413; --ink2:#232321; --sand:#E5DFD3; --muted:#66625A; --signal:#FF5A1F; --line:rgba(20,20,19,.12); --pm:rgba(242,239,232,.66); }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 76px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 450 17px/1.85 "Alan Sans", system-ui, sans-serif; overflow-x: clip; }
+.band { padding-block: clamp(28px,5vw,64px); padding-left: max(5vw,16px,env(safe-area-inset-left,0px)); padding-right: max(5vw,16px,env(safe-area-inset-right,0px)); }
+.in { max-width: 1100px; margin-inline: auto; }
+bdi { unicode-bidi: isolate; direction: ltr; }
+h1,h2,h3 { margin: 0; font-weight: 800; line-height: 1.25; }
+.hero { background: linear-gradient(170deg,#262624,#141413); color: var(--paper); margin-top: calc(-1*env(safe-area-inset-top,0px)); padding-top: calc(env(safe-area-inset-top,0px) + clamp(36px,6vw,80px)); border-radius: 0 0 clamp(46px,9vw,120px) 0; }
+.top { display: flex; align-items: center; gap: 12px; color: var(--signal); font-weight: 800; font-size: 16px; }
+.top i, .kick i { width: 10px; height: 10px; border-radius: 50%; background: var(--signal); flex: none; }
+.hero h1 { font-size: clamp(32px,5.5vw,58px); margin-top: 16px; }
+.hero h1 em { font-style: normal; color: var(--signal); }
+.hero p { color: var(--pm); font-size: clamp(17px,2vw,20px); max-width: 64ch; margin: 16px 0 0; }
+.files { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 30px; }
+.file { background: var(--ink2); border-radius: 26px; padding: 20px 22px; text-decoration: none; color: var(--paper); display: block; }
+.file small { color: var(--pm); font-weight: 700; font-size: 14px; }
+.file h3 { font-size: 20px; margin-top: 4px; }
+.verdict { display: inline-block; margin-top: 12px; border-radius: 999px; padding: 5px 16px 7px; font-weight: 800; font-size: 15px; }
+.v-no { background: var(--paper); color: var(--ink); }
+.v-fix { background: var(--signal); color: var(--ink); }
+.v-ref { border: 1px solid rgba(242,239,232,.3); color: var(--paper); }
+.file p { margin: 10px 0 0; color: var(--pm); font-size: 15px; line-height: 1.7; }
+.file b { color: var(--signal); font-weight: 900; }
+.kick { display: flex; align-items: center; gap: 10px; color: var(--signal); font-weight: 800; font-size: 16px; margin-bottom: 8px; }
+h2 { font-size: clamp(26px,3.6vw,40px); }
+.lead { color: var(--muted); font-size: 18px; max-width: 70ch; margin: 10px 0 0; }
+.sec { border-top: 1px solid var(--line); }
+.list { display: grid; gap: 10px; margin-top: 20px; }
+.f { background: #FBF9F4; border: 1px solid var(--line); border-radius: 22px; padding: 14px 18px 16px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 14px; }
+.f > :not(.pg) { grid-column: 2; }
+.f .pg { grid-column: 1; grid-row: 1 / span 6; font-weight: 900; color: var(--signal); font-size: 15px; min-width: 46px; text-align: center; padding-top: 2px; }
+.f h3 { font-size: 18px; }
+.f h3 span { font-size: 13px; font-weight: 800; border-radius: 999px; padding: 2px 10px 4px; display: table; margin-top: 6px; }
+.s-block { background: var(--ink); color: var(--paper); } .s-major { background: var(--sand); } .s-minor { border: 1px solid var(--line); color: var(--muted); } .s-dec { background: var(--signal); color: var(--ink); }
+.f p { margin: 0; font-size: 16px; color: #3B3A36; }
+.f q { display: block; background: var(--sand); border-radius: 12px; padding: 4px 12px 6px; margin-top: 4px; quotes: none; font-size: 15px; }
+.f .fix { color: var(--ink); font-weight: 600; } .f .fix::before { content: "الإصلاح: "; color: var(--signal); font-weight: 800; }
+.ok { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 18px; margin: 18px 0 0; padding: 0; list-style: none; }
+.ok li { display: flex; gap: 10px; font-size: 16px; }
+.ok li::before { content: ""; flex: none; width: 18px; height: 18px; margin-top: 6px; border-radius: 50%; background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%23FF5A1F' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; }
+.note { background: var(--ink); color: var(--paper); border-radius: 28px; padding: clamp(20px,3.5vw,32px); margin-top: 22px; }
+.note p { color: var(--pm); margin: 8px 0 0; }
+.note h3 { font-size: 20px; }
+.note b { color: var(--paper); }
+.foot { background: var(--ink); color: var(--pm); font-size: 15px; }
+.foot b { color: var(--paper); }
+code { background: var(--sand); border-radius: 8px; padding: 1px 8px; font: inherit; font-weight: 700; overflow-wrap: anywhere; }
+.foot code { background: var(--ink2); color: var(--paper); }
+@media (max-width: 860px) { .files, .ok { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 600px) { .f { grid-template-columns: minmax(0,1fr); } .f > :not(.pg) { grid-column: 1; } .f .pg { grid-row: auto; text-align: start; } }
+</style>
+</head>
+<body>
+<header class="band hero"><div class="in">
+  <div class="top"><i></i>منصة المحتوى · أول فحص على دليل الكتابة <bdi>1.1</bdi></div>
+  <h1>المنصة رفضت المسودة، <em>والجزء الجديد يمر</em> بثلاثة تعديلات</h1>
+  <p>فحصنا الملفات الثلاثة على دليل كتابة المذكرات: السكربت قاس اللي ينقاس (الخط، الألوان، المفاتيح، الإحالات، العبارات الممنوعة)، وقرأنا كل الصفحات للباقي (الوضوح، المصطلحات، الربط، المخططات). النتيجة مثل ما توقعنا بالضبط، فالدليل يفرّق صح بين الملفين.</p>
+  <div class="files">
+    <a class="file" href="#draft"><small>18 صفحة · Canva</small><h3>مسودة الجزء الثاني</h3><span class="verdict v-no">مرفوض</span><p><b>9</b> بنود «مانع» غير مطابقة، منها الخط والشعار والربط بالجزء الأول والمخططات.</p></a>
+    <a class="file" href="#new"><small>24 صفحة · الكتاب الجديد</small><h3>الجزء الثاني الجديد</h3><span class="verdict v-fix">يمر بعد 3 تعديلات</span><p>المحتوى كله مطابق. الباقي خانة الكاتب في الملف، وقراران منك.</p></a>
+    <a class="file" href="#p1"><small>19 صفحة · منشور</small><h3>الجزء الأول</h3><span class="verdict v-ref">مرجع</span><p>البنية سليمة. فيه «رحلتك» 5 مرات و«لا تكتفي»، وهي مسجّلة في الدليل.</p></a>
+  </div>
+</div></header>
+
+<main>
+<section class="band" id="new"><div class="in">
+  <div class="kick"><i></i>الجزء الثاني الجديد · 24 صفحة</div>
+  <h2>يمر بعد 3 تعديلات</h2>
+  <p class="lead">الثلاثة سريعة: الأول إصلاح في ملف البناء، والاثنين الباقية تنتظر قرارك لأنها تخص قرارات سابقة للفريق.</p>
+  <div class="list">
+    <div class="f"><div class="pg">الملف</div><h3>خانة الكاتب فاضية في خصائص الـPDF<span class="s-block">مانع</span></h3><p>الغلاف فيه «إعداد فريق أكاديمية رمـز» صح، لكن خصائص الملف (Author) فاضية. في الجزء الأول مكتوب فيها «فريق أكاديمية رمـز».</p><p class="fix">نضيف الاسم عند بناء الـPDF. دقيقة شغل.</p></div>
+    <div class="f"><div class="pg">ص21</div><h3>خطوط كتابة تحت أسئلة «اختبر فهمك»<span class="s-dec">قرارك</span></h3><p>تحت كل سؤال من الثمانية سطرين منقّطين للكتابة باليد. الفريق قرر قبل يشيل الكتابة اليدوية والأسئلة اللي تحتاج إجابة من القارئ. ونفس الشي ورقة العمل في صفحة 20.</p><p class="fix">إذا سمحت بالأسئلة: نشيل الخطوط ونخلي الأسئلة بطاقات، والإجابات في صفحة 22 مثل الحين. وإذا ما سمحت: تنشال الصفحتين 21 و22.</p></div>
+    <div class="f"><div class="pg">ص24</div><h3>«لا تكتفي» في الغلاف الخلفي<span class="s-dec">قرارك</span></h3><q>«هنا لا تكتفي بما تعلمته… بل اصنع طريقك وابتكر.»</q><p>بعدها «اصنع» (أمر)، فـ«لا» هنا ناهية والصواب «لا تكتفِ». نفس الجملة في الجزء الأول والموقع.</p><p class="fix">نصححها في الأجزاء والموقع مرة وحدة، أو تبقى لأنها عبارة الأكاديمية.</p></div>
+    <div class="f"><div class="pg">ص8، 12</div><h3>شكل النهاية برتقالي في المخططين<span class="s-minor">تحسين</span></h3><p>«ترسل رسالة التأكيد» و«طلب مؤكد» بيضاوي برتقالي، والدليل تحت المخطط يبيّن البيضاوي أسود. والبرتقالي في الجزء الأول لون المعيّن (القرار)، فممكن يلخبط الطالب.</p><p class="fix">النهاية بيضاوي أسود مثل البداية.</p></div>
+    <div class="f"><div class="pg">ص19، 20</div><h3>ورقة العمل بعد صفحة القفل مباشرة<span class="s-minor">تحسين</span></h3><p>صفحة 19 تقول «مقفل حتى تنهي المواضيع الخمسة»، وورقة العمل في الصفحة اللي بعدها مفتوحة لأي أحد يقلّب. في الجزء الأول التطبيق العملي ملف PDF مستقل وما هو داخل الكتاب.</p><p class="fix">ننقل ورقة العمل لصفحة التطبيق العملي في الموقع، ولملف PDF مستقل مثل الجزء الأول.</p></div>
+  </div>
+  <div class="note"><h3>مطابق في كل شي ثاني</h3>
+  <ul class="ok">
+    <li>حروف المفاتيح «تصميم» في الصفحات 8 و10 و13 و15 و17، وصفحة القفل تذكرها صح</li>
+    <li>رابط التطبيق العملي موجود (<bdi>part-2/#practice</bdi>)، ولازم ننشئه في الموقع</li>
+    <li>الإحالات للجزء الأول صحيحة: الأسئلة الخمسة 9، والقطع الخمس 11، والأشكال 12، والقواعد 13</li>
+    <li>يستخدم أدوات الجزء الأول داخل الشرح: الأسئلة على سارة، والقطع الخمس، والأشكال نفسها</li>
+    <li>كل مصطلح جديد له بطاقة «مفهوم»: 7 مصطلحات، ولا صفحة فيها أكثر من واحد</li>
+    <li>الحسابات صحيحة: 240 ثم 60 دقيقة والتوفير 180، و90، و230</li>
+    <li>الحالات الأربع بنفس الأسماء في الجدول والمخطط والمواقف والإجابات</li>
+    <li>لكل تمرين إجابة، ومعها رقم صفحتها (10 و13 ← 22)</li>
+    <li>ما فيه شرطة طويلة ولا عبارة ممنوعة. «رحلة الفصل» في ص20 بمعناها الحقيقي</li>
+    <li>مكتوب إن مثال سارة وأرقامه من تأليفنا (ص5)</li>
+    <li>الخط Alan Sans، والشكل الداكن في الغلاف والافتتاحية والحصيلة والتطبيق</li>
+    <li>دومينو برتقالي اثنين في الغلاف، وثلاثة في صفحة الجزء الثالث</li>
+  </ul></div>
+</div></section>
+
+<section class="band sec" id="draft"><div class="in">
+  <div class="kick"><i></i>مسودة الجزء الثاني · 18 صفحة من Canva</div>
+  <h2>مرفوضة: 9 بنود «مانع»</h2>
+  <p class="lead">المنصة لقت كل الأسباب اللي لقيناها في مراجعتنا السابقة (القفزة في المستوى، المصطلحات بلا تعريف، غياب أدوات الجزء الأول، الهوية، اختلاف أسماء الحالات، مخطط المسارات جدول، «لا تكتفي» و«مشتريات متزامنة»)، وزادت عليها.</p>
+  <div class="list">
+    <div class="f"><div class="pg">كل الصفحات</div><h3>خط غير Alan Sans<span class="s-block">مانع</span></h3><p>الملف مكتوب بخطوط Noto Sans وNoto Kufi Arabic وDejaVu Sans.</p><p class="fix">يُبنى بخط Alan Sans فقط.</p></div>
+    <div class="f"><div class="pg">كل الصفحات</div><h3>الشعار مكتوب كرمز ✳ واسم الكاتب غلط<span class="s-block">مانع</span></h3><p>بدل صورة شعار رمـز، فيه رمز نجمة نصي في 18 صفحة. وخصائص الملف فيها «كايا kaia»، والغلاف ما فيه «إعداد فريق أكاديمية رمـز».</p></div>
+    <div class="f"><div class="pg">أغلب الصفحات</div><h3>ألوان من خارج الهوية<span class="s-major">مهم</span></h3><p>أخضر نعناعي (<bdi>#64B7A2</bdi>) وأزرق (<bdi>#7FA9C0</bdi>) وأحمر (<bdi>#C74545</bdi>) في البطاقات والمخططات.</p></div>
+    <div class="f"><div class="pg">الجزء كله</div><h3>ما فيه بنية الجزء<span class="s-block">مانع</span></h3><p>ما فيه «أين أنت الآن؟» ولا «تذكّر من الجزء الأول» ولا مفاتيح المواضيع ولا صفحة القفل ولا رابط التطبيق العملي. والمواضيع الخمسة بأسماء تختلف من صفحة لصفحة.</p></div>
+    <div class="f"><div class="pg">ص2</div><h3>ما يربط بالجزء الأول<span class="s-block">مانع</span></h3><q>«ونصممها من دون ما نكرر التعريفات السابقة.»</q><p>ولا إحالة وحدة لصفحات الجزء الأول، والأسئلة الخمسة والقطع الخمس ما انذكرت أبدًا.</p></div>
+    <div class="f"><div class="pg">4، 8، 10</div><h3>المخططات ما تستخدم رموز الجزء الأول<span class="s-block">مانع</span></h3><p>كل الخطوات مستطيلات بزوايا ناعمة، والمعيّن أخضر مو برتقالي، وما فيه متوازي أضلاع ولا بيضاوي. و«مخطط المسارات» في ص10 جدول، مو مخطط.</p></div>
+    <div class="f"><div class="pg">3، 10، 12، 13</div><h3>مصطلحات بلا تعريف وقفزة في المستوى<span class="s-block">مانع</span></h3><p>SIPOC، Process Boundaries، Handoff، Idempotency، FR-01، «متطلبات غير وظيفية»، «معرّف فريد»، BPMN، وغيرها. كثير منها بدون بطاقة «مفهوم»، وصعب على مستوى تأسيسي.</p></div>
+    <div class="f"><div class="pg">8، 11، 12، 13</div><h3>الحالة الواحدة بأكثر من اسم<span class="s-block">مانع</span></h3><p>«بانتظار الدفع / تم الدفع / تعذّر التحقق» في ص8، و«جديد / معلّق / مؤكد / ملغى» في ص11، و«قيد المراجعة» في ص12، و«بانتظار التحقق» في ص13.</p></div>
+    <div class="f"><div class="pg">9، 10، 18</div><h3>شرطة طويلة (—)<span class="s-block">مانع</span></h3><p>12 مرة: في جدول القرار وجدول المسارات والمراجع.</p></div>
+    <div class="f"><div class="pg">7، 12، 18</div><h3>عبارات آلية<span class="s-block">مانع</span></h3><q>«القاعدة الذهبية» · «مو مجرد إزعاج» · «ما عاد عندك مجرد فكرة للأتمتة»</q></div>
+    <div class="f"><div class="pg">10، 14</div><h3>فعل النهي غير مجزوم<span class="s-major">مهم</span></h3><q>«لا تكتفي برسالة يرجى المراجعة» ← لا تكتفِ · «لا تختار أداة» ← لا تخترْ</q></div>
+    <div class="f"><div class="pg">9، 12، 16</div><h3>كلمات غير مفهومة للطالب<span class="s-major">مهم</span></h3><q>«مشتريات متزامنة» · «ضمانات تخزين وتحديث آمنة» · «حماية من التزامن»</q></div>
+    <div class="f"><div class="pg">14</div><h3>خطوط كتابة يدوية وخطأ إملائي<span class="s-major">مهم</span></h3><p>خانات بخطوط للكتابة باليد، و«To-Beg» بدل «To-Be».</p></div>
+    <div class="f"><div class="pg">1</div><h3>دومينو برتقالي واحد في الغلاف<span class="s-minor">تحسين</span></h3><p>الجزء الثاني لازم يكون فيه اثنين برتقالي.</p></div>
+  </div>
+</div></section>
+
+<section class="band sec" id="p1"><div class="in">
+  <div class="kick"><i></i>الجزء الأول · 19 صفحة · منشور</div>
+  <h2>المرجع، مع 3 مواضع معروفة</h2>
+  <p class="lead">فحصناه عشان نتأكد إن الدليل منصف: البنية والمفاتيح «انطلق» والهوية مطابقة. واللي طلع مسجّل في الدليل كمخالفات معروفة، تتصلح إذا قررت:</p>
+  <div class="list">
+    <div class="f"><div class="pg">4، 5، 7، 16</div><h3>«رحلة» و«رحلتك» بالمعنى المجازي<span class="s-minor">معروف</span></h3><q>«بدأت رحلة العمل» · «بدأت رحلة الأتمتة» · «تبدأ رحلتك» · «رحلتك في ثلاثة أجزاء» · «خمس أفكار بدأت بها رحلتك»</q></div>
+    <div class="f"><div class="pg">4</div><h3>جملة طويلة (31 كلمة)<span class="s-minor">معروف</span></h3><q>«ستجد المذكرة مقسمة إلى فصول وكل فصل مقسم إلى عناوين واضحة، يحتوي الفصل على بطاقات معرفية، ورسوم توضيحية، وأمثلة من واقعك...»</q></div>
+    <div class="f"><div class="pg">4، 19</div><h3>«لا تكتفي»<span class="s-minor">معروف</span></h3><p>نفس جملة الغلاف الخلفي، تنتظر قرارك.</p></div>
+  </div>
+  <div class="note"><h3>وش تعلّمنا المنصة من هذا الفحص</h3>
+  <p><b>السكربت لقى 9 من بنود المسودة لحاله</b> (الخط، الشعار، الكاتب، البنية، المفاتيح، الشرطة، الحالات، الإحالات، الألوان)، والباقي احتاج قراءة الصفحات: المخططات، والمصطلحات، والوضوح.</p>
+  <p><b>ملفات Chromium (كتب الأكاديمية) ما تكشف اسم الخط</b>، فالخط فيها يُراجع من صور الصفحات. وكتبنا مستخرج نص يصلّح «لا» المقلوبة والحركات، لأن نص الـPDF العربي يطلع مخربط.</p>
+  <p><b>حدّثنا الدليل إلى 1.1:</b> «مو مجرد» صارت من العبارات الممنوعة.</p></div>
+</div></section>
+</main>
+
+<footer class="band foot"><div class="in">
+  <b>أكاديمية رمـز</b> · منصة المحتوى. الفحص الآلي: <code>studio/check/check_memo.py</code> · الدليل: <code>studio/guidelines/guidelines.json</code> (الإصدار <bdi>1.1</bdi>) · 21 ديسمبر 2026
+</div></footer>
+</body>
+</html>
