@@ -63,7 +63,7 @@ API_URL = os.environ.get('ACADEMY_API_URL', 'https://api.anthropic.com/v1/messag
 API_VERSION = '2026-10-21'
 MODEL = 'claude-opus-5-5'
 ASK_RATE = (120, 3600)                                          # Claude calls per person per hour (a 24-page check ≈ 8)
-ASK_AT_ONCE = threading.Semaphore(3)                            # at most 3 calls in flight: the service has little memory
+ASK_AT_ONCE = threading.Semaphore(4)                            # at most 4 calls in flight (~1.5 MB each): the service has little memory
 STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 'vendor/pdf.worker.min.js'}
 STATUSES = ('needs_work', 'ai_ok', 'approved', 'returned')
 
@@ -257,12 +257,12 @@ class AskError(Exception):
     pass
 
 
-def ask_claude(key, context, prompt, images):
+def ask_claude(key, context, prompt, images, effort='high'):
     """one check step: the rules (cached across the steps of one check), the page images, then the step's own instructions"""
     content = [{'type': 'text', 'text': context, 'cache_control': {'type': 'ephemeral'}}]
     content += [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': b}} for b in images]
     content.append({'type': 'text', 'text': prompt})
-    body = {'model': MODEL, 'max_tokens': 16000, 'output_config': {'effort': 'high'},
+    body = {'model': MODEL, 'max_tokens': 16000, 'output_config': {'effort': effort},
             'fallbacks': 'default',                   # a safety decline is retried on the fallback model in the same call
             'messages': [{'role': 'user', 'content': content}]}
     req = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method='POST', headers={
@@ -566,7 +566,8 @@ def make_handler(db_path, token, api_key_file=None):
                 return self.reply(429, {'ok': False, 'error': 'too_many'})
             with ASK_AT_ONCE:
                 try:
-                    return self.reply(200, {'ok': True, 'text': ask_claude(key, ctx, prompt, images)})
+                    effort = body.get('effort') if body.get('effort') in ('medium', 'high') else 'high'
+                    return self.reply(200, {'ok': True, 'text': ask_claude(key, ctx, prompt, images, effort)})
                 except AskError as e:
                     return self.reply(502, {'ok': False, 'error': str(e)})
 
@@ -861,7 +862,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div id="contentBox" hidden>
 <form class="cup" id="cForm" novalidate>
 <h2>افحص <span class="hl">مذكرة</span></h2>
-<p>ارفع ملف الجزء PDF، ونفحصه على دليل كتابة المذكرات صفحة صفحة، ويطلع تقرير فيه كل ملاحظة مع صفحتها وإصلاحها. ياخذ عادة من 5 إلى 12 دقيقة: خلّ الصفحة مفتوحة.</p>
+<p>ارفع ملف الجزء PDF، ونفحصه على دليل كتابة المذكرات صفحة صفحة، ويطلع تقرير فيه كل ملاحظة مع صفحتها وإصلاحها. ياخذ عادة من 3 إلى 6 دقايق: خلّ الصفحة مفتوحة.</p>
 <div class="two"><label class="l">المذكرة والجزء<select id="cPart"></select></label><label class="l">اسم للملف<input class="f" id="cTitle" placeholder="مثلًا: الجزء الثاني، نسخة 3"></label></div>
 <label class="drop" id="cDrop" for="cFile">اختر ملف PDF أو اسحبه هنا<small id="cName">الجزء كامل، كل صفحاته</small></label>
 <input type="file" id="cFile" accept="application/pdf" hidden>
@@ -1043,8 +1044,8 @@ CONTENT_JS = r'''
   function step(i,sub){const ol=$('#cSteps');if(!ol.children.length)STEPS.forEach((t,k)=>{const li=el('li');li.append(el('b',null,String(k+1)),el('span',null,t),el('small'));ol.append(li)});
     [...ol.children].forEach((li,k)=>{li.className=k<i?'done':k===i?'on':'';if(k===i&&sub!=null)li.lastChild.textContent=sub})}
   const bar=(x)=>{$('#cBar').style.width=Math.round(x*100)+'%'};
-  async function ask(context,prompt,images){if(stop)throw{code:'stopped'};
-    const j=await post('content/ask',{context,prompt,images:images||[]});
+  async function ask(context,prompt,images,effort){if(stop)throw{code:'stopped'};
+    const j=await post('content/ask',{context,prompt,images:images||[],effort:effort||'high'});
     if(!j.ok)throw{code:j.error||(j.status===413?'too_big':'api')};
     const t=String(j.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
     try{return JSON.parse(t.slice(a,b+1))}catch(_){throw{code:'json'}}}
@@ -1053,6 +1054,8 @@ CONTENT_JS = r'''
     const [slug,n]=$('#cPart').value.split(':'),partN=+n,memo=G.memos.find((m)=>m.slug===slug),part=memo.parts.find((p)=>p.n===partN);
     const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=$('#cTitle').value.trim()||file.name;
     busy=true;stop=false;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
+    const t0=Date.now(),tick=setInterval(()=>{const m=Math.floor((Date.now()-t0)/60000),sec=Math.floor((Date.now()-t0)/1000)%60;
+      $('#cRunT').textContent='جاري فحص «'+title+'» · '+m+':'+String(sec).padStart(2,'0')},1000);
     $('#cRunT').textContent='جاري فحص «'+title+'»';$('#cRun').scrollIntoView({behavior:'smooth'});
     try{
       step(0,'');bar(.02);
@@ -1069,9 +1072,10 @@ CONTENT_JS = r'''
       step(1,'');const auto=checks(pages,meta,part);bar(.15);
       const ctx=context(memo,part,prev,level),chunks=[];for(let i=0;i<pages.length;i+=4)chunks.push(pages.slice(i,i+4));
       const found=[],notes=[];let done=0;step(2,'0 من '+chunks.length);
-      const one=async(ch)=>{const r=await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img));(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
+      const one=async(ch)=>{const r=await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium');(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
         done++;step(2,done+' من '+chunks.length);bar(.15+.65*done/chunks.length)};
-      for(let i=0;i<chunks.length;i+=2)await Promise.all(chunks.slice(i,i+2).map(one));
+      let next=0;const worker=async()=>{while(next<chunks.length)await one(chunks[next++])};
+      await Promise.all([worker(),worker(),worker(),worker()]);                    // 4 groups at once
       step(3,'');notes.sort((a,b)=>a.page-b.page);
       const fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[]);bar(.95);
       const report=build(auto,fin,found);step(4,'');
@@ -1079,7 +1083,7 @@ CONTENT_JS = r'''
       if(!j.ok)throw{code:j.error||'api'};
       step(5);bar(1);await list();await openItem(j.id);
     }catch(x){$('#cErr').textContent=CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
-    finally{busy=false;$('#cStop').hidden=true;ready()}});
+    finally{clearInterval(tick);busy=false;$('#cStop').hidden=true;ready()}});
 
   function checks(pages,meta,part){const out=[],hit=(rule,page,quote,problem,fix)=>out.push({rule,page,quote,problem,fix,by:'script'});
     let au=String(meta.Author||'').trim();if(au.startsWith('\u00FE\u00FF')){const b=au.slice(2);au='';for(let i=0;i+1<b.length;i+=2)au+=String.fromCharCode((b.charCodeAt(i)<<8)|b.charCodeAt(i+1));au=au.trim()}
