@@ -345,6 +345,7 @@ class Fails:
 
 def make_handler(db_path, token, api_key_file=None):
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
+    jobs, jobs_lock = {}, threading.Lock()
     dummy = hash_pw(secrets.token_hex(8))          # a wrong name costs the same time as a wrong password
 
     class H(BaseHTTPRequestHandler):
@@ -428,7 +429,7 @@ def make_handler(db_path, token, api_key_file=None):
             if path == '/api/health':
                 return self.reply(200, {'ok': True})
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me',
-                    '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines')
+                    '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
             if path in STATIC:                                       # pdf.js, for reading the PDF in the browser
@@ -456,6 +457,17 @@ def make_handler(db_path, token, api_key_file=None):
                             return self.send(200, open(os.path.join(HERE, 'guidelines.json'), 'rb').read(), 'application/json; charset=utf-8')
                         except OSError:
                             return self.reply(404, {'ok': False, 'error': 'guidelines'})
+                    if path == '/api/admin/content/job':
+                        jid = (self.path.split('id=')[1].split('&')[0] if 'id=' in self.path else '')[:32]
+                        with jobs_lock:
+                            j = dict(jobs.get(jid) or {})
+                            if j.get('done'):
+                                jobs.pop(jid, None)
+                        if not j or j['user'] != me['name']:
+                            return self.reply(404, {'ok': False, 'error': 'job'})
+                        if not j.get('done'):
+                            return self.reply(200, {'ok': True, 'done': False})
+                        return self.reply(200, {k: v for k, v in j.items() if k in ('done', 'ok', 'text', 'error')})
                     mine = '' if me['role'] == 'owner' else ' WHERE by=?'
                     args = () if me['role'] == 'owner' else (me['name'],)
                     if path == '/api/admin/content':
@@ -564,12 +576,30 @@ def make_handler(db_path, token, api_key_file=None):
                 return self.reply(400, {'ok': False, 'error': 'bad_request'})
             if not asks.allow(me['name']):
                 return self.reply(429, {'ok': False, 'error': 'too_many'})
-            with ASK_AT_ONCE:
-                try:
-                    effort = body.get('effort') if body.get('effort') in ('medium', 'high') else 'high'
-                    return self.reply(200, {'ok': True, 'text': ask_claude(key, ctx, prompt, images, effort)})
-                except AskError as e:
-                    return self.reply(502, {'ok': False, 'error': str(e)})
+            # a Claude call can take minutes: answer at once with a job id, run it in the background, and the page asks for
+            # the result every few seconds. So no proxy or browser timeout on a long request can cut a check halfway.
+            effort = body.get('effort') if body.get('effort') in ('medium', 'high') else 'high'
+            jid = secrets.token_hex(12)
+            with jobs_lock:
+                now = time.monotonic()
+                for k in [k for k, j in jobs.items() if now - j['t'] > 1800]:
+                    jobs.pop(k, None)
+                jobs[jid] = {'user': me['name'], 't': now, 'done': False}
+
+            def run():
+                with ASK_AT_ONCE:
+                    try:
+                        out = {'done': True, 'ok': True, 'text': ask_claude(key, ctx, prompt, images, effort)}
+                    except AskError as e:
+                        out = {'done': True, 'ok': False, 'error': str(e)}
+                    except Exception as e:                         # never leave a job hanging
+                        print(f'content job failed: {e!r}', file=sys.stderr, flush=True)
+                        out = {'done': True, 'ok': False, 'error': 'api'}
+                with jobs_lock:
+                    if jid in jobs:
+                        jobs[jid].update(out)
+            threading.Thread(target=run, daemon=True).start()
+            return self.reply(200, {'ok': True, 'job': jid})
 
         def content_post(self, act, body, con, me):
             if me['role'] not in CONTENT_ROLES:
@@ -1045,8 +1075,15 @@ CONTENT_JS = r'''
     [...ol.children].forEach((li,k)=>{li.className=k<i?'done':k===i?'on':'';if(k===i&&sub!=null)li.lastChild.textContent=sub})}
   const bar=(x)=>{$('#cBar').style.width=Math.round(x*100)+'%'};
   async function ask(context,prompt,images,effort){if(stop)throw{code:'stopped'};
-    const j=await post('content/ask',{context,prompt,images:images||[],effort:effort||'high'});
-    if(!j.ok)throw{code:j.error||(j.status===413?'too_big':'api')};
+    const s=await post('content/ask',{context,prompt,images:images||[],effort:effort||'high'});
+    if(!s.ok)throw{code:s.error||(s.status===413?'too_big':'api')};
+    let j=null,misses=0;const t0=Date.now();
+    while(!j){await new Promise((r)=>setTimeout(r,3000));if(stop)throw{code:'stopped'};
+      if(Date.now()-t0>15*60000)throw{code:'busy'};
+      try{const r=await fetch('/api/admin/content/job?id='+s.job,{cache:'no-store'});if(r.status===401)throw{code:'login'};
+        const x=await r.json();misses=0;if(x.done)j=x;else if(!x.ok)throw{code:x.error||'api'}}
+      catch(e){if(e&&e.code)throw e;if(++misses>20)throw{code:'net'}}}             // a few lost polls on a weak connection are fine
+    if(!j.ok)throw{code:j.error||'api'};
     const t=String(j.text||''),a=t.indexOf('{'),b=t.lastIndexOf('}');
     try{return JSON.parse(t.slice(a,b+1))}catch(_){throw{code:'json'}}}
 
@@ -1076,7 +1113,7 @@ CONTENT_JS = r'''
       // a group that fails is retried once, then split in half; a single page that still fails is noted and the check goes on
       const tryAsk=async(ch,again)=>{try{return await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium')}
         catch(x){if(stop||(x&&x.code)==='stopped'||['no_key','bad_key','too_many','login','role'].includes(x&&x.code))throw x;
-          if(!again&&['busy','unreachable','api','json'].includes(x&&x.code)){await wait(4000);return tryAsk(ch,true)}
+          if(!again&&['busy','unreachable','api','json','net','job'].includes(x&&x.code)){await wait(4000);return tryAsk(ch,true)}
           if(ch.length>1){const h=Math.ceil(ch.length/2),a=await tryAsk(ch.slice(0,h),true),b=await tryAsk(ch.slice(h),true);
             return{findings:[...(a.findings||[]),...(b.findings||[])],pages:[...(a.pages||[]),...(b.pages||[])]}}
           skipped.push(ch[0].n);return{findings:[],pages:[]}}};
