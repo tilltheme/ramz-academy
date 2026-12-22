@@ -68,7 +68,12 @@ server.listen(0, async () => {
   await p.waitForFunction(() => /حذف/.test((document.querySelector('#log li') || {}).textContent || ''));
   ok(/mahdi/.test(await text('#me')) && /مالك/.test(await text('#me')) && /^mahdi · حذف \+96650•••4567/.test(await text('#log li')) && /^mahdi · حمّل Excel \(1 مسجّل\)/.test(await text('#log li:nth-child(2)')), 'admin: who is signed in (owner), and the log (who removed / downloaded what, number masked)');
   // the team: the owner invites a member, who opens the link on her own phone and chooses her password
-  ok(await p.isVisible('#team') && !(await p.isDisabled('#rOwner input')), 'owner: sees «الفريق», and can still add the second owner');
+  ok(!(await p.isVisible('#team')), 'owner: «الفريق» is its own tab, not under the list');
+  await p.click('#tabs button[data-t=team]'); await p.waitForSelector('#team', { state: 'visible' });
+  ok(await p.isHidden('#subsBox') && !(await p.isDisabled('#rOwner input')), 'owner: the «الفريق» tab, and can still add the second owner');
+  await p.click('#gear'); await p.waitForSelector('#side', { state: 'visible' });
+  ok(await p.isVisible('#fPw') && await p.isVisible('#out'), 'settings: the side menu has the password and «خروج»');
+  await p.keyboard.press('Escape'); await p.waitForSelector('#side', { state: 'hidden' });
   await p.fill('#iName', 'Sara'); await p.click('#fInv .btn'); await p.waitForSelector('#nl', { state: 'visible' });
   const inv = await text('#nlL');
   await p.waitForFunction(() => /دعوة عضو بانتظار/.test(document.querySelector('#tList').textContent));
@@ -76,8 +81,8 @@ server.listen(0, async () => {
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), q = await ctx2.newPage(); q.on('pageerror', (e) => errs.push(e.message));
   await q.goto(B + '/admin/#join=' + codeOf(inv)); await q.waitForSelector('#jPass', { state: 'visible' });
   await q.fill('#jPass', 'Sara-Strong-123'); await q.fill('#jPass2', 'Sara-Strong-123'); await q.click('#jBtn'); await q.waitForSelector('#vMain', { state: 'visible' });
-  ok(/sara/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')), 'member: signed in with her own password, no «الفريق»');
-  await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
+  ok(/sara/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')) && !(await q.isVisible('#tabs')), 'member: signed in with her own password, no «الفريق»');
+  await q.click('#gear'); await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
   await q.fill('#lName', 'sara'); await q.fill('#lPass', 'Sara-Strong-123'); await q.click('#fLogin .btn'); await q.waitForSelector('#vMain', { state: 'visible' });
   ok(true, 'member: «خروج», then back in with her name and password');
   await p.click('#reload'); await p.waitForSelector('[data-a="remove-user"][data-n="sara"]');

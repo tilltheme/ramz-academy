@@ -585,7 +585,7 @@ def make_handler(db_path, token, api_key_file=None):
                 return self.reply(429, {'ok': False, 'error': 'too_many'})
             # a Claude call can take minutes: answer at once with a job id, run it in the background, and the page asks for
             # the result every few seconds. So no proxy or browser timeout on a long request can cut a check halfway.
-            effort = body.get('effort') if body.get('effort') in ('medium', 'high') else 'high'
+            effort = body.get('effort') if body.get('effort') in ('low', 'medium', 'high') else 'high'
             jid = secrets.token_hex(12)
             # the same step of the same file: the file's own hash (page images can differ by a few bytes between renders)
             fkey = body.get('file') if isinstance(body.get('file'), str) and re.fullmatch(r'[0-9a-f]{64}', body.get('file')) else None
@@ -818,6 +818,25 @@ button,input{font:inherit;color:inherit}a{color:inherit;text-decoration:none}:fo
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}.brand img{width:36px}.brand small{font-size:14px;font-weight:800;color:var(--signal);margin-right:4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ic{width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.ic:hover{box-shadow:inset 0 0 0 2px var(--signal)}.ic.spin svg{animation:spin .7s linear}@keyframes spin{to{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){.ic.spin svg{animation:none}}
+/* settings: a panel from the right side */
+.scrim{position:fixed;inset:0;background:rgba(20,20,19,.42);z-index:20}
+.side{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);background:var(--paper);z-index:21;padding:20px 18px 28px;overflow-y:auto;display:grid;align-content:start;gap:16px;box-shadow:-12px 0 40px rgba(20,20,19,.18)}
+.side .hd{display:flex;align-items:center;justify-content:space-between;gap:10px}.side h2{font-size:22px;font-weight:800}
+.side .who2{background:var(--ink);color:var(--paper);border-radius:24px;padding:16px 18px}.side .who2 small{display:block;font-size:13px;font-weight:800;color:rgba(242,239,232,.62)}
+.side .who2 b{font-size:20px;font-weight:800;direction:ltr;unicode-bidi:isolate}.side .who2 .tag{vertical-align:3px}
+.side .box{background:var(--sand);border-radius:24px;padding:16px}.side .box h3{font-size:17px;font-weight:800;margin-bottom:10px}
+.side form{display:grid;gap:10px}.side label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.xlrow{display:flex;gap:8px;align-items:center;margin-top:18px}.xlrow .search{flex:1;margin-top:0}
+/* the reports, grouped by memo and part */
+.mgrp{margin-top:18px;background:var(--sand);border-radius:28px;padding:16px}.mgrp>h3{font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.mgrp>h3 small{font-size:14px;font-weight:800;color:var(--signal)}.mgrp>h3 .lv{background:var(--ink);color:var(--paper);border-radius:999px;padding:2px 12px 4px;font-size:12px;font-weight:800}
+.pgrp{margin-top:12px}.pgrp h4{font-size:16px;font-weight:800;color:var(--muted);margin-bottom:6px}.pgrp .list{margin-top:0}
+.ver{display:inline-block;background:var(--signal);color:var(--ink);border-radius:999px;padding:1px 10px 3px;font-size:13px;font-weight:900;margin-left:10px;vertical-align:2px}
+.row .stt{justify-self:start}
+.detect{margin-top:12px;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:inset 0 0 0 2px var(--signal);font-weight:700}.detect b{font-weight:800}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px 12px;border-radius:999px;border:0;cursor:pointer;font-size:15px;font-weight:800;background:var(--ink);color:var(--paper)}
 .btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}.btn.sig{background:var(--signal);color:var(--ink)}
 .btn.wide{width:100%;font-size:17px;min-height:52px}.btn[disabled]{opacity:.55;cursor:default}
@@ -866,8 +885,6 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .newlink{margin-top:12px;background:var(--ink);color:var(--paper);border-radius:24px;padding:18px 16px;display:grid;gap:10px}
 .newlink b{font-size:17px}.newlink code{display:block;font-family:inherit;font-weight:800;font-size:14px;direction:ltr;text-align:left;background:var(--ink-3);border-radius:14px;padding:10px 12px;overflow-wrap:anywhere}
 .newlink p{font-size:13px;font-weight:600;color:rgba(242,239,232,.62)}.newlink .ra .btn.line{color:var(--paper);box-shadow:inset 0 0 0 2px rgba(242,239,232,.14)}
-details.acct{margin-top:28px;background:var(--sand);border-radius:24px;padding:4px 16px}details.acct summary{cursor:pointer;font-size:17px;font-weight:800;min-height:48px;display:flex;align-items:center}
-details.acct form{display:grid;gap:10px;padding:4px 0 16px}details.acct label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
 /* tabs and the content platform */
 .tabs{display:flex;gap:6px;margin-top:18px;border-bottom:2px solid var(--line)}.tabs button{background:none;border:0;cursor:pointer;font-size:16px;font-weight:800;color:var(--muted);padding:10px 14px 12px;min-height:44px;border-bottom:3px solid transparent;margin-bottom:-2px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--signal)}
@@ -893,9 +910,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 @media(max-width:700px){.auth{place-items:start center;min-height:0;padding-top:28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.row,.mrow{grid-template-columns:minmax(0,1fr)}.ra{justify-content:flex-start}}
 </style></head><body><main class="wrap">
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
-<div class="acts" id="acts" hidden><span class="me" id="me"></span><button class="btn line" id="reload">تحديث</button><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a><button class="btn line" id="out">خروج</button></div></div>
+<div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
 
-<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button></nav>
+<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -923,27 +940,26 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div class="stats"><div class="st"><small>كل المسجّلين</small><b id="sTotal">—</b></div><div class="st new"><small>جدد من آخر زيارة</small><b id="sNew">—</b></div>
 <div class="st"><small>آخر 7 أيام</small><b id="sWeek">—</b></div><div class="st"><small>آخر تسجيل</small><b id="sLast" style="font-size:17px;line-height:1.6;direction:rtl">—</b></div></div>
 <div class="ints" id="ints"></div>
-<div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div>
+<div class="xlrow"><div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a></div>
 <p class="msg" id="msg" role="status"></p><div class="list" id="list"></div>
 </div>
 <div id="contentBox" hidden>
 <form class="cup" id="cForm" novalidate>
 <h2>افحص <span class="hl">مذكرة</span></h2>
-<p>ارفع ملف الجزء PDF، ونفحصه على دليل كتابة المذكرات صفحة صفحة، ويطلع تقرير فيه كل ملاحظة مع صفحتها وإصلاحها. ياخذ عادة من 3 إلى 6 دقايق: خلّ الصفحة مفتوحة.</p>
-<div class="two"><label class="l">المذكرة والجزء<select id="cPart"></select></label><label class="l">اسم للملف<input class="f" id="cTitle" placeholder="مثلًا: الجزء الثاني، نسخة 3"></label></div>
+<p>ارفع ملف الجزء PDF بس: Claude يعرف من الغلاف أي مذكرة وأي جزء، ويحط التقرير تحت مذكرته. ونفحصه على دليل كتابة المذكرات صفحة صفحة، ويطلع تقرير فيه كل ملاحظة مع صفحتها وإصلاحها. ياخذ عادة من 3 إلى 6 دقايق: خلّ الصفحة مفتوحة.</p>
 <label class="drop" id="cDrop" for="cFile">اختر ملف PDF أو اسحبه هنا<small id="cName">الجزء كامل، كل صفحاته</small></label>
 <input type="file" id="cFile" accept="application/pdf" hidden>
 <p class="err" id="cErr" role="alert"></p>
 <div class="acts"><button class="btn sig" id="cGo" disabled>افحص المذكرة</button><button class="btn line" type="button" id="cStop" hidden style="color:var(--paper)">أوقف</button></div>
 </form>
-<section id="cRun" hidden><h2 class="sec" id="cRunT">جاري الفحص</h2><ol class="steps" id="cSteps"></ol><div class="bar"><i id="cBar"></i></div></section>
+<section id="cRun" hidden><h2 class="sec" id="cRunT">جاري الفحص</h2><p class="detect" id="cDetect" hidden></p><ol class="steps" id="cSteps"></ol><div class="bar"><i id="cBar"></i></div></section>
 <section id="cRep" hidden><h2 class="sec" id="cRepT"></h2><p class="sub" id="cRepS"></p><div class="verdict" id="cVerdict"></div>
 <div class="acts" id="cOwner" hidden style="margin-top:12px"><button class="btn" id="cApprove">اعتمد</button><button class="btn line" id="cReturn">رجّعه للكاتب</button><button class="btn line" id="cDel">احذف التقرير</button></div>
 <div id="cGroups"></div><div id="cPassW" hidden><h3 class="grp">مطابق</h3><ul class="okl" id="cPass"></ul></div></section>
-<h2 class="sec">الملفات المفحوصة</h2><p class="sub" id="cListS">كل فحص ينحفظ تقريره هنا.</p><div class="list" id="cList"></div>
+<h2 class="sec">التقارير</h2><p class="sub" id="cListS">كل فحص ينحفظ تقريره هنا، تحت مذكرته وجزئه.</p><div id="cList"></div>
 </div>
 
-<section id="team" hidden><h2 class="sec">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
+<section id="team" hidden><h2 class="sec" style="margin-top:26px">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
 <label class="l">اسم المستخدم (حروف إنجليزية وأرقام)<input class="f" id="iName" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
@@ -958,17 +974,24 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <p>الرابط لمرة وحدة ويصلح 24 ساعة. أرسله للشخص نفسه بس، وهو يختار كلمة سره. ما يطلع مرة ثانية: إذا ضاع، سوّ رابط جديد.</p></div>
 </section>
 
-<details class="acct" id="acct"><summary>غيّر كلمة سرك</summary><form id="fPw" novalidate>
-<input type="text" id="pUser" name="username" autocomplete="username" hidden>
-<label>كلمة السر الحالية<input class="f" id="pCur" type="password" autocomplete="current-password" dir="ltr"></label>
-<label>كلمة السر الجديدة (12 حرف أو أكثر)<input class="f" id="pNew" type="password" autocomplete="new-password" dir="ltr"></label>
-<label>الجديدة مرة ثانية<input class="f" id="pNew2" type="password" autocomplete="new-password" dir="ltr"></label>
-<p class="err" id="pErr" role="alert"></p><button class="btn">احفظ</button></form></details>
+
 
 <div class="logw" id="logw" hidden><h2>آخر العمليات</h2><ul id="log"></ul></div>
 <p class="note" id="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
 </section>
 </main>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="side" id="side" hidden role="dialog" aria-modal="true" aria-labelledby="sideT">
+<div class="hd"><h2 id="sideT">الإعدادات</h2><button class="ic" id="sideX" aria-label="أغلق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="who2"><small>داخل باسم</small><b id="me"></b></div>
+<div class="box"><h3>غيّر كلمة سرك</h3><form id="fPw" novalidate>
+<input type="text" id="pUser" name="username" autocomplete="username" hidden>
+<label>كلمة السر الحالية<input class="f" id="pCur" type="password" autocomplete="current-password" dir="ltr"></label>
+<label>كلمة السر الجديدة (12 حرف أو أكثر)<input class="f" id="pNew" type="password" autocomplete="new-password" dir="ltr"></label>
+<label>الجديدة مرة ثانية<input class="f" id="pNew2" type="password" autocomplete="new-password" dir="ltr"></label>
+<p class="err" id="pErr" role="alert"></p><button class="btn">احفظ</button></form></div>
+<button class="btn wide" id="out">خروج</button>
+</aside>
 <script>
 (function(){
   const $=(s)=>document.querySelector(s), KEY='ramz-academy:admin-last-seen';
@@ -978,7 +1001,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   const when=(s)=>t(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'});
   const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى'};let tab='subs';
   const post=async(a,b)=>{try{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});let j={};try{j=await r.json()}catch(_){}return Object.assign({status:r.status},j)}catch(_){return{status:0,error:'net'}}};
-  const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain'};
+  const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain';if(v!=='vMain')side(false)};
+  const side=(on)=>{$('#side').hidden=$('#scrim').hidden=!on;$('#gear').setAttribute('aria-expanded',String(on));if(on)$('#sideX').focus();else if(document.activeElement&&$('#side').contains(document.activeElement))$('#gear').focus()};
   const ERR={wrong:'الاسم أو كلمة السر غلط.',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
     password:'كلمة السر لازم 12 حرف أو أكثر، ومو نفس اسم المستخدم.',link:'الرابط انتهى أو انستخدم قبل. اطلب رابط جديد من المالك.',taken:'هذا الاسم موجود من قبل.',
     name:'اسم المستخدم 3–32 حرف إنجليزي أو رقم، بدون مسافات.',owners_full:'فيه مالكين اثنين — الجديد يكون عضو.',is_owner:'المالك ما يتغيّر من هنا.',login:'انتهى الدخول. ادخل مرة ثانية.'};
@@ -995,15 +1019,15 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)',
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«<bdi>'+esc(n)+'</bdi>»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
-    password:()=>'غيّر كلمة سره','content-check':(d)=>'فحص «'+esc(d)+'»','content-approved':(d)=>'اعتمد «'+esc(d)+'»','content-returned':(d)=>'رجّع «'+esc(d)+'» للكاتب','content-delete':(d)=>'حذف تقرير «'+esc(d)+'»','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    password:()=>'غيّر كلمة سره','content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');$('#tabs').hidden=true;return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');
-    $('#me').innerHTML='داخل باسم: <b>'+esc(m.who)+'</b> · '+ROLE[m.role];$('#pUser').value=m.who;
+    $('#me').innerHTML=esc(m.who)+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
     if(m.role==='writer')tab='content';if(m.role==='member')tab='subs';
     $('#tabs').hidden=m.role!=='owner';document.querySelectorAll('#tabs button').forEach((b)=>b.setAttribute('aria-selected',String(b.dataset.t===tab)));
-    $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#xl').hidden=tab!=='subs';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
-    $('#team').hidden=m.role!=='owner';if(m.role==='owner')loadTeam();
+    $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
+    $('#team').hidden=!(m.role==='owner'&&tab==='team');if(m.role==='owner'&&tab==='team'){loadTeam();return}
     if(tab==='content'){CP.open();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
@@ -1012,7 +1036,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');draw();
     $('#logw').hidden=!j.log.length;$('#log').innerHTML=j.log.map((l)=>'<li><b>'+esc(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>').join('');
     try{localStorage.setItem(KEY,String(Date.now()))}catch(_){}}catch(_){$('#msg').textContent='ما قدرنا نجيب القائمة. حدّث الصفحة.';}};
-  $('#q').addEventListener('input',draw);$('#reload').addEventListener('click',load);$('#xl').addEventListener('click',()=>setTimeout(load,1500));
+  $('#q').addEventListener('input',draw);
+  $('#reload').addEventListener('click',()=>{const b=$('#reload');b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');load()});
+  $('#gear').addEventListener('click',()=>side($('#side').hidden));$('#sideX').addEventListener('click',()=>side(false));$('#scrim').addEventListener('click',()=>side(false));
+  document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#side').hidden)side(false)});$('#xl').addEventListener('click',()=>setTimeout(load,1500));
   $('#list').addEventListener('click',async(e)=>{const b=e.target.closest('.del');if(!b)return;
     if(!confirm('تحذف «'+b.dataset.n+'» ('+b.dataset.p+') من القائمة نهائيًا؟'))return;
     const j=await post('remove',{phone:b.dataset.p});$('#msg').textContent=j.ok?'انحذف.':'ما قدرنا نحذفه. جرّب مرة ثانية.';load();});
@@ -1022,7 +1049,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     const n=$('#lName').value.trim(),p=$('#lPass').value;if(!n||!p){$('#lErr').textContent='اكتب اسم المستخدم وكلمة السر.';return}
     const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
   document.querySelectorAll('#tabs button').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load()}));
-  $('#out').addEventListener('click',async()=>{await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')});
+  $('#out').addEventListener('click',async()=>{side(false);await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')});
 
   // ---- a one-time link: choose your password ----
   const joinStep=(s)=>{['jUserW','jP1W','jP2W','jRule'].forEach((id)=>{$('#'+id).hidden=s!=='pw'});$('#jCodeW').hidden=s!=='code';$('#jBtn').textContent=s==='pw'?'احفظ وادخل':'تابع'};
@@ -1077,9 +1104,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 
 
 CONTENT_JS = r'''
-  const STEPS=['قراءة الملف','الفحص الآلي','قراءة الصفحات','الحكم على الجزء كامل','حفظ التقرير'];
+  const STEPS=['قراءة الملف','التعرّف على المذكرة والجزء','الفحص الآلي','قراءة الصفحات','الحكم على الجزء كامل','حفظ التقرير'];
   const SEV={block:'مانع',major:'مهم',minor:'تحسين'},ST={needs_work:'يحتاج تعديل',ai_ok:'مطابق (الفحص)',approved:'معتمد',returned:'رجع للكاتب'};
-  const NTH=['','الأول','الثاني','الثالث','الرابع','الخامس'];
+  const NTH=['','الأول','الثاني','الثالث','الرابع','الخامس'],ORD=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'],VERB=['','اكتشف','صمّم','شغّل'];
   const CERR={no_key:'مفتاح Claude ما انضاف على الخادم للحين. المالك يضيفه من Workbench: bash deploy/subscribe/install.sh --api-key',
     busy:'Claude مشغول الحين. جرّب بعد دقايق.',bad_key:'مفتاح Claude على الخادم غلط أو انتهى.',unreachable:'الخادم ما قدر يوصل لـ Claude.',
     refusal:'Claude رفض يكمل هذي الخطوة.',too_long:'رد Claude طال زيادة. جرّب مرة ثانية.',too_many:'وصلت حد الفحوصات لهذي الساعة. جرّب بعد شوي.',
@@ -1088,7 +1115,10 @@ CONTENT_JS = r'''
   let G=null,RULES={},file=null,stop=false,cur=null,booted=false,busy=false,spent=0,saved=0,fhash='';
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const script=(src)=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
-  const partName=(slug,n)=>{const m=G&&G.memos.find((x)=>x.slug===slug),p=m&&m.parts.find((x)=>x.n===n);return m?m.title+' · الجزء '+(NTH[n]||n)+(p?' «'+p.verb+'»':''):slug+' · '+n};
+  // a memo the guidelines know is stored by its slug; a new one by the title Claude read on its cover
+  const memoTitle=(slug)=>{const m=G&&G.memos.find((x)=>x.slug===slug);return m?m.title:slug};
+  const partOnly=(slug,n)=>{const m=G&&G.memos.find((x)=>x.slug===slug),p=m&&m.parts.find((x)=>x.n===n),v=p?p.verb:VERB[n];return 'الجزء '+(NTH[n]||n)+(v?' «'+v+'»':'')};
+  const partName=(slug,n)=>memoTitle(slug)+' · '+partOnly(slug,n);
   const when=(s)=>new Date(s.replace(' ','T')+'Z').toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
   const ready=()=>{$('#cGo').disabled=!(G&&file)||busy};
 
@@ -1096,13 +1126,12 @@ CONTENT_JS = r'''
     if(!booted){booted=true;
       try{const r=await fetch('/api/admin/content/guidelines',{cache:'no-store'});if(!r.ok)throw 0;G=await r.json()}catch(_){$('#cErr').textContent='ما قدرنا نحمّل دليل الكتابة من الخادم.';return}
       G.categories.forEach((c)=>c.rules.forEach((r)=>{RULES[r.id]=r}));
-      const sel=$('#cPart');G.memos.forEach((m)=>m.parts.forEach((p)=>{const o=el('option',null,partName(m.slug,p.n));o.value=m.slug+':'+p.n;sel.append(o)}));
-      const nxt=G.memos[0].parts.find((p)=>p.status!=='منشور');if(nxt)sel.value=G.memos[0].slug+':'+nxt.n;ready()}
+      ready()}
     if(!me.ai)$('#cErr').textContent=CERR.no_key;
     list();
   }
   const pick=(f)=>{if(!f)return;if(f.type!=='application/pdf'&&!/\.pdf$/i.test(f.name)){$('#cName').textContent='الملف لازم يكون PDF';return}
-    file=f;$('#cDrop').classList.add('has');$('#cName').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' ميجا';if(!$('#cTitle').value)$('#cTitle').value=f.name.replace(/\.pdf$/i,'').replace(/\uFFFD/g,'').replace(/_/g,' ').trim();ready()};
+    file=f;$('#cDrop').classList.add('has');$('#cName').textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' ميجا';ready()};
   $('#cFile').addEventListener('change',(e)=>pick(e.target.files[0]));
   ['dragover','dragenter'].forEach((t)=>$('#cDrop').addEventListener(t,(e)=>e.preventDefault()));
   $('#cDrop').addEventListener('drop',(e)=>{e.preventDefault();pick(e.dataTransfer.files[0])});
@@ -1126,12 +1155,11 @@ CONTENT_JS = r'''
     try{return JSON.parse(t.slice(a,b+1))}catch(_){throw{code:'json'}}}
 
   $('#cForm').addEventListener('submit',async(e)=>{e.preventDefault();if($('#cGo').disabled)return;
-    const [slug,n]=$('#cPart').value.split(':'),partN=+n,memo=G.memos.find((m)=>m.slug===slug),part=memo.parts.find((p)=>p.n===partN);
-    const prev=memo.parts.find((p)=>p.n===partN-1)||null,level=G.levels.find((l)=>l.id===memo.level),title=($('#cTitle').value||file.name).replace(/[\uFFFD\u0000-\u001F]/g,'').replace(/_/g,' ').trim()||'مذكرة';
-    busy=true;stop=false;spent=0;saved=0;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';
+    let title='';
+    busy=true;stop=false;spent=0;saved=0;ready();$('#cErr').textContent='';$('#cStop').hidden=false;$('#cStop').disabled=false;$('#cRep').hidden=true;$('#cRun').hidden=false;$('#cSteps').textContent='';$('#cDetect').hidden=true;
     const t0=Date.now(),tick=setInterval(()=>{const m=Math.floor((Date.now()-t0)/60000),sec=Math.floor((Date.now()-t0)/1000)%60;
-      $('#cRunT').textContent='جاري فحص «'+title+'» · '+m+':'+String(sec).padStart(2,'0')},1000);
-    $('#cRunT').textContent='جاري فحص «'+title+'»';$('#cRun').scrollIntoView({behavior:'smooth'});
+      $('#cRunT').textContent=(title?'جاري فحص: '+title:'جاري الفحص')+' · '+m+':'+String(sec).padStart(2,'0')},1000);
+    $('#cRunT').textContent='جاري الفحص';$('#cRun').scrollIntoView({behavior:'smooth'});
     try{
       step(0,'');bar(.02);
       try{await script('/admin/pdf.min.js');await script('/admin/pdf.worker.min.js')}catch(_){throw{code:'pdf'}}
@@ -1145,9 +1173,13 @@ CONTENT_JS = r'''
         await pg.render({canvasContext:cv.getContext('2d'),viewport:v2}).promise;
         pages.push({n:i,w:Math.round(vp.width),h:Math.round(vp.height),text,img:cv.toDataURL('image/jpeg',.8).split(',')[1]});cv.width=cv.height=0;
         step(0,i+' من '+doc.numPages);bar(.02+.1*i/doc.numPages)}
-      step(1,'');const auto=checks(pages,meta,part);bar(.15);
+      // which memo and part is this? Claude reads the cover and the first pages; the report is filed under what it finds
+      step(1,'');const id=await identify(pages);
+      const {slug,partN,memo,part,prev,level}=id;title=partName(slug,partN);
+      $('#cDetect').hidden=false;$('#cDetect').textContent='';$('#cDetect').append(el('b',null,'عرفنا الملف: '),document.createTextNode(memoTitle(slug)+' ('+id.ord+') · '+partOnly(slug,partN)+(id.isNew?' · مذكرة جديدة ما هي في الدليل للحين':'')));
+      step(2,'');const auto=checks(pages,meta,part);bar(.15);
       const ctx=context(memo,part,prev,level),chunks=[];for(let i=0;i<pages.length;i+=4)chunks.push(pages.slice(i,i+4));
-      const found=[],notes=[];let done=0;step(2,'0 من '+chunks.length);
+      const found=[],notes=[];let done=0;step(3,'0 من '+chunks.length);
       const skipped=[],wait=(ms)=>new Promise((r)=>setTimeout(r,ms));
       // a group that fails is retried once, then split in half; a single page that still fails is noted and the check goes on
       const tryAsk=async(ch,again)=>{try{return await ask(ctx,chunkPrompt(ch,pages.length),ch.map((p)=>p.img),'medium')}
@@ -1157,21 +1189,37 @@ CONTENT_JS = r'''
             return{findings:[...(a.findings||[]),...(b.findings||[])],pages:[...(a.pages||[]),...(b.pages||[])]}}
           skipped.push(ch[0].n);return{findings:[],pages:[]}}};
       const one=async(ch)=>{const r=await tryAsk(ch,false);(r.findings||[]).forEach((f)=>found.push(f));(r.pages||[]).forEach((p)=>notes.push(p));
-        done++;step(2,done+' من '+chunks.length);bar(.15+.65*done/chunks.length)};
+        done++;step(3,done+' من '+chunks.length);bar(.15+.65*done/chunks.length)};
       let next=0;const worker=async()=>{while(next<chunks.length)await one(chunks[next++])};
       await Promise.all([worker(),worker(),worker(),worker()]);                    // 4 groups at once
-      step(3,'');notes.sort((a,b)=>a.page-b.page);
+      step(4,'');notes.sort((a,b)=>a.page-b.page);
       // the whole-part judgment: if it fails twice, the report is built from the page findings, never lost
       let fin=null;for(let k=0;k<2&&!fin;k++){try{fin=await ask(ctx,finalPrompt(auto,found,notes,pages.length),[])}
         catch(x){if(stop||['stopped','no_key','bad_key','too_many','login','role'].includes(x&&x.code))throw x;await wait(4000)}}
       bar(.95);
       const report=build(auto,fin,found);if(skipped.length)report.skipped=skipped.sort((a,b)=>a-b);
-      if(!fin)report.partial=true;report.cost=Math.round(spent*100)/100;report.reused=saved;step(4,'');
+      if(!fin)report.partial=true;report.cost=Math.round(spent*100)/100;report.reused=saved;report.detected={why:id.why,sure:id.sure};step(5,'');
       const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
       if(!j.ok)throw{code:j.error||'api'};
-      step(5);bar(1);await list();await openItem(j.id);
+      step(6);bar(1);await list();await openItem(j.id);
     }catch(x){$('#cErr').textContent=CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
     finally{clearInterval(tick);busy=false;$('#cStop').hidden=true;ready()}});
+
+  async function identify(pages){
+    const known=G.memos.map((m,i)=>({slug:m.slug,order:i+1,title:m.title,parts:m.parts.map((p)=>({n:p.n,verb:p.verb,title:p.title||'',chapter:p.chapter||'',topics:p.topics||[]}))}));
+    const prompt='أنت تصنّف ملف PDF لمذكرة من «أكاديمية رمـز». كل مذكرة ثلاثة أجزاء: 1 «اكتشف»، 2 «صمّم»، 3 «شغّل». المذكرات المعروفة:\n'+JSON.stringify(known)+
+      '\nالصور المرفقة هي أول صفحات الملف (الغلاف أولًا)، ومعها النص المستخرج (قد يكون ترتيب الكلمات العربية مخربطًا):\n'+pages.slice(0,3).map((p)=>'--- صفحة '+p.n+' ---\n'+p.text.slice(0,1500)).join('\n')+
+      '\n\nحدّد: أي مذكرة (من المعروفة إذا كانت هي، بنفس slug، حتى لو الإصدار مختلف أو مسودة)، وأي جزء (1 أو 2 أو 3). إذا كانت مذكرة جديدة غير المعروفة، اكتب slug "new" وعنوانها كما في الغلاف. أرجع JSON فقط:\n{"slug":"...","title":"عنوان المذكرة","part":رقم,"sure":true أو false,"why":"جملة قصيرة: من أين عرفت"}';
+    const r=await ask('تصنيف ملفات مذكرات أكاديمية رمـز.',prompt,pages.slice(0,2).map((p)=>p.img),'low');
+    let partN=Math.min(3,Math.max(1,parseInt(r.part,10)||1)),memo=G.memos.find((m)=>m.slug===r.slug),isNew=!memo,slug;
+    if(memo)slug=memo.slug;
+    else{const t=String(r.title||'').replace(/[\uFFFD\u0000-\u001F«»"]/g,'').replace(/\s+/g,' ').trim().slice(0,70)||'مذكرة جديدة';
+      slug=t;const ord=G.memos.length+1,lv=G.levels.find((l)=>l.id===Math.min(3,ord))||G.levels[G.levels.length-1];   // the next memo is one level up (the guidelines' progression)
+      memo={slug:t,title:t,level:lv.id,parts:[1,2,3].map((n)=>({n,verb:VERB[n]}))}}
+    const part=memo.parts.find((p)=>p.n===partN)||{n:partN,verb:VERB[partN]},prev=memo.parts.find((p)=>p.n===partN-1)||null;
+    const level=G.levels.find((l)=>l.id===memo.level)||G.levels[0];
+    const i=G.memos.indexOf(memo);
+    return{slug,partN,memo,part,prev,level,isNew,ord:'المذكرة '+(ORD[i>=0?i+1:G.memos.length+1]||'الجديدة'),sure:r.sure!==false,why:String(r.why||'').slice(0,200)}}
 
   function checks(pages,meta,part){const out=[],hit=(rule,page,quote,problem,fix)=>out.push({rule,page,quote,problem,fix,by:'script'});
     let au=String(meta.Author||'').trim();if(au.startsWith('\u00FE\u00FF')){const b=au.slice(2);au='';for(let i=0;i+1<b.length;i+=2)au+=String.fromCharCode((b.charCodeAt(i)<<8)|b.charCodeAt(i+1));au=au.trim()}
@@ -1212,22 +1260,34 @@ CONTENT_JS = r'''
     return{verdict:counts.block||counts.major?'needs_work':'approved',counts,findings,passes:((fin&&fin.passes)||[]).map(String).slice(0,14),summary:String((fin&&fin.summary)||'').slice(0,600)}}
 
   async function list(){let j;try{const r=await fetch('/api/admin/content',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
-    const box=$('#cList');box.textContent='';$('#cListS').textContent=me.role==='owner'?'كل الفحوصات من كل الكتّاب. افتح التقرير، ثم اعتمده أو رجّعه للكاتب.':'فحوصاتك أنت. المالك يشوفها ويعتمدها.';
+    const box=$('#cList');box.textContent='';$('#cListS').textContent=me.role==='owner'?'كل الفحوصات من كل الكتّاب، تحت مذكرتها وجزئها. افتح التقرير، ثم اعتمده أو رجّعه للكاتب.':'فحوصاتك أنت، تحت مذكرتها وجزئها. المالك يشوفها ويعتمدها.';
     if(!j.rows.length){box.append(el('p','empty','ما فيه فحوصات للحين. ارفع أول مذكرة من فوق.'));return}
-    j.rows.forEach((s)=>{const row=el('div','row crow'),who=el('div','who');row.tabIndex=0;row.setAttribute('role','button');
-      who.append(el('b',null,s.title));const meta=el('div','meta');
-      meta.append(el('span','c',partName(s.memo,s.part)),el('span',null,s.pages+' صفحة'),el('span',null,when(s.at)));if(me.role==='owner')meta.append(el('span',null,'· '+s.by));
-      const c=s.counts||{};meta.append(el('span',null,'· '+(c.block||0)+' مانع، '+(c.major||0)+' مهم'));who.append(meta);
-      row.append(who,el('span','stt '+s.status,ST[s.status]||s.status));const go=()=>openItem(s.id);row.addEventListener('click',go);row.addEventListener('keydown',(e)=>{if(e.key==='Enter')go()});box.append(row)})}
+    // memos the guidelines know come first in their order (the first memo, the second…); new ones after, oldest first
+    const memos=[];j.rows.slice().reverse().forEach((s)=>{if(!memos.includes(s.memo))memos.push(s.memo)});
+    const rank=(m)=>{const i=G?G.memos.findIndex((x)=>x.slug===m):-1;return i>=0?i:100+memos.indexOf(m)};memos.sort((a,b)=>rank(a)-rank(b));
+    memos.forEach((slug,k)=>{const rows=j.rows.filter((s)=>s.memo===slug),g=el('section','mgrp'),h=el('h3'),i=G?G.memos.findIndex((x)=>x.slug===slug):-1;
+      const known=i>=0?G.memos[i]:null,lv=known&&G.levels.find((l)=>l.id===known.level);
+      const ord=i>=0?i+1:G.memos.length+memos.filter((m)=>rank(m)>=100).indexOf(slug)+1;h.append(el('small',null,'المذكرة '+(ORD[ord]||ord)),document.createTextNode(memoTitle(slug)));if(lv)h.append(el('span','lv',lv.name));
+      if(!known)h.append(el('span','lv','ما هي في الدليل للحين'));g.append(h);
+      [...new Set(rows.map((s)=>s.part))].sort((a,b)=>a-b).forEach((n)=>{const pr=rows.filter((s)=>s.part===n),pg=el('div','pgrp'),l=el('div','list');
+        pg.append(el('h4',null,partOnly(slug,n)+' · '+(pr.length===1?'نسخة وحدة':pr.length+' نسخ')));
+        pr.forEach((s,v)=>{const row=el('div','row crow'),who=el('div','who');row.tabIndex=0;row.setAttribute('role','button');
+          const b=el('b');b.append(el('span','ver','نسخة '+(pr.length-v)),document.createTextNode(when(s.at)));who.append(b);const meta=el('div','meta');
+          meta.append(el('span',null,s.pages+' صفحة'));if(me.role==='owner')meta.append(el('span',null,'· '+s.by));
+          const c=s.counts||{};meta.append(el('span',null,'· '+(c.block||0)+' مانع، '+(c.major||0)+' مهم'));who.append(meta);
+          row.append(who,el('span','stt '+s.status,ST[s.status]||s.status));const go=()=>openItem(s.id);row.addEventListener('click',go);row.addEventListener('keydown',(e)=>{if(e.key==='Enter')go()});l.append(row)});
+        pg.append(l);g.append(pg)});
+      box.append(g)})}
 
   async function openItem(id){let j;try{const r=await fetch('/api/admin/content/item?id='+encodeURIComponent(id),{cache:'no-store'});j=await r.json()}catch(_){return}
     if(!j.ok)return;cur=j.item;show2(cur);$('#cRep').scrollIntoView({behavior:'smooth'})}
-  function show2(s){const r=s.report||{};$('#cRep').hidden=false;$('#cRepT').textContent=s.title;
-    $('#cRepS').textContent=partName(s.memo,s.part)+' · '+s.pages+' صفحة · دليل '+(s.guidelines||'')+' · '+when(s.at)+(me.role==='owner'?' · '+s.by:'')+(s.reviewed_by?' · راجعه '+s.reviewed_by:'');
+  function show2(s){const r=s.report||{};$('#cRep').hidden=false;$('#cRepT').textContent=partName(s.memo,s.part);
+    $('#cRepS').textContent=s.pages+' صفحة · دليل '+(s.guidelines||'')+' · '+when(s.at)+(me.role==='owner'?' · '+s.by:'')+(s.reviewed_by?' · راجعه '+s.reviewed_by:'');
     const v=$('#cVerdict'),ok=r.verdict==='approved',h=el('h3');v.textContent='';
     h.append(document.createTextNode(ok?'مطابق للدليل ':'يحتاج تعديل '),el('em',null,ok?'جاهز لاعتماد المالك':((r.counts||{}).block?r.counts.block+' مانع':(r.counts||{}).major+' مهم')));
     v.append(h,el('p',null,r.summary||(r.partial?'الحكم على الجزء كامل ما اكتمل، فهذا التقرير من فحص الصفحات وحده. ترتيب الأقسام والمفاتيح والربط ما انفحصت.':'')));
     if(r.cost!=null)v.append(el('p',null,'تكلفة هذا الفحص تقريبًا: '+Number(r.cost).toFixed(2)+' دولار'+(r.reused?' · '+r.reused+' خطوة جات من فحص سابق بدون تكلفة':'')));
+    if(r.detected&&r.detected.sure===false)v.append(el('p',null,'تنبيه: Claude ما كان متأكد من المذكرة والجزء ('+(r.detected.why||'')+'). إذا التصنيف غلط، أعد الرفع بعد ما يكون الغلاف واضح.'));
     if(r.skipped&&r.skipped.length)v.append(el('p',null,'تنبيه: صفحات ما قدرنا نفحصها: '+r.skipped.join('، ')+'. راجعها بنفسك أو أعد الفحص.'));const c=el('div','cnt');
     [['block','مانع'],['major','مهم'],['minor','تحسين']].forEach(([k,t])=>{const sp=el('span');sp.append(el('b',null,String((r.counts||{})[k]||0)),document.createTextNode(' '+t));c.append(sp)});
     c.append(el('span','stt '+s.status,ST[s.status]||''));v.append(c);
