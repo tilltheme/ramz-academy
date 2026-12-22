@@ -3,7 +3,26 @@
 #   bash deploy/auto/install.sh            ·   لإيقافه وإزالته:  bash deploy/auto/install.sh --remove
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; U=/etc/systemd/system
-ok() { read -r -p "   موافق؟ اكتب y: " a; a=$(printf %s "$a" | tr -d "\r[:space:]" | tr A-Z a-z); [ "$a" = y ] || [ "$a" = yes ] || [ "$a" = نعم ] || { echo "   وقفنا بدون تغيير."; exit 1; }; }
+# the yes/no from a web terminal (Workbench): what's left over from the pasted command is dropped first, and terminal escape
+# codes, backspaces and hidden characters are cleaned, like deploy/subscribe/install.sh. «y»، «yes»، «نعم»، «غ» = yes.
+ok() {
+  if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi
+  local a n=0
+  while :; do
+    read -r -p "   موافق؟ اكتب y ثم Enter: " a || a=""
+    a=$(python3 -c 'import re,sys; a=re.sub(r"\x1b\[[0-9;?]*[~A-Za-z]","",sys.argv[1]); o=[]
+for c in a:
+    if c in "\b\x7f":
+        if o: o.pop()
+    else: o.append(c)
+a=re.sub(r"[^A-Za-zء-ي]","","".join(o)).lower(); print("yes" if a in ("y","yes","غ","نعم") else "no" if a in ("n","no","لا","ل") else "?")' "$a")
+    case "$a" in
+      yes) return 0 ;;
+      no)  echo "   وقفنا بطلبك. ما تغيّر شي."; exit 1 ;;
+      *)   n=$((n + 1)); [ "$n" -ge 3 ] && { echo "   ما فهمنا الإجابة — وقفنا بدون تغيير."; exit 1; }; echo "   ما فهمنا الإجابة. اكتب حرف y بس ثم Enter." ;;
+    esac
+  done
+}
 if [ "${1:-}" = --remove ]; then
   echo "── يوقف النشر التلقائي ويشيل ملفاته (الموقع نفسه يبقى كما هو)."; ok
   sudo systemctl disable --now academy-autoupdate.timer academy-subscribe-reload.path 2>/dev/null || true
