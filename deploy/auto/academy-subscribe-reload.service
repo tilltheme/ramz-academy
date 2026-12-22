@@ -1,0 +1,6 @@
+[Unit]
+Description=Ramz Academy: restart academy-subscribe (our own service only, never Caddy or Ramz)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl restart academy-subscribe.service

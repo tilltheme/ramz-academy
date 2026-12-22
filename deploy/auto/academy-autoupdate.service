@@ -1,14 +1,14 @@
 [Unit]
-Description=Ramz Academy: publish the live branch from GitHub (files in /srv/academy only)
+Description=Ramz Academy: publish the live branch from GitHub (the site in /srv/academy, the admin page's code in /opt/academy-subscribe)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/srv/academy/bin/academy-autoupdate.sh
-# it may write in /srv/academy and nowhere else
+# it may write in /srv/academy and /opt/academy-subscribe and nowhere else (our service is restarted by academy-subscribe-reload.path)
 ProtectSystem=strict
-ReadWritePaths=/srv/academy
+ReadWritePaths=/srv/academy /opt/academy-subscribe
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes

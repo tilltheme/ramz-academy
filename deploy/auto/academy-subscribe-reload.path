@@ -1,0 +1,9 @@
+# أكاديمية رمـز — لما ينحدّث كود صفحة الإدارة (النشر التلقائي يكتب ‎/opt/academy-subscribe/.deployed‎)، نعيد تشغيل خدمتنا نحن فقط.
+[Unit]
+Description=Ramz Academy: restart academy-subscribe when its code is updated
+
+[Path]
+PathChanged=/opt/academy-subscribe/.deployed
+
+[Install]
+WantedBy=multi-user.target
