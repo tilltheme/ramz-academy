@@ -147,7 +147,7 @@ server.listen(0, async () => {
   // ---- the account: sign in, delete it ----
   await d.goto(B + '/login/'); await d.waitForSelector('#fPhone:not([hidden])');
   await d.fill('#lgPhone', '0501112223'); await d.click('#fPhone .su-btn'); await d.waitForSelector('#fCode:not([hidden])');
-  await d.fill('#lgCode', lastCode().text.match(/\d{6}/)[0]); await d.waitForURL(/\/memos\/$/);
+  await d.fill('#lgCode', lastCode().text.match(/\d{6}/)[0]); await d.waitForURL((u) => new URL(u).pathname === '/courses/my/');
   if (LOGIN_ON) {
   await d.goto(B + '/progress/'); await d.waitForSelector('#pgAcct [data-a="delete"]');
   d.once('dialog', (x) => x.accept()); await d.click('#pgAcct [data-a="delete"]'); await d.waitForFunction(() => /حذفنا حسابك/.test(document.querySelector('#pgNotice').textContent));
@@ -160,7 +160,7 @@ server.listen(0, async () => {
   // ---- what must never work ----
   await d.goto(B + '/login/?next=' + encodeURIComponent('//evil.example/x')); await d.waitForSelector('#fPhone:not([hidden])');
   await d.fill('#lgPhone', '0503334445'); await d.click('#fPhone .su-btn'); await d.waitForSelector('#fCode:not([hidden])');
-  await d.fill('#lgCode', lastCode().text.match(/\d{6}/)[0]); await d.waitForURL(/\/memos\/$/);
+  await d.fill('#lgCode', lastCode().text.match(/\d{6}/)[0]); await d.waitForURL((u) => new URL(u).pathname === '/courses/my/');
   ok(new URL(d.url()).host === new URL(B).host, 'next=//another-site is never followed (lands on /memos/)');
   const foreign = await d.ctx.request.post(B + '/api/auth/start', { headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, data: { phone: '0505556667' } });
   ok(foreign.status() === 403, 'another site cannot ask for codes');

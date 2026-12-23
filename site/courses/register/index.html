@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التسجيل في دورة — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="التسجيل في دورة — أكاديمية رمـز">
+<meta property="og:description" content="سجّل في دورة من دورات أكاديمية رمـز.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/courses/register/">
+<link rel="canonical" href="https://academy.ramz.net.sa/courses/register/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="سجّل في دورة من دورات أكاديمية رمـز.">
+<link rel="stylesheet" href="../../assets/site.css?v=9195b309a9">
+</head>
+<body data-root="../../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+
+  <!-- register for a course: name, mobile, email → payment → «تم تسجيلك» (/courses/done/). The course comes from ?c=<slug> -->
+  <section class="reg" id="reg" hidden>
+    <div>
+      <h1 class="lg-h" style="margin-bottom:22px">سجّل <span class="hl">بالدورة</span></h1>
+      <form class="reg-form" id="fReg" novalidate>
+        <div class="lg-field"><label for="rName">الاسم</label>
+          <div class="lg-in"><i data-ic="users"></i><input id="rName" name="name" autocomplete="name" maxlength="60" aria-describedby="rNameErr"></div>
+          <p class="su-err" id="rNameErr" role="alert"></p></div>
+        <div class="lg-field"><label for="rPhone">رقم الجوال</label>
+          <div class="lg-in"><i data-ic="phone"></i><input id="rPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr" maxlength="20" aria-describedby="rPhoneErr"></div>
+          <p class="su-err" id="rPhoneErr" role="alert"></p></div>
+        <div class="lg-field"><label for="rEmail">البريد الإلكتروني</label>
+          <div class="lg-in"><i data-ic="send"></i><input id="rEmail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr" maxlength="254" aria-describedby="rEmailErr"></div>
+          <p class="su-err" id="rEmailErr" role="alert"></p></div>
+        <div class="reg-hp" aria-hidden="true"><label>اتركه فاضي<input name="website" id="rWeb" tabindex="-1" autocomplete="off"></label></div>
+        <div><label class="reg-check"><input type="checkbox" id="rOk" aria-describedby="rOkErr"><span>أوافق على <a href="../../privacy/index.html">سياسة الخصوصية</a></span></label>
+          <p class="su-err" id="rOkErr" role="alert"></p></div>
+        <button class="btn signal su-btn lg-btn" type="submit">تابع للدفع<i data-ic="arrow"></i></button>
+        <p class="su-msg" id="rMsg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <aside class="reg-sum shape" data-pocket="none" aria-label="الدورة"><div class="course-in on-dark" id="rSum"></div></aside>
+  </section>
+  <section class="reg-done" id="rDone" hidden tabindex="-1"></section>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../../assets/organic.js?v=ed30a86558"></script>
+<script src="../../assets/catalog.js?v=49d1231006"></script>
+<script src="../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../assets/site.js?v=1415226e88"></script>
+<script>
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  Site.header(document.getElementById('hdr'), 'courses');
+  Site.footer(document.getElementById('ftr'));
+  Site.loginBtn();
+  const $ = (q) => document.querySelector(q);
+  (async () => {
+    const { list, cur, preview } = await Site.courses();
+    const slug = new URLSearchParams(location.search).get('c') || '', c = list.find((x) => x.slug === slug);
+    const done = (html) => { $('#reg').hidden = true; const d = $('#rDone'); d.innerHTML = html; Site.icons(d); d.hidden = false; d.focus(); };
+    if (!c || !c.open) {
+      done(`<span class="gi wait"><i data-ic="clock"></i></span><h1>التسجيل في هذي الدورة مو متاح</h1><a class="btn ink" href="../index.html${preview ? '?preview' : ''}">الدورات<i data-ic="arrow"></i></a>`);
+      return Site.ready();
+    }
+    const ss = c.sessions || [];
+    $('#rSum').innerHTML = `${c.example ? '<div class="course-tags"><span class="course-ex">دورة مثال</span></div>' : ''}<h2>${esc(c.title)}</h2>
+      ${ss[0] ? `<ul><li>أول جلسة<b>${esc(Site.day(ss[0].start))} · ${esc(Site.hour(ss[0].start))}</b></li></ul>` : ''}
+      <p class="course-price"><b>${esc(c.price)}</b> ${esc(cur)}</p>`;
+    $('#reg').hidden = false; Site.icons($('#reg'));
+    const err = (id, t) => { const p = $('#' + id); p.textContent = t || ''; const i = document.querySelector(`[aria-describedby="${id}"]`); if (i) i.setAttribute('aria-invalid', t ? 'true' : 'false'); };
+    const norm = (v) => { let s = String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s\-().]/g, '');
+      if (s.startsWith('00')) s = '+' + s.slice(2); const m = s.match(/^(?:\+?966|0)?(5\d{8})$/); return m ? '+966' + m[1] : ''; };
+    const login = `../../login/index.html?next=${encodeURIComponent('/courses/my/')}`;
+    $('#fReg').addEventListener('submit', async (e) => {
+      e.preventDefault(); ['rNameErr', 'rPhoneErr', 'rEmailErr', 'rOkErr'].forEach((k) => err(k));
+      const name = $('#rName').value.trim(), phone = norm($('#rPhone').value), email = $('#rEmail').value.trim();
+      let bad = '';
+      if (name.length < 2) { err('rNameErr', 'اكتب اسمك.'); bad = bad || '#rName'; }
+      if (!phone) { err('rPhoneErr', 'رقم جوال سعودي يبدأ بـ 05.'); bad = bad || '#rPhone'; }
+      if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) { err('rEmailErr', 'اكتب بريدك الإلكتروني صحيح.'); bad = bad || '#rEmail'; }
+      if (!$('#rOk').checked) { err('rOkErr', 'لازم توافق على سياسة الخصوصية.'); bad = bad || '#rOk'; }
+      if (bad) return $(bad).focus();
+      const b = $('#fReg .su-btn'); b.disabled = true; b.classList.add('busy'); $('#rMsg').textContent = 'لحظة...';
+      let j = {}, st = 0;
+      try { const r = await fetch('/api/courses/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ course: c.slug, name, phone, email, consent: true, website: $('#rWeb').value }) }); st = r.status; j = await r.json().catch(() => ({})); } catch (_) {}
+      b.disabled = false; b.classList.remove('busy'); $('#rMsg').textContent = '';
+      if (j.ok && j.already) { return done(`<span class="gi"><i data-ic="check"></i></span><h1>أنت مسجّل في هذي الدورة</h1><p>ادخل برقم جوالك وتلقاها في «دوراتي».</p><a class="btn signal" href="${login}">تسجيل الدخول لمتابعة الدورة<i data-ic="arrow"></i></a>`); }
+      if (j.ok && j.url) return location.assign(j.url);
+      if (j.ok) { return done(`<span class="gi wait"><i data-ic="clock"></i></span><h1>استلمنا طلبك</h1><p>الدفع الإلكتروني يتفعّل قريبًا. نتواصل معك على جوالك لإكمال التسجيل.</p><a class="btn ink" href="../index.html${preview ? '?preview' : ''}">الدورات<i data-ic="arrow"></i></a>`); }
+      const T = { name: ['rNameErr', 'اكتب اسمك.'], phone: ['rPhoneErr', 'رقم جوال سعودي يبدأ بـ 05.'], email: ['rEmailErr', 'اكتب بريدك الإلكتروني صحيح.'], consent: ['rOkErr', 'لازم توافق على سياسة الخصوصية.'] };
+      if (T[j.error]) return err(...T[j.error]);
+      $('#rMsg').textContent = j.error === 'full' ? 'اكتملت المقاعد في هذي الدورة.' : j.error === 'course' ? 'التسجيل في هذي الدورة مو متاح.' : j.error === 'too_many' ? 'جرّب بعد شوي.'
+        : st === 0 ? 'تأكد من اتصالك بالإنترنت وجرّب مرة ثانية.' : 'صار خطأ. جرّب مرة ثانية.';
+    });
+    Site.ready();
+  })();
+</script>
+</body>
+</html>
