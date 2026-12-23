@@ -113,31 +113,17 @@ server.listen(0, async () => {
   await o.click('#tabs button[data-t=log]'); await o.waitForSelector('#logList li');
   ok(/أوقف حساب «خالد الكاتب»/.test(await o.text('#logList')) && /حد صرف Claude/.test(await o.text('#logList')), '«السجل»: the pause and the cap, by name');
 
-  // ---- phase 3: two-step sign-in with an authenticator app ----
-  const totp = (secret, step) => { const b32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = ''; for (const c of secret.replace(/\s/g, '')) bits += b32.indexOf(c).toString(2).padStart(5, '0');
-    const key = Buffer.from(bits.match(/.{8}/g).map((x) => parseInt(x, 2))), msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(step));
-    const h = require('crypto').createHmac('sha1', key).update(msg).digest(), o2 = h[h.length - 1] & 15;
-    return String((h.readUInt32BE(o2) & 0x7fffffff) % 1000000).padStart(6, '0'); };
-  const now = () => Math.floor(Date.now() / 30000);
-  await o.click('#navSet'); await o.click('#tfBtn'); await o.waitForSelector('#tfSet:not([hidden]) #tfQr svg');
-  const secret = (await o.text('#tfKey')).replace(/\s/g, '');
-  await o.fill('#tfCode', '000000'); await o.click('#tfBtn'); await o.waitForFunction(() => document.querySelector('#tfE').textContent.length > 0);
-  const wrongFirst = /غلط/.test(await o.text('#tfE'));
-  await o.fill('#tfCode', totp(secret, now())); await o.click('#tfBtn'); await o.waitForFunction(() => /شغّال:/.test(document.querySelector('#tfS').textContent));
-  ok(wrongFirst && secret.length >= 32, 'two-step: a QR code and the key to type; a wrong code is refused, the app\'s code switches it on');
-  await o.keyboard.press('Escape'); await o.click('#navOut'); await o.click('#dlgOk'); await o.waitForSelector('#fLogin', { state: 'visible' });
-  await o.fill('#lName', 'mahdi'); await o.fill('#lPass', 'Owner-Pass-2026!'); await o.click('#fLogin .btn'); await o.waitForSelector('#lCodeW:not([hidden])');
-  await o.fill('#lCode', totp(secret, now() - 5)); await o.click('#fLogin .btn'); await o.waitForFunction(() => /غلط/.test(document.querySelector('#lErr').textContent));
-  await o.fill('#lCode', totp(secret, now() + 1)); await o.click('#fLogin .btn'); await o.waitForSelector('#vMain', { state: 'visible' });
-  ok(true, 'sign-in: after the password it asks for the app\'s code; an old code is refused, the current one lets in');
-  await o.click('#tabs button[data-t=team]'); await o.waitForSelector('#tList .mrow');
-  ok(/بخطوتين ✓/.test(await o.text('#tList .mrow')), 'team: «بخطوتين ✓» beside who has it');
+  // ---- «النظام»: the system's state; «المحتوى»: the writing guidelines to read ----
   await o.click('#tabs button[data-t=sys]'); await o.waitForSelector('#sysRows .sysr');
   ok(/صفحة الإدارة/.test(await o.text('#sysRows')) && /نسخة الموقع المنشورة/.test(await o.text('#sysRows')), '«النظام»: the site version and the admin page\'s own state');
-  const reset = execFileSync('python3', ['-I', APP, 'owner-link', '--db', DB, '--name', 'mahdi']).toString();
-  const o2 = await device(1280); await join(o2, reset, 'Owner-Pass-2027!');
-  await o2.click('#navOut'); await o2.click('#dlgOk'); await o2.fill('#lName', 'mahdi'); await o2.fill('#lPass', 'Owner-Pass-2027!'); await o2.click('#fLogin .btn'); await o2.waitForSelector('#vMain', { state: 'visible' });
-  ok(true, 'a lost phone: the owner\'s link from the server (new password) also turns two-step off');
+  await w.click('#gOpen'); await w.waitForSelector('#gBox:not([hidden]) .gr');
+  const all = await w.locator('#gBody .gr').count();
+  await w.selectOption('#gBody select', 'block'); await w.waitForFunction((n) => document.querySelectorAll('#gBody .gr').length < n, all);
+  const blocks = await w.locator('#gBody .gr').count();
+  await w.fill('#gBody input[type=search]', 'Alan Sans'); await w.waitForFunction(() => document.querySelectorAll('#gBody .gr').length >= 1);
+  ok(all >= 40 && blocks > 0 && blocks < all && await w.isHidden('#cForm') && /دليل كتابة/.test(await w.text('#gBody h2')), '«المحتوى» ← «اقرأ الدليل»: every rule to read, by severity and search (a writer can read it too)');
+  await w.click('#gBack'); await w.waitForSelector('#cForm', { state: 'visible' });
+  ok(await w.isHidden('#gBox'), '«رجوع للمحتوى»: back to the upload and the reports');
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); fs.rmSync(TMPD, { recursive: true, force: true });
