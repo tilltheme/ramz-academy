@@ -13,6 +13,11 @@ const DIST = path.resolve(__dirname, '..', 'site');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf' };
 const server = http.createServer((req, res) => {
   // the readers' login, set up but not signed in: /login/ shows its form, «تقدّمي» its «ادخل برقم جوالك»
+  // the example course (a test fixture) on the preview pages; the public courses.json has none
+  if (req.url.split('?')[0] === '/assets/courses.json' && /preview|register|courses\/my|courses\/done/.test(req.headers.referer || '')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'courses-example.json'))); }
+  if (req.url.split('?')[0] === '/api/courses/status') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, status: 'paid', course: 'أساسيات الأتمتة لأصحاب الأعمال' })); }
+  if (req.url.split('?')[0] === '/api/courses/mine') { const c = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'courses-example.json'), 'utf8')).courses[0];
+    res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, phone: '+96650•••4567', courses: [{ ...c, sessions: c.sessions.map((x, k) => ({ ...x, live: k === 0 ? 'https://zoom.us/j/1' : '', rec: k === 0 ? 'https://example.com/r/1' : '' })) }] })); }
   if (req.url.split('?')[0] === '/api/auth/me') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"in":false,"gate":true,"ready":true}'); }
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(DIST, p);
@@ -20,7 +25,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
 // part-1 twice: as a first visit (the practice still locked) and with the practice open (?open)
-const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
+const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
 const WIDTHS = [280, 320, 360, 384, 412], SCALES = [1, 1.15, 1.3];
 
 // runs in the page: every line of text that is cut off or can't be seen

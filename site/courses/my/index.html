@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دوراتي — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="دوراتي — أكاديمية رمـز">
+<meta property="og:description" content="دوراتك في أكاديمية رمـز: الجلسات المباشرة وتسجيلاتها.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/courses/my/">
+<link rel="canonical" href="https://academy.ramz.net.sa/courses/my/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="دوراتك في أكاديمية رمـز: الجلسات المباشرة وتسجيلاتها.">
+<link rel="stylesheet" href="../../assets/site.css?v=9195b309a9">
+</head>
+<body data-root="../../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+
+  <!-- «دوراتي»: signed in with the number they registered with; each session's live link and recording come from the receiver -->
+  <section class="page-head my-head" style="max-width:none">
+    <h1>دوراتي</h1>
+    <button class="lg-link my-out" id="myOut" type="button" hidden>خروج</button>
+  </section>
+  <section class="my-list" id="myList"><p class="lead">لحظة...</p></section>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../../assets/organic.js?v=ed30a86558"></script>
+<script src="../../assets/catalog.js?v=49d1231006"></script>
+<script src="../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../assets/site.js?v=1415226e88"></script>
+<script>
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  Site.header(document.getElementById('hdr'), 'courses');
+  Site.footer(document.getElementById('ftr'));
+  const $ = (q) => document.querySelector(q);
+  (async () => {
+    let r = null, j = null;
+    try { r = await fetch('/api/courses/mine', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (_) {}
+    if (r && r.status === 404) {                       // the courses part of the receiver isn't there yet: no one has a course
+      let me = null; try { const a = await fetch('/api/auth/me', { cache: 'no-store' }); if (a.ok) me = await a.json(); } catch (_) {}
+      if (me && me.in) j = { ok: true, courses: [] }; else r = { status: 401 };
+    }
+    if (r && r.status === 401) return location.replace('../../login/index.html?next=' + encodeURIComponent('/courses/my/'));
+    if (!j) { $('#myList').innerHTML = '<p class="lead">ما قدرنا نجيب دوراتك. حدّث الصفحة.</p>'; return Site.ready(); }
+    $('#myOut').hidden = false;
+    const now = Date.now(), end = (x) => new Date(x.start).getTime() + (x.minutes || 90) * 60000;
+    const btn = (href, t, ic, cls) => `<a class="btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${t}<i data-ic="${ic}"></i></a>`;
+    $('#myList').innerHTML = j.courses.length ? j.courses.map((c) => {
+      const ss = c.sessions || [], next = ss.find((x) => end(x) > now);
+      return `<article class="course">
+        <div class="course-main shape" data-pocket="none"><div class="course-in on-dark">
+          ${c.example ? '<div class="course-tags"><span class="course-ex">دورة مثال</span></div>' : ''}
+          <h2>${esc(c.title)}</h2>
+          ${next ? `<div class="my-next"><div><small>الجلسة القادمة</small><b>${esc(next.title)}</b><span>${esc(Site.day(next.start))} · ${esc(Site.hour(next.start))}</span></div>
+            ${next.live ? btn(next.live, 'ادخل البث', 'play', 'signal') : '<span class="soon-tag">الرابط ينزل قبل الجلسة</span>'}</div>` : '<div class="my-next"><div><small>خلصت الجلسات</small><b>تسجيلاتها تحت</b></div></div>'}
+        </div></div>
+        <div class="course-side"><h3><i data-ic="list"></i>الجلسات</h3>
+          <ul class="my-sess">${ss.map((x, k) => { const past = end(x) <= now;
+            return `<li class="${past ? 'past' : ''}"><span class="course-dates"><span class="n">${k + 1}</span></span><span class="t"><b>${esc(x.title)}</b><small>${esc(Site.day(x.start))} · ${esc(Site.hour(x.start))}</small></span>
+              <span class="a">${!past && x.live ? btn(x.live, 'ادخل البث', 'play', 'ink') : ''}${x.rec ? btn(x.rec, 'شاهد التسجيل', 'play', 'line') : ''}</span></li>`; }).join('')}</ul>
+        </div></article>`;
+    }).join('') : `<div class="reg-done"><span class="gi wait"><i data-ic="book"></i></span><h1>ما عندك دورات للحين</h1><p>إذا سجّلت بدورة برقم ثاني، اطلع وادخل به.</p><a class="btn signal" href="../index.html">الدورات<i data-ic="arrow"></i></a></div>`;
+    Site.icons($('#myList'));
+    $('#myOut').addEventListener('click', async () => {
+      try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
+      location.replace('../index.html');
+    });
+    Site.ready();
+  })();
+</script>
+</body>
+</html>

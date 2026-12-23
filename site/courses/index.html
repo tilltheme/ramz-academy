@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك، ويوصلك خبرها أول ما تنزل.">
-<link rel="stylesheet" href="../assets/site.css?v=cdc20f4c5d">
+<link rel="stylesheet" href="../assets/site.css?v=9195b309a9">
 </head>
 <body data-root="../">
 <div class="wrap">
@@ -28,11 +28,20 @@
 
   <nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">أكاديمية رمـز</a><span>/</span><b>الدورات التدريبية</b></nav>
   <section class="page-head">
-    <span class="kicker"><i class="dot"></i>الدورات التدريبية</span>
     <h1>الدورات <span class="hl">التدريبية</span></h1>
-    <p class="lead">الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك تحت، ويوصلك خبرها أول ما تنزل.</p>
-    <span class="soon-tag course-soon">قريبًا</span>
+    <!-- no course open yet: «قريبًا» (as before); with courses (assets/courses.json, «live»), the list below and the login -->
+    <div id="crSoon"><p class="lead">أربعة مسارات تدريبية قريبًا. سجّل تحت، ويوصلك خبرها أول ما تنزل.</p></div>
   </section>
+  <!-- the four tracks, «قريبًا» (owner, 23 Dec). When a course opens (courses.json «live»), the list replaces them -->
+  <section id="crTracks" aria-label="المسارات">
+    <ul class="tracks">
+      <li class="track"><span class="tk-ic"><i data-ic="flow"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">01</b><h2>الأتمتة</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="ai"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">02</b><h2>الذكاء الاصطناعي</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="shield"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">03</b><h2>الأمن السيبراني</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="pen"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">04</b><h2>تصميم المحتوى</h2></li>
+    </ul>
+  </section>
+  <section class="cr-list" id="crList" hidden></section>
   <section class="block" id="signup"><div id="signupBox"></div></section>
 
   </main>
@@ -42,13 +51,42 @@
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=49d1231006"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
-<script src="../assets/site.js?v=2182ceee17"></script>
+<script src="../assets/site.js?v=1415226e88"></script>
 <script>
   Site.header(document.getElementById('hdr'), 'courses');
   Site.footer(document.getElementById('ftr'));
-  Site.signup(document.getElementById('signupBox'), { pre: ['courses'], title: ['أول ما تنزل الدورات ', 'يوصلك الخبر'],
-    lead: 'سجّل اسمك وجوالك، ونرسل لك أول ما تنزل دورة تدريبية. وتقدر تختار معها جديد المذكرات.' });
-  Site.ready();
+  (async () => {
+    Site.loginBtn();
+    const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (list.length) {
+      $('#crSoon').hidden = true; $('#crTracks').hidden = true; $('#crList').hidden = false;
+      $('#crList').innerHTML = list.map((c) => {
+        const ss = c.sessions || [];
+        return `<article class="course" id="${esc(c.slug)}">
+          <div class="course-main shape" data-pocket="none"><div class="course-in on-dark">
+            <div class="course-tags">${c.example ? '<span class="course-ex">دورة مثال</span>' : ''}${c.where ? `<span>${esc(c.where)}</span>` : ''}</div>
+            <h2>${esc(c.title)}</h2>${c.lead ? `<p class="course-lead">${esc(c.lead)}</p>` : ''}
+            <svg class="course-art" viewBox="0 0 560 210" aria-hidden="true">${RamzOrganic.flowArt(560, 210)}</svg>
+            <div class="course-buy"><p class="course-price"><b>${esc(c.price)}</b> ${esc(cur)}</p>
+              ${c.open ? `<a class="btn signal" href="register/index.html?c=${encodeURIComponent(c.slug)}${preview ? '&preview' : ''}">سجّل بالدورة<i data-ic="arrow"></i></a>` : '<span class="soon-tag">التسجيل مقفل</span>'}</div>
+          </div></div>
+          <div class="course-side">
+            <h3><i data-ic="list"></i>المحاور</h3>
+            <ol class="course-topics">${(c.topics || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+            <h3><i data-ic="clock"></i>المواعيد</h3>
+            <ul class="course-dates">${ss.map((x, k) => `<li><span class="n">${k + 1}</span><span class="d"><b>${esc(Site.day(x.start))}</b><small>${esc(Site.hour(x.start))}${x.minutes ? ` · ${x.minutes} دقيقة` : ''}</small></span></li>`).join('')}</ul>
+          </div>
+        </article>`;
+      }).join('');
+      // the svg ids of flowArt repeat per course: give each its own
+      document.querySelectorAll('.course-art').forEach((g, k) => { g.innerHTML = g.innerHTML.replace(/\b(fa[gow])\b/g, '$1' + k); });
+      Site.icons($('#crList'));
+    }
+    Site.signup(document.getElementById('signupBox'), { pre: ['courses'], title: list.length ? ['دورات جديدة؟ ', 'يوصلك الخبر'] : ['أول ما تنزل الدورات ', 'يوصلك الخبر'],
+      lead: list.length ? 'سجّل اسمك وجوالك، ونرسل لك أول ما تنزل دورة جديدة.' : 'سجّل اسمك وجوالك، ونرسل لك أول ما تنزل دورة تدريبية. وتقدر تختار معها جديد المذكرات.' });
+    Site.ready();
+  })();
 </script>
 </body>
 </html>
