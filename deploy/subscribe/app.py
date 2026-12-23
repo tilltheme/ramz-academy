@@ -1206,7 +1206,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
 
-<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button><button role="tab" data-t="login" aria-selected="false">الدخول</button></nav>
+<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
