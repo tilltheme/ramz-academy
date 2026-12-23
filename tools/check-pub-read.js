@@ -10,7 +10,7 @@ const DIST = path.resolve(__dirname, '..', 'site'), PAGE = JSON.parse(fs.readFil
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf' };
 // a tiny grey JPEG (8×8)
 const JPG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAIAAgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AL+AD//Z', 'base64');
-const M = PAGE.memo, N = PAGE.part;
+const M = PAGE.memo, N = PAGE.part, WIDE = fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-fig-wide.jpg'));   // 1400px, like the platform's crops
 // the platform's own example (the shape its real pages have, tools/fixtures/pub-page-example.json) as part 4; part 5: one topic
 // without its letter and no word; part 6: no practical at all
 const REAL = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8'));
@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
     topics: PAGE.sections.filter((s) => s.kind === 'topic').map((s) => s.title), keys: PAGE.keys, word: PAGE.word }] });
   if (p === '/api/pub/page') { const v = u.searchParams.get('m') === M && VARIANT[+u.searchParams.get('p')], n = +u.searchParams.get('p');
     return v ? json(200, { ok: true, page: { ...v, img: `/api/pub/img?m=${M}&p=${n}&n=`, pdf: `/api/pub/pdf?m=${M}&p=${n}` } }) : json(404, { ok: false }); }
-  if (p === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(JPG); }
+  if (p === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(WIDE); }
   if (p === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
   if (p === '/api/auth/me') return json(200, { ok: true, in: false, gate: false, ready: true });
   if (p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
@@ -51,6 +51,7 @@ server.listen(0, async () => {
   ok(await d.locator('.callout').count() === 3 && /مفهوم/.test(await d.text('#t1 .callout')) && await d.locator('#t2 .callout .tag-c.out').count() === 1, 'notes: «مفهوم», «تنبيه» (outlined), «نصيحة»');
   ok(await d.locator('#t2 .dtab .dr').count() === 3 && /الشرط/.test(await d.text('#t2 .dtab .dh')), 'the table: its head and two rows');
   ok(await d.locator('#t1 .pub-fig img').count() === 1 && await d.evaluate(() => document.querySelector('#t1 .pub-fig img').complete && document.querySelector('#t1 .pub-fig img').naturalWidth > 0), 'the picture loads from /api/pub/img');
+  ok(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#t1 .pub-fig img').getBoundingClientRect().width <= document.querySelector('#t1').getBoundingClientRect().width + 1), 'a wide picture (1400px) fits its column');
   ok(await d.locator('#t1 p br').count() === 1 && await d.locator('#intro .pub-list li').count() === 2 && await d.locator('#t3 .keyline').count() === 1, 'a line break in a paragraph, a list, a quote');
   ok((await d.getAttribute('.hero-cta a[download]', 'href')) === `/api/pub/pdf?m=${M}&p=${N}`, '«حمّل PDF» from /api/pub/pdf');
   ok(/في الجزء الجاي/.test(await d.text('.next .nx')), 'the end of the part: its words');

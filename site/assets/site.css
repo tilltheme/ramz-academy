@@ -1214,6 +1214,13 @@ details.reveal > p { background: var(--paper); border-radius: 18px; padding: 14p
   .lg-h { margin-bottom: 22px; }
 }
 @media (max-width: 360px) { .lgp .lg-say { max-width: 54%; } }
+/* a part published from the admin platform (/memos/read/): its pictures (crops of the PDF's pages) and plain lists */
+.pub-wait { margin: 40px 0; }
+.pub-fig { margin: 22px 0; min-width: 0; }
+.pub-fig img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.pub-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.pub-list li { position: relative; padding-inline-start: 22px; line-height: 1.8; }
+.pub-list li::before { content: ''; position: absolute; inset-inline-start: 4px; top: .8em; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
 /* the four tracks while no course is open: a card each, «قريبًا» */
 .tracks { list-style: none; padding: 0; margin: 30px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .track { position: relative; background: var(--sand); border-radius: 28px; padding: 24px 24px 26px; min-height: 236px; display: flex; flex-direction: column; align-items: flex-start; }
