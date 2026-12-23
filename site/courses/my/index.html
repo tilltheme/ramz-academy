@@ -50,6 +50,10 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
   (async () => {
     let r = null, j = null;
     try { r = await fetch('/api/courses/mine', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (_) {}
+    if (r && r.status === 404) {                       // the courses part of the receiver isn't there yet: no one has a course
+      let me = null; try { const a = await fetch('/api/auth/me', { cache: 'no-store' }); if (a.ok) me = await a.json(); } catch (_) {}
+      if (me && me.in) j = { ok: true, courses: [] }; else r = { status: 401 };
+    }
     if (r && r.status === 401) return location.replace('../../login/index.html?next=' + encodeURIComponent('/courses/my/'));
     if (!j) { $('#myList').innerHTML = '<p class="lead">ما قدرنا نجيب دوراتك. حدّث الصفحة.</p>'; return Site.ready(); }
     $('#myOut').hidden = false;

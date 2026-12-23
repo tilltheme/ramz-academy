@@ -28,18 +28,21 @@ const file = (req, res) => {
 const server = http.createServer((req, res) => {
   const p = req.url.split('?')[0];
   if (API.includes(p)) return relay(req, res);
+  if (p === '/assets/courses.json') { res.writeHead(200, { 'content-type': 'application/json' }); return fs.createReadStream(FIX).pipe(res); }
   if (p.startsWith('/admin') || p.startsWith('/api/admin/')) return relay(req, res, { 'x-academy-admin': TOKEN });
   if (p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   file(req, res);
 });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 fs.writeFileSync(path.join(TMPD, 'token'), TOKEN); fs.writeFileSync(KEYF, 'test-taqnyat-bearer-0123456789');
+// the example course is a test fixture (the public courses.json has none): the pages and the receiver both get it
+const FIX = path.resolve(__dirname, 'fixtures', 'courses-example.json'), COURSES = JSON.parse(fs.readFileSync(FIX, 'utf8')), C0 = COURSES.courses[0];
+const SITE2 = path.join(TMPD, 'site'); fs.mkdirSync(path.join(SITE2, 'assets'), { recursive: true }); fs.copyFileSync(FIX, path.join(SITE2, 'assets', 'courses.json'));
 const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token'), '--sms-key-file', KEYF],
-  { stdio: 'ignore', env: { ...process.env, ACADEMY_SMS_OUTBOX: OUT, ACADEMY_COURSES_TEST: '1', ACADEMY_SITE_DIR: DIST } });
+  { stdio: 'ignore', env: { ...process.env, ACADEMY_SMS_OUTBOX: OUT, ACADEMY_COURSES_TEST: '1', ACADEMY_SITE_DIR: SITE2 } });
 process.on('exit', () => { try { api.kill(); } catch (_) {} });
 process.on('uncaughtException', (e) => { console.error(e); process.exit(1); });
 const lastCode = () => { const l = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').trim().split('\n').filter(Boolean) : []; return l.length ? JSON.parse(l[l.length - 1]).text.match(/\d{6}/)[0] : ''; };
-const COURSES = JSON.parse(fs.readFileSync(path.join(DIST, 'assets', 'courses.json'), 'utf8')), C0 = COURSES.courses[0];
 
 server.listen(0, async () => {
   await new Promise((r) => setTimeout(r, 900));
@@ -57,9 +60,9 @@ server.listen(0, async () => {
     await m.goto(B + u); await ready(m); await m.waitForTimeout(400);
     ok((await m.locator('.top .hd-in').count()) === 0, `no «تسجيل الدخول» outside the courses: ${u}`);
   }
-  // not live yet (courses.json «live: false»): «قريبًا» as before, no list, no login
-  await m.goto(B + '/courses/'); await ready(m); await m.waitForTimeout(400);
-  ok(COURSES.live || (await m.isVisible('#crSoon') && await m.isHidden('#crList') && (await m.locator('.top .hd-in').count()) === 0), 'courses not live: «قريبًا», no list, no login button');
+  // not live yet (courses.json «live: false»): the four tracks «قريبًا», no list; «تسجيل الدخول» in the header all the same
+  await m.goto(B + '/courses/'); await ready(m); await m.waitForSelector('.top .hd-in:not([hidden])');
+  ok(COURSES.live || (await m.locator('.track').count() === 4 && await m.isHidden('#crList') && /تسجيل الدخول/.test(await m.text('.top .hd-in'))), 'courses not live: the four tracks «قريبًا», no list, «تسجيل الدخول» in the header');
 
   // ---- the list (preview) ----
   await m.goto(B + '/courses/?preview'); await ready(m); await m.waitForSelector('.top .hd-in:not([hidden])');
@@ -140,7 +143,7 @@ server.listen(0, async () => {
   ok(/ما عندك دورات/.test(await s.text('#myList h1')) && !(await s.content()).includes('zoom.us'), 'signed in, never paid: «ما عندك دورات», no links');
 
   // ---- without the test mode, the example course can't be registered for ----
-  const strict = spawn('python3', ['-I', APP, 'serve', '--db', path.join(TMPD, 'b.db'), '--port', String(API_PORT + 1)], { stdio: 'ignore', env: { ...process.env, ACADEMY_SITE_DIR: DIST } });
+  const strict = spawn('python3', ['-I', APP, 'serve', '--db', path.join(TMPD, 'b.db'), '--port', String(API_PORT + 1)], { stdio: 'ignore', env: { ...process.env, ACADEMY_SITE_DIR: SITE2 } });
   await new Promise((r) => setTimeout(r, 900));
   const res = await new Promise((r) => { const q = http.request({ host: '127.0.0.1', port: API_PORT + 1, path: '/api/courses/register', method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' } },
     (x) => { let t = ''; x.on('data', (c) => (t += c)); x.on('end', () => r([x.statusCode, t])); }); q.end(JSON.stringify({ course: C0.slug, name: 'سارة', phone: '0501234567', email: 'sara@example.com', consent: true })); });

@@ -56,11 +56,11 @@
   Site.header(document.getElementById('hdr'), 'courses');
   Site.footer(document.getElementById('ftr'));
   (async () => {
+    Site.loginBtn();
     const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (list.length) {
       $('#crSoon').hidden = true; $('#crTracks').hidden = true; $('#crList').hidden = false;
-      Site.loginBtn();
       $('#crList').innerHTML = list.map((c) => {
         const ss = c.sessions || [];
         return `<article class="course" id="${esc(c.slug)}">
