@@ -83,7 +83,8 @@ LOG_PAGE = 50
 # the log's filter: each kind of action and the actions it holds
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
-             'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test')}
+             'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
+             'announce': ('announce', 'announce-cancel')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 # beside the app on the server (install.sh copies it); in the repository, from studio/guidelines
 GUIDELINES = next((f for f in (os.path.join(HERE, 'guidelines.json'), os.path.join(HERE, '..', '..', 'studio', 'guidelines', 'guidelines.json')) if os.path.exists(f)), os.path.join(HERE, 'guidelines.json'))
@@ -204,6 +205,11 @@ def db_open(path):
     # report comments between the writer and the reviewers, and what Claude spent (for the month's cap)
     con.execute('CREATE TABLE IF NOT EXISTS comments (sub TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS spend (at TEXT NOT NULL, user TEXT NOT NULL, cost REAL NOT NULL)')
+    # «الإعلانات»: a WhatsApp message to the people who asked for this kind of news, sent an hour after it is made (time to cancel)
+    con.execute('''CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, interest TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL,
+        by TEXT NOT NULL, at TEXT NOT NULL, send_at TEXT NOT NULL, status TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0,
+        failed INTEGER NOT NULL DEFAULT 0, done_at TEXT, error TEXT, source TEXT)''')
+    con.execute('CREATE TABLE IF NOT EXISTS announce_sent (ann TEXT NOT NULL, phone TEXT NOT NULL, at TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (ann, phone))')
     # Claude's answers, kept 14 days: the same step of the same file asked again (a retry after a stop) is answered from
     # here, at no cost
     con.execute('CREATE TABLE IF NOT EXISTS ask_cache (key TEXT PRIMARY KEY, text TEXT NOT NULL, at TEXT NOT NULL)')
@@ -564,6 +570,104 @@ def load_sms_key(path=None):
     return None
 
 
+# ---------------- WhatsApp (Meta Cloud API) for «الإعلانات» ----------------
+WA_API = os.environ.get('ACADEMY_WA_URL', 'https://graph.facebook.com/v21.0')
+ANNOUNCE_DELAY = 60                                             # minutes between making an announcement and sending it
+
+
+def load_wa(path=None):
+    """JSON {token, phone_id, template, lang} (systemd credential «whatsapp», root-only file; empty = no WhatsApp)"""
+    for p in filter(None, [path, os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'whatsapp') if os.environ.get('CREDENTIALS_DIRECTORY') else None]):
+        try:
+            c = json.load(open(p, encoding='utf-8'))
+            if c.get('token') and re.fullmatch(r'\d{6,20}', str(c.get('phone_id') or '')) and re.fullmatch(r'[a-z0-9_]{1,512}', str(c.get('template') or '')):
+                c['lang'] = c.get('lang') or 'ar'
+                return c
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    return None
+
+
+def send_wa(cfg, phone, params):
+    """one template message → (True, '') or (False, why). The template (approved by Meta) takes {{1}} the name, {{2}} what is new,
+    {{3}} the link. Tests set ACADEMY_WA_OUTBOX: written there, nothing sent."""
+    outbox = os.environ.get('ACADEMY_WA_OUTBOX')
+    if outbox:
+        with open(outbox, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'to': phone, 'template': cfg['template'], 'params': params}, ensure_ascii=False) + '\n')
+        return True, ''
+    body = {'messaging_product': 'whatsapp', 'to': phone.lstrip('+'), 'type': 'template',
+            'template': {'name': cfg['template'], 'language': {'code': cfg['lang']},
+                         'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': str(x)[:200]} for x in params]}]}}
+    req = urllib.request.Request(f"{WA_API}/{cfg['phone_id']}/messages", data=json.dumps(body, ensure_ascii=False).encode(), method='POST',
+                                 headers={'Authorization': 'Bearer ' + cfg['token'], 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.loads(r.read() or b'{}')
+        return (True, '') if j.get('messages') else (False, 'واتساب ما قبل الرسالة')
+    except urllib.error.HTTPError as e:
+        try:
+            err = (json.loads(e.read() or b'{}').get('error') or {})
+        except Exception:
+            err = {}
+        if e.code == 401:
+            return False, 'مفتاح واتساب غلط أو انتهى'
+        return False, f'واتساب ردّ {e.code}: ' + str(err.get('message') or '')[:140]
+    except Exception:
+        return False, 'ما قدرنا نوصل لواتساب'
+
+
+def announce_due(db_path, wa_file=None):
+    """send every announcement whose hour has passed; each person once (a restart picks up where it stopped)"""
+    con = db_open(db_path)
+    try:
+        due = con.execute("SELECT id, interest, title, url FROM announcements WHERE status='waiting' AND send_at <= ?", (now_s(),)).fetchall()
+        for aid, interest, title, url in due:
+            cfg = load_wa(wa_file)
+            if not cfg:
+                con.execute("UPDATE announcements SET status='held', error=? WHERE id=?", ('واتساب ما انربط على الخادم للحين', aid))
+                con.commit()
+                continue
+            con.execute("UPDATE announcements SET status='sending' WHERE id=?", (aid,))
+            con.commit()
+            people = con.execute("SELECT phone, name FROM subscribers WHERE ','||interests||',' LIKE ? AND phone NOT IN (SELECT phone FROM announce_sent WHERE ann=?)",
+                                 (f'%,{interest},%', aid)).fetchall()
+            last = ''
+            for phone, name in people:
+                if con.execute('SELECT status FROM announcements WHERE id=?', (aid,)).fetchone()[0] == 'cancelled':
+                    break
+                ok, why = send_wa(cfg, phone, [name.split(' ')[0], title, url])
+                con.execute('INSERT OR REPLACE INTO announce_sent VALUES (?,?,?,?)', (aid, phone, now_s(), 1 if ok else 0))
+                con.execute(f"UPDATE announcements SET {'sent=sent+1' if ok else 'failed=failed+1'} WHERE id=?", (aid,))
+                con.commit()
+                if not ok:
+                    last = why
+                time.sleep(0.1)
+            if con.execute('SELECT status FROM announcements WHERE id=?', (aid,)).fetchone()[0] == 'sending':
+                con.execute("UPDATE announcements SET status='sent', done_at=?, error=? WHERE id=?", (now_s(), last or None, aid))
+                con.commit()
+    finally:
+        con.close()
+
+
+def announce_worker(db_path, wa_file=None):
+    while True:
+        try:
+            announce_due(db_path, wa_file)
+        except Exception as e:                                       # never take the service down for a message
+            print(f'announce failed: {e!r}', file=sys.stderr, flush=True)
+        time.sleep(int(os.environ.get('ACADEMY_ANNOUNCE_EVERY') or 30))     # tests check faster
+
+
+def make_announcement(con, interest, title, url, by, source='', delay=ANNOUNCE_DELAY):
+    aid = secrets.token_hex(6)
+    con.execute('INSERT INTO announcements (id,interest,title,url,by,at,send_at,status,source) VALUES (?,?,?,?,?,?,?,?,?)',
+                (aid, interest, title, url, by, now_s(), now_s(timedelta(minutes=delay)), 'waiting', source))
+    con.commit()
+    log(con, by, 'announce', title)
+    return aid
+
+
 def load_smtp(path=None):
     """the mailbox the alerts are sent from: JSON {host, port, user, password, from} (systemd credential «smtp», root-only file)"""
     for p in filter(None, [path, os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'smtp') if os.environ.get('CREDENTIALS_DIRECTORY') else None]):
@@ -765,7 +869,7 @@ class Fails:
             self.d.setdefault((kind, key), []).append(time.monotonic())
 
 
-def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file=None):
+def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file=None, wa_file=None):
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
     otp_ip, otp_phone = Limiter(OTP_IP), [Limiter(r) for r in OTP_PHONE]
     jobs, jobs_lock = {}, threading.Lock()
@@ -993,7 +1097,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             if path in ('/api/auth/me', '/api/auth/check'):
                 return self.auth_get(path)
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
-                    '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username',
+                    '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
@@ -1087,11 +1191,20 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                         b = backups(db_path)
                         out['backup'] = b[0] if b else None
                         out['names'] = names_of(con)
+                        out['announce'] = [dict(zip(('id', 'title', 'interest', 'send_at', 'status'), r)) for r in
+                                           con.execute("SELECT id,title,interest,send_at,status FROM announcements WHERE status IN ('waiting','sending','held') ORDER BY send_at")]
+                        out['now'] = now_s()
                         out['log'] = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in
                                       con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 6')]
                     return self.reply(200, out)
-                if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username') and me['role'] != 'owner':
+                if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce') and me['role'] != 'owner':
                     return self.reply(403, {'ok': False, 'error': 'owner'})
+                if path == '/api/admin/announce':                    # «الإعلانات»: the list, and who each kind of news reaches
+                    cols = ('id', 'interest', 'title', 'url', 'by', 'at', 'send_at', 'status', 'sent', 'failed', 'done_at', 'error', 'source')
+                    rows = [dict(zip(cols, r)) for r in con.execute(f'SELECT {",".join(cols)} FROM announcements ORDER BY at DESC LIMIT 50')]
+                    reach = {k: con.execute("SELECT COUNT(*) FROM subscribers WHERE ','||interests||',' LIKE ?", (f'%,{k},%',)).fetchone()[0] for k in INTERESTS}
+                    return self.reply(200, {'ok': True, 'rows': rows, 'reach': reach, 'labels': INTERESTS, 'wa': bool(load_wa(wa_file)),
+                                            'delay': ANNOUNCE_DELAY, 'now': now_s(), 'names': names_of(con)})
                 if path == '/api/admin/username':                    # the username the page would pick for this name (live, while typing)
                     d = norm_display((urllib.parse.parse_qs(query).get('d') or [''])[0])
                     return self.reply(200, {'ok': True, 'name': username_for(con, d) if d else ''})
@@ -1134,7 +1247,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                                             'spent': month_spent(con), 'cap': float(setting(con, 'claude_month_cap', '0') or 0),
                                             'notify': setting(con, 'notify', 'on') == 'on', 'notify_error': setting(con, 'notify_last_error'),
                                             'mail': bool(load_smtp(smtp_file)), 'mail_from': (load_smtp(smtp_file) or {}).get('from', ''),
-                                            'emails': con.execute('SELECT COUNT(*) FROM users WHERE email IS NOT NULL').fetchone()[0], **status()})
+                                            'emails': con.execute('SELECT COUNT(*) FROM users WHERE email IS NOT NULL').fetchone()[0],
+                                            'wa': bool(load_wa(wa_file)), 'wa_template': (load_wa(wa_file) or {}).get('template', ''), **status()})
                 if path == '/api/admin/backup':                      # download one copy (owners), logged
                     name = (urllib.parse.parse_qs(query).get('f') or [''])[0]
                     if name not in [b['name'] for b in backups(db_path)]:
@@ -1481,6 +1595,28 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             # ---- owners only ----
             if me['role'] != 'owner':
                 return self.reply(403, {'ok': False, 'error': 'owner'})
+            if act == 'announce/new':                                # news by hand (things published outside the platform)
+                interest = body.get('interest') if body.get('interest') in INTERESTS else None
+                title = norm_text(body.get('title'), 120)
+                url = str(body.get('url') or '').strip()[:300]
+                if not (interest and title and re.fullmatch(re.escape(SITE) + r'/[^\s<>"]*', url)):
+                    return self.reply(400, {'ok': False, 'error': 'announce'})
+                aid = make_announcement(con, interest, title, url, me['name'], 'manual')
+                return self.reply(200, {'ok': True, 'id': aid})
+            if act in ('announce/cancel', 'announce/hold', 'announce/resume'):
+                aid = str(body.get('id') or '')[:20]
+                r = con.execute('SELECT status, title FROM announcements WHERE id=?', (aid,)).fetchone()
+                if not r:
+                    return self.reply(404, {'ok': False})
+                if act == 'announce/cancel' and r[0] in ('waiting', 'held', 'sending'):
+                    con.execute("UPDATE announcements SET status='cancelled', done_at=? WHERE id=?", (now_s(), aid))
+                    log(con, me['name'], 'announce-cancel', r[1])
+                elif act == 'announce/resume' and r[0] == 'held':        # WhatsApp is set up now: send it in a minute
+                    con.execute("UPDATE announcements SET status='waiting', error=NULL, send_at=? WHERE id=?", (now_s(timedelta(minutes=1)), aid))
+                else:
+                    return self.reply(409, {'ok': False, 'error': 'status'})
+                con.commit()
+                return self.reply(200, {'ok': True})
             if act == 'claude/cap':                                  # the month's Claude budget in dollars; 0 = no cap
                 try:
                     cap = round(float(body.get('cap')), 2)
@@ -1770,6 +1906,11 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .sv{border-radius:999px;padding:1px 10px 3px;font-size:12px;font-weight:800}.sv.block{background:var(--ink);color:var(--paper)}.sv.major{background:var(--sand)}.sv.minor{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 .fd.off{opacity:.55}.fd .ign{margin-top:8px;font-size:13px;font-weight:700;color:var(--muted)}.fd .fa{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fd .fa .btn{min-height:36px;padding:5px 12px 7px;font-size:13px}
+.ann{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
+.ann.wait{box-shadow:inset 0 0 0 2px var(--signal)}.ann b{font-size:17px;font-weight:800}.ann .cd{font-weight:900;color:var(--signal);direction:ltr;display:inline-block}
+.annf{margin-top:14px;background:var(--sand);border-radius:24px;padding:16px;display:grid;gap:10px}.annf label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.annf select{min-height:48px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:8px 12px;font:inherit;font-size:16px}
+@media(max-width:700px){.ann{grid-template-columns:minmax(0,1fr)}}
 .gbtn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;background:var(--sand);border-radius:22px;padding:14px 16px;border:0;width:100%;cursor:pointer;text-align:right;font:inherit}
 .gbtn b{font-size:17px;font-weight:800}.gbtn small{display:block;font-size:14px;font-weight:600;color:var(--muted)}.gbtn .btn{flex:none}
 .gd h2.sec{margin-top:28px}.gd .about{font-size:16px;line-height:1.85;color:#3B3A36;margin-top:6px}
@@ -1788,7 +1929,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="gear" title="حسابي" aria-label="حسابي: كلمة السر والخروج" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/></svg></button></div></div>
 
-<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
+<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="ann" aria-selected="false" title="الإعلانات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>الإعلانات</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -1818,6 +1959,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="hc dk" id="hSubs"><h3>المسجّلين</h3><div class="big" id="hTotal">—</div><p id="hSubsP"></p><button class="btn line go" data-go="subs" data-st="waiting" id="hWait">بانتظار التواصل</button></div>
 <div class="hc" id="hContent" hidden><h3>المحتوى</h3><div class="big o" id="hCw">—</div><p>تقارير تنتظر قرارك: تعتمدها أو ترجّعها للكاتب.</p><p id="hCost"></p><button class="btn go" data-go="content">افتح المحتوى</button></div>
 <div class="hc" id="hTeam" hidden><h3>الفريق</h3><div class="big" id="hPeople">—</div><p id="hTeamP"></p><button class="btn line go" data-go="team">الفريق</button></div>
+<div class="hc warn" id="hAnn" hidden><h3>إعلانات بتطلع قريب</h3><div id="hAnnL"></div><button class="btn line go" data-go="ann">الإعلانات</button></div>
 <div class="hc" id="hBackup" hidden><h3>النسخة الاحتياطية</h3><p id="hBk"></p><button class="btn line go" data-go="sys">النظام</button></div>
 </div>
 <div class="ints" id="hInts"></div>
@@ -1885,9 +2027,18 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 </section>
 
 
+<section id="annBox" hidden><p class="sub">رسالة واتساب للمسجّلين اللي طلبوا هذا النوع من الجديد. تطلع بعد <b id="annDelay">ساعة</b> من إنشائها، وخلالها تقدر تلغيها لو صار شي بالغلط. لما تنشر المنصة جزء، ينشئ الإعلان بنفسه.</p>
+<div class="sysr" style="margin-top:14px"><b>واتساب</b><span id="annWa">—</span><small id="annWaN"></small></div>
+<div id="annList"></div>
+<form class="annf" id="fAnn" novalidate><h3 style="font-size:17px;font-weight:800">إعلان بيدك</h3><p class="sub" style="margin-top:-6px">لشي انتشر برّا المنصة (مثل جزء أو دورة نشرناها من الموقع).</p>
+<label>لمين؟<select id="annInt"></select></label>
+<label>وش الجديد؟ (يطلع في الرسالة)<input class="f" id="annTitle" maxlength="120" placeholder="مثل: الجزء الثاني من مذكرة أتمتة الأعمال من الصفر"></label>
+<label>الرابط<input class="f" id="annUrl" dir="ltr" maxlength="300" value="https://academy.ramz.net.sa/"></label>
+<p class="err" id="annE" role="alert"></p><button class="btn sig">أنشئ الإعلان (يطلع بعد ساعة)</button></form>
+</section>
 <section id="logBox" hidden><p class="sub">كل عملية في هذي الصفحة: مين سوّاها ومتى. الأرقام تنكتب مخفية.</p>
 <div class="flt"><select id="logUser" aria-label="الشخص"><option value="">كل الفريق</option></select>
-<select id="logKind" aria-label="نوع العملية"><option value="">كل العمليات</option><option value="subs">المسجّلين</option><option value="content">المحتوى</option><option value="team">الفريق والدخول</option><option value="system">النسخ الاحتياطية</option><option value="login">دخول القرّاء</option></select>
+<select id="logKind" aria-label="نوع العملية"><option value="">كل العمليات</option><option value="subs">المسجّلين</option><option value="content">المحتوى</option><option value="team">الفريق والدخول</option><option value="system">النظام</option><option value="announce">الإعلانات</option><option value="login">دخول القرّاء</option></select>
 <select id="logDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option></select></div>
 <ul class="lg" id="logList"></ul><p class="empty" id="logEmpty" hidden>ما فيه عمليات بهذا الفلتر.</p><button class="btn line" id="logMore" hidden style="margin-top:12px">أقدم</button>
 </section>
@@ -1934,9 +2085,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى',reviewer:'مراجع محتوى'};let tab='',NAMES={};
   const who=(u)=>NAMES[u]?esc(NAMES[u]):'<bdi>'+esc(u)+'</bdi>';
   // each role's sections, in the menu's order; one section only → no menu
-  const NAV={owner:['home','subs','content','team','log','sys'],member:['home','subs'],writer:['content'],reviewer:['content']};
-  const BOX={home:'homeBox',subs:'subsBox',content:'contentBox',team:'team',log:'logBox',sys:'sysBox',login:'loginBox'};
-  const TITLE={home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',team:'الفريق',log:'السجل',sys:'النظام'};
+  const NAV={owner:['home','subs','content','ann','team','log','sys'],member:['home','subs'],writer:['content'],reviewer:['content']};
+  const BOX={ann:'annBox',home:'homeBox',subs:'subsBox',content:'contentBox',team:'team',log:'logBox',sys:'sysBox',login:'loginBox'};
+  const TITLE={ann:'الإعلانات',home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',team:'الفريق',log:'السجل',sys:'النظام'};
   // the identity's own confirm and notice, instead of the browser's
   let dlgDone=null;
   const sure=(text,ok)=>new Promise((res)=>{$('#dlgT').textContent=text;$('#dlgOk').textContent=ok||'تأكيد';$('#dlgIn').hidden=true;$('#dlg').hidden=false;dlgDone=res;$('#dlgNo').focus()});
@@ -1974,7 +2125,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),'claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
@@ -1991,6 +2142,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(tab==='home'){loadHome();return}
     if(tab==='log'){loadLog(false);return}
     if(tab==='sys'){loadSys();return}
+    if(tab==='ann'){loadAnn();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
     rows=j.rows;labels=j.labels;$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
@@ -2010,7 +2162,30 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const rl=j.team.roles||{};$('#hPeople').textContent=j.team.people;
     $('#hTeamP').innerHTML=['owner','member','writer'].filter((k)=>rl[k]).map((k)=>ROLE[k]+' <b>'+rl[k]+'</b>').join(' · ')+(j.team.links?' · دعوات بانتظار <b>'+j.team.links+'</b>':'');
     $('#hBackup').classList.toggle('warn',!j.backup);$('#hBk').innerHTML=j.backup?'آخر نسخة: <b>'+esc(when(j.backup.at))+'</b>':'ما فيه نسخة للحين.';
+    const an=j.announce||[];$('#hAnn').hidden=!an.length;if(an.length){annNow=t(j.now).getTime();
+      $('#hAnnL').innerHTML=an.map((a)=>'<p><b>'+esc(a.title)+'</b> · '+(a.status==='waiting'?'بعد <span class="cd" data-cd="'+esc(a.send_at)+'">'+mmss(tdiff(a.send_at))+'</span>':ST_A[a.status])+' <button class="btn del" style="min-height:34px;padding:4px 12px 6px;font-size:13px" data-ann="cancel" data-id="'+esc(a.id)+'">إلغاء</button></p>').join('');annTimers()}
     Object.assign(NAMES,j.names||{});$('#hLogW').hidden=!j.log.length;$('#log').innerHTML=j.log.map(logLi).join('')};
+  // «الإعلانات»
+  let annNow=0,annTick=0;const ST_A={waiting:'بانتظار الإرسال',sending:'يرسل الحين',sent:'انرسل',cancelled:'انلغى',held:'متوقف'};
+  const tdiff=(at)=>Math.max(0,Math.round((t(at).getTime()-annNow)/1000));const mmss=(x)=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+  const annTimers=()=>{clearInterval(annTick);annTick=setInterval(()=>{annNow+=1000;document.querySelectorAll('[data-cd]').forEach((e)=>{const x=tdiff(e.dataset.cd);e.textContent=x?mmss(x):'الحين'})},1000)};
+  const annRow=(a,labels)=>{const w=a.status==='waiting'||a.status==='held';
+    return '<div class="ann'+(w?' wait':'')+'"><div><b>'+esc(a.title)+'</b><div class="meta"><span class="c">'+esc(labels[a.interest]||a.interest)+'</span><span>'+ST_A[a.status]+'</span>'+
+      (a.status==='waiting'?'<span>· يطلع بعد <span class="cd" data-cd="'+esc(a.send_at)+'">'+mmss(tdiff(a.send_at))+'</span></span>':'')+(a.status==='sent'?'<span>· وصل '+a.sent+(a.failed?'، وما وصل '+a.failed:'')+'</span>':'')+
+      (a.error?'<span>· '+esc(a.error)+'</span>':'')+'<span>· '+(a.source==='platform'?'من المنصة':'أنشأه '+who(a.by))+' '+esc(when(a.at))+'</span></div><div class="meta"><bdi dir="ltr">'+esc(a.url)+'</bdi></div></div>'+
+      '<div class="ra">'+(w||a.status==='sending'?'<button class="btn del" data-ann="cancel" data-id="'+esc(a.id)+'">إلغاء الإرسال</button>':'')+(a.status==='held'?'<button class="btn" data-ann="resume" data-id="'+esc(a.id)+'">أرسله الحين</button>':'')+'</div></div>'};
+  const loadAnn=async()=>{let j;try{const r=await fetch('/api/admin/announce',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
+    annNow=t(j.now).getTime();Object.assign(NAMES,j.names||{});$('#annDelay').textContent=j.delay===60?'ساعة':j.delay+' دقيقة';
+    $('#annWa').className=j.wa?'ok2':'no2';$('#annWa').textContent=j.wa?'مربوط':'ناقص';$('#annWaN').innerHTML=j.wa?'':'لين ينربط، الإعلانات تتوقف عند وقتها وتنتظرك. من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --whatsapp</bdi>';
+    const sel=$('#annInt'),cur=sel.value;sel.length=0;Object.keys(j.labels).forEach((k)=>sel.append(new Option(j.labels[k]+' ('+j.reach[k]+' مسجّل)',k)));if(cur)sel.value=cur;
+    $('#annList').innerHTML=j.rows.length?j.rows.map((a)=>annRow(a,j.labels)).join(''):'<p class="empty">ما فيه إعلانات للحين.</p>';annTimers()};
+  document.addEventListener('click',async(e)=>{const b=e.target.closest('[data-ann]');if(!b)return;
+    if(b.dataset.ann==='cancel'&&!await sure('تلغي إرسال هذا الإعلان؟ اللي ما وصلتهم الرسالة ما بتوصلهم.','إلغاء الإرسال'))return;
+    const j=await post('announce/'+b.dataset.ann,{id:b.dataset.id});toast(j.ok?(b.dataset.ann==='cancel'?'انلغى الإعلان.':'بيطلع خلال دقيقة.'):'ما صار. حدّث الصفحة.');if(tab==='home')loadHome();else loadAnn()});
+  $('#fAnn').addEventListener('submit',async(e)=>{e.preventDefault();$('#annE').textContent='';const title=$('#annTitle').value.trim(),url=$('#annUrl').value.trim();
+    if(!title){$('#annE').textContent='اكتب وش الجديد.';return}if(!/^https:\/\/academy\.ramz\.net\.sa\//.test(url)){$('#annE').textContent='الرابط لازم يكون من موقع الأكاديمية (https://academy.ramz.net.sa/...).';return}
+    const n=$('#annInt').selectedOptions[0].textContent;if(!await sure('تنشئ إعلان «'+title+'» لـ'+n+'؟ يطلع بعد ساعة، وتقدر تلغيه قبلها.','أنشئ الإعلان'))return;
+    const j=await post('announce/new',{interest:$('#annInt').value,title,url});if(j.ok){$('#annTitle').value='';toast('انحفظ: يطلع بعد ساعة.');loadAnn()}else $('#annE').textContent='تأكد من الخانات.'});
   // «السجل»
   let logLast=0;
   const loadLog=async(more)=>{const qs=new URLSearchParams({user:$('#logUser').value,kind:$('#logKind').value,days:$('#logDays').value});if(more&&logLast)qs.set('before',logLast);
@@ -2024,6 +2199,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const loadSys=async()=>{let j;try{const r=await fetch('/api/admin/system',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
     const row=(name,ok,note)=>'<div class="sysr"><b>'+name+'</b><span class="'+(ok?'ok2':'no2')+'">'+(ok?'مربوط':'ناقص')+'</span>'+(note?'<small>'+note+'</small>':'')+'</div>';
     $('#sysRows').innerHTML=row('مفتاح Claude (فحص المحتوى)',j.claude,j.claude?'':'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --api-key</bdi>')+
+      row('واتساب (الإعلانات)',j.wa,j.wa?'القالب: '+esc(j.wa_template):'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --whatsapp</bdi>')+
       row('مفتاح الرسائل (تقنيات)',j.sms,j.sms?(j.sender?'اسم المرسل: '+esc(j.sender):''):'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --sms-key</bdi>')+
       '<div class="sysr"><b>دليل كتابة المذكرات</b><span class="ok2">'+esc(j.guidelines||'—')+'</span></div><div class="sysr"><b>حجم البيانات</b><span>'+size(j.db_size)+'</span></div>'+
       '<div class="sysr"><b>نسخة الموقع المنشورة</b><span class="'+(j.site?'ok2':'no2')+'"><bdi dir="ltr">'+esc(j.site||'—')+'</bdi></span>'+(j.site_at?'<small>انتشرت '+esc(when(j.site_at))+' (الخادم يشيّك كل 5 دقايق)</small>':'')+'</div>'+
@@ -2393,7 +2569,8 @@ ADMIN_HTML = ADMIN_HTML.replace('__CONTENT_JS__', CONTENT_JS)
 def cmd_serve(a):
     db_open(a.db).close()
     token = load_token(a.admin_token_file)
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file, getattr(a, 'smtp_file', None)))
+    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file, getattr(a, 'smtp_file', None), getattr(a, 'wa_file', None)))
+    threading.Thread(target=announce_worker, args=(a.db, getattr(a, 'wa_file', None)), daemon=True).start()   # «الإعلانات»
     threading.Thread(target=backup_daily, args=(a.db,), daemon=True).start()       # a copy a day, the 14 newest kept
     con = db_open(a.db)
     gate, sender = setting(con, 'login_gate') == 'on', sender_of(con)
@@ -2517,6 +2694,7 @@ if __name__ == '__main__':
             s.add_argument('--api-key-file')
             s.add_argument('--sms-key-file')
             s.add_argument('--smtp-file')
+            s.add_argument('--wa-file')
         if name == 'remove':
             s.add_argument('--phone', required=True)
         if name in ('owner-link', 'remove-user'):

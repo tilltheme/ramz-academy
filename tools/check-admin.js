@@ -10,7 +10,7 @@ const path = require('path'), http = require('http'), fs = require('fs'), os = r
 const { chromium } = require('playwright');
 const DIST = path.resolve(__dirname, '..', 'site'), APP = path.resolve(__dirname, '..', 'deploy', 'subscribe', 'app.py');
 const TMPD = fs.mkdtempSync(path.join(os.tmpdir(), 'admin-')), DB = path.join(TMPD, 'subscribers.db'), OUT = path.join(TMPD, 'outbox.jsonl');
-const SMTPF = path.join(TMPD, 'smtp'), AKEY = path.join(TMPD, 'claude-key');
+const SMTPF = path.join(TMPD, 'smtp'), AKEY = path.join(TMPD, 'claude-key'), WAF = path.join(TMPD, 'whatsapp'), WAOUT = path.join(TMPD, 'wa.jsonl');
 const TOKEN = require('crypto').randomBytes(32).toString('hex'), API_PORT = 20000 + Math.floor(Math.random() * 20000);
 const relay = (req, res) => {
   const up = http.request({ host: '127.0.0.1', port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, 'x-academy-admin': TOKEN } },
@@ -26,8 +26,9 @@ const server = http.createServer((req, res) => {
 });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 fs.writeFileSync(path.join(TMPD, 'token'), TOKEN); fs.writeFileSync(SMTPF, JSON.stringify({ host: 'smtp.example.com', port: 587, user: 'academy@example.com', password: 'x', from: 'academy@example.com' })); fs.writeFileSync(AKEY, 'sk-ant-test-0123456789');
-const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token'), '--smtp-file', SMTPF, '--api-key-file', AKEY],
-  { stdio: 'ignore', env: { ...process.env, ACADEMY_MAIL_OUTBOX: OUT, ACADEMY_API_URL: 'http://127.0.0.1:9/never' } });
+fs.writeFileSync(WAF, JSON.stringify({ token: 'test-token-0123456789abcdef', phone_id: '123456789012', template: 'academy_new', lang: 'ar' }));
+const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token'), '--smtp-file', SMTPF, '--api-key-file', AKEY, '--wa-file', WAF],
+  { stdio: 'ignore', env: { ...process.env, ACADEMY_MAIL_OUTBOX: OUT, ACADEMY_WA_OUTBOX: WAOUT, ACADEMY_ANNOUNCE_EVERY: '2', ACADEMY_API_URL: 'http://127.0.0.1:9/never' } });
 process.on('exit', () => { try { api.kill(); } catch (_) {} });
 process.on('uncaughtException', (e) => { console.error(e); process.exit(1); });
 const mails = () => (fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -124,6 +125,27 @@ server.listen(0, async () => {
   ok(all >= 40 && blocks > 0 && blocks < all && await w.isHidden('#cForm') && /دليل كتابة/.test(await w.text('#gBody h2')), '«المحتوى» ← «اقرأ الدليل»: every rule to read, by severity and search (a writer can read it too)');
   await w.click('#gBack'); await w.waitForSelector('#cForm', { state: 'visible' });
   ok(await w.isHidden('#gBox'), '«رجوع للمحتوى»: back to the upload and the reports');
+
+  // ---- «الإعلانات»: WhatsApp to the people who asked, an hour later, cancellable ----
+  sql("INSERT INTO subscribers (phone,name,interests,consent_version,source,created_at,updated_at) VALUES ('+966500000011','ريم العلي','parts','1','/',datetime('now'),datetime('now')),('+966500000012','فهد','memos,parts','1','/',datetime('now'),datetime('now')),('+966500000013','لمى','courses','1','/',datetime('now'),datetime('now'))");
+  await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /مربوط/.test(document.querySelector('#annWa').textContent));
+  ok(/\(2 مسجّل\)/.test(await o.text('#annInt')), '«الإعلانات»: WhatsApp connected, and how many each kind reaches (parts: 2)');
+  const announce = async (title) => { await o.fill('#annTitle', title); await o.fill('#annUrl', 'https://academy.ramz.net.sa/memos/automation-from-zero/part-2/');
+    await o.click('#fAnn .btn'); await o.click('#dlgOk'); await o.waitForFunction((t) => document.querySelector('#annList').textContent.includes(t), title); };
+  await announce('إعلان بالغلط'); await announce('الجزء الثاني من مذكرة أتمتة الأعمال من الصفر');
+  ok(/يطلع بعد 59:|يطلع بعد 60:|يطلع بعد 1:00:/.test(await o.text('#annList')) || /يطلع بعد/.test(await o.text('#annList')), 'a new announcement waits an hour, with a countdown');
+  await o.locator('.ann', { hasText: 'إعلان بالغلط' }).locator('[data-ann=cancel]').click(); await o.click('#dlgOk');
+  await o.waitForFunction(() => /انلغى/.test([...document.querySelectorAll('.ann')].find((e) => e.textContent.includes('إعلان بالغلط')).textContent));
+  await o.click('#tabs button[data-t=home]'); await o.waitForSelector('#hAnn:not([hidden])');
+  ok(/الجزء الثاني/.test(await o.text('#hAnn')) && !/إعلان بالغلط/.test(await o.text('#hAnn')), '«إلغاء الإرسال» stops it; «الرئيسية» shows what goes out soon, with a cancel button');
+  sql("UPDATE announcements SET send_at=datetime('now','-1 minute') WHERE status='waiting'");
+  for (let k = 0; k < 40 && !(fs.existsSync(WAOUT) && fs.readFileSync(WAOUT, 'utf8').trim().split('\n').length >= 2); k++) await new Promise((res) => setTimeout(res, 250));
+  await new Promise((res) => setTimeout(res, 2500));
+  const wa = fs.existsSync(WAOUT) ? fs.readFileSync(WAOUT, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
+  ok(wa.length === 2 && wa.every((m) => ['+966500000011', '+966500000012'].includes(m.to) && m.template === 'academy_new' && /الجزء الثاني/.test(m.params[1]) && /part-2/.test(m.params[2])) && wa.some((m) => m.params[0] === 'ريم'),
+    'when the hour is up: WhatsApp to the two who asked for parts (not the courses one), with the first name, the news and the link; the cancelled one never goes');
+  await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /انرسل/.test(document.querySelector('#annList').textContent));
+  ok(/وصل 2/.test(await o.text('#annList')), '«الإعلانات»: «انرسل · وصل 2»');
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); fs.rmSync(TMPD, { recursive: true, force: true });
