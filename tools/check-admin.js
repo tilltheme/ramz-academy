@@ -126,6 +126,15 @@ server.listen(0, async () => {
   await w.click('#gBack'); await w.waitForSelector('#cForm', { state: 'visible' });
   ok(await w.isHidden('#gBox'), '«رجوع للمحتوى»: back to the upload and the reports');
 
+  // ---- stage 2: the approved PDF is kept, and its reading page is saved as a draft ----
+  const pdfB64 = Buffer.from('%PDF-1.4\n% test\n').toString('base64');
+  await r.goto(B + '/admin/'); await r.fill('#lName', 'nouma'); await r.fill('#lPass', 'Review-Pass-2026!'); await r.click('#fLogin .btn'); await r.waitForSelector('#vMain', { state: 'visible' });
+  const kept = await w.call('content/pdf', { id: s1.id, data: pdfB64 }), badPdf = await w.call('content/pdf', { id: s1.id, data: Buffer.from('hello').toString('base64') });
+  const pageBy = { w: await w.call('content/page', { id: s1.id, data: { v: 1, sections: [] } }), r: await r.call('content/page', { id: s1.id, data: { v: 1, memo: 'automation-from-zero', part: 2, sections: [{ kind: 'topic', n: 1, title: 'ارسم الوضع الحالي', key: 'ت', blocks: [{ t: 'p', text: 'نص' }] }] } }) };
+  const got = await r.call('content/page?id=' + s1.id);
+  ok(kept.ok && badPdf.status === 400 && pageBy.w.status === 403 && pageBy.r.ok && got.page && got.page.sections[0].key === 'ت' && got.has_pdf && got.status === 'draft',
+    'the checked PDF is kept on the server (only a real PDF); a reviewer saves the reading page as a draft (a writer can\'t)');
+
   // ---- «الإعلانات»: WhatsApp to the people who asked, an hour later, cancellable ----
   sql("INSERT INTO subscribers (phone,name,interests,consent_version,source,created_at,updated_at) VALUES ('+966500000011','ريم العلي','parts','1','/',datetime('now'),datetime('now')),('+966500000012','فهد','memos,parts','1','/',datetime('now'),datetime('now')),('+966500000013','لمى','courses','1','/',datetime('now'),datetime('now'))");
   await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /مربوط/.test(document.querySelector('#annWa').textContent));

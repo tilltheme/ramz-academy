@@ -50,7 +50,7 @@ password hashes: it is for the owners only.
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
-import argparse, csv, hashlib, hmac, io, json, os, re, secrets, smtplib, sqlite3, ssl, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, base64, csv, hashlib, hmac, io, json, os, re, secrets, smtplib, sqlite3, ssl, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from email.message import EmailMessage
 from email.utils import formataddr
 from datetime import datetime, timedelta, timezone
@@ -81,7 +81,7 @@ CONTENT_ONLY = ('writer', 'reviewer')                           # never the sign
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
 # the log's filter: each kind of action and the actions it holds
-LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete'),
+LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
              'announce': ('announce', 'announce-cancel')}
@@ -211,6 +211,9 @@ def db_open(path):
         failed INTEGER NOT NULL DEFAULT 0, done_at TEXT, error TEXT, source TEXT)''')
     if 'line' not in [r[1] for r in con.execute('PRAGMA table_info(announcements)')]:   # the short line under the title
         con.execute('ALTER TABLE announcements ADD COLUMN line TEXT')
+    # «صفحة القراءة» made from an approved PDF: its data (JSON) while it is a draft, then published (phase 2 of publishing from the platform)
+    con.execute('''CREATE TABLE IF NOT EXISTS pages (sub TEXT PRIMARY KEY, memo TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL,
+        by TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', published_at TEXT, published_by TEXT)''')
     con.execute('CREATE TABLE IF NOT EXISTS announce_sent (ann TEXT NOT NULL, phone TEXT NOT NULL, at TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (ann, phone))')
     # Claude's answers, kept 14 days: the same step of the same file asked again (a retry after a stop) is answered from
     # here, at no cost
@@ -267,6 +270,11 @@ def sub_filter(q):
 
 
 # ---------------- backups ----------------
+def files_dir(db_path, sid):
+    """one folder per checked file: the PDF itself and the pictures cut from it for its reading page"""
+    return os.path.join(os.path.dirname(os.path.abspath(db_path)), 'files', sid)
+
+
 def backup_dir(db_path):
     return os.path.join(os.path.dirname(os.path.abspath(db_path)), 'backups')
 
@@ -1110,7 +1118,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 return self.auth_get(path)
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
                     '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce',
-                    '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
+                    '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job',
+                    '/api/admin/content/pdf', '/api/admin/content/img', '/api/admin/content/page')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
             if path in STATIC:                                       # pdf.js, for reading the PDF in the browser
@@ -1155,13 +1164,35 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     if path == '/api/admin/content':
                         rows = [sub_row(r) for r in con.execute(f'SELECT {SUB_COLS} FROM submissions{mine} ORDER BY at DESC LIMIT 200', args)]
                         return self.reply(200, {'ok': True, 'rows': rows, 'names': names_of(con)})
-                    sid = (self.path.split('id=')[1].split('&')[0] if 'id=' in self.path else '')[:32]
+                    q = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    sid = re.sub(r'[^0-9a-f]', '', (q.get('id') or [''])[0])[:32]
                     r = con.execute(f'SELECT {SUB_COLS} FROM submissions WHERE id=?' + (' AND by=?' if mine else ''), (sid,) + args).fetchone()
                     if not r:
                         return self.reply(404, {'ok': False})
+                    if path == '/api/admin/content/pdf':             # the checked PDF, kept for making its reading page
+                        try:
+                            return self.send(200, open(os.path.join(files_dir(db_path, sid), 'source.pdf'), 'rb').read(), 'application/pdf')
+                        except OSError:
+                            return self.reply(404, {'ok': False, 'error': 'no_pdf'})
+                    if path == '/api/admin/content/img':
+                        n = (q.get('n') or [''])[0]
+                        if not re.fullmatch(r'[a-z0-9-]{1,40}\.jpg', n):
+                            return self.reply(404, {'ok': False})
+                        try:
+                            return self.send(200, open(os.path.join(files_dir(db_path, sid), n), 'rb').read(), 'image/jpeg')
+                        except OSError:
+                            return self.reply(404, {'ok': False})
+                    if path == '/api/admin/content/page':
+                        pg = con.execute('SELECT data, status, at, by, published_at FROM pages WHERE sub=?', (sid,)).fetchone()
+                        return self.reply(200, {'ok': True, 'page': json.loads(pg[0]) if pg else None, 'status': pg[1] if pg else None,
+                                                'at': pg[2] if pg else None, 'by': pg[3] if pg else None, 'published_at': pg[4] if pg else None,
+                                                'has_pdf': os.path.exists(os.path.join(files_dir(db_path, sid), 'source.pdf'))})
                     item = sub_row(r, True)
                     item['decisions'] = json.loads(con.execute('SELECT decisions FROM submissions WHERE id=?', (sid,)).fetchone()[0] or '{}')
                     item['comments'] = [dict(zip(('by', 'at', 'text'), c)) for c in con.execute('SELECT by,at,text FROM comments WHERE sub=? ORDER BY rowid', (sid,))]
+                    item['has_pdf'] = os.path.exists(os.path.join(files_dir(db_path, sid), 'source.pdf'))
+                    pg = con.execute('SELECT status, at FROM pages WHERE sub=?', (sid,)).fetchone()
+                    item['page'] = {'status': pg[0], 'at': pg[1]} if pg else None
                     return self.reply(200, {'ok': True, 'item': item, 'names': names_of(con)})
                 if me['role'] in CONTENT_ONLY:                       # the signup list, the team and the log are not for writers and reviewers
                     return self.reply(403, {'ok': False, 'error': 'role'})
@@ -1467,6 +1498,46 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     notify(con, [r[0]], ('اعتمد تقريرك' if st == 'approved' else 'رجع لك تقريرك') + f' «{r[1]}»',
                            f'تقريرك «{r[1]}» ' + ('اعتمده ' if st == 'approved' else 'رجّعه لك بملاحظات ') + names_of(con).get(me['name'], me['name']) + '.', smtp_file)
                 return self.reply(200, {'ok': True, 'status': st})
+            if act == 'content/pdf':                                 # the PDF itself, right after its check (the writer or a reviewer)
+                try:
+                    data = base64.b64decode(str(body.get('data') or ''), validate=True)
+                except (ValueError, TypeError):
+                    return self.reply(400, {'ok': False, 'error': 'pdf'})
+                if not data.startswith(b'%PDF') or len(data) > 9 * 1024 * 1024:
+                    return self.reply(400, {'ok': False, 'error': 'pdf'})
+                d = files_dir(db_path, sid)
+                os.makedirs(d, mode=0o700, exist_ok=True)
+                with open(os.path.join(d, 'source.pdf'), 'wb') as f:
+                    f.write(data)
+                return self.reply(200, {'ok': True})
+            if act in ('content/img', 'content/page'):
+                if me['role'] not in REVIEW_ROLES:
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                if act == 'content/img':                             # a picture cut from a page (a diagram, a table drawn as art)
+                    n = str(body.get('name') or '')
+                    try:
+                        data = base64.b64decode(str(body.get('data') or ''), validate=True)
+                    except (ValueError, TypeError):
+                        return self.reply(400, {'ok': False})
+                    if not re.fullmatch(r'[a-z0-9-]{1,40}\.jpg', n) or not data.startswith(b'\xff\xd8') or len(data) > 3 * 1024 * 1024:
+                        return self.reply(400, {'ok': False})
+                    d = files_dir(db_path, sid)
+                    os.makedirs(d, mode=0o700, exist_ok=True)
+                    with open(os.path.join(d, n), 'wb') as f:
+                        f.write(data)
+                    return self.reply(200, {'ok': True})
+                page = body.get('data')                              # the reading page's data, a draft until it is published
+                if not isinstance(page, dict):
+                    return self.reply(400, {'ok': False})
+                pj = json.dumps(page, ensure_ascii=False)
+                if len(pj) > 2_000_000:
+                    return self.reply(400, {'ok': False, 'error': 'too_big'})
+                memo, part = con.execute('SELECT memo, part FROM submissions WHERE id=?', (sid,)).fetchone()
+                con.execute("INSERT INTO pages (sub,memo,part,data,by,at,status) VALUES (?,?,?,?,?,?,'draft') "
+                            "ON CONFLICT(sub) DO UPDATE SET data=excluded.data, by=excluded.by, at=excluded.at", (sid, memo, part, pj, me['name'], now_s()))
+                con.commit()
+                log(con, me['name'], 'page-draft', r[1])
+                return self.reply(200, {'ok': True})
             if act == 'content/comment':                             # a note on the report, between the writer and the reviewers
                 text = norm_text(body.get('text'), 1000)
                 if not text:
@@ -1495,6 +1566,10 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if me['role'] != 'owner' and r[0] != me['name']:
                     return self.reply(403, {'ok': False, 'error': 'owner'})
                 con.execute('DELETE FROM comments WHERE sub=?', (sid,))
+                con.execute("DELETE FROM pages WHERE sub=? AND status<>'published'", (sid,))
+                import shutil
+                if not con.execute('SELECT 1 FROM pages WHERE sub=?', (sid,)).fetchone():
+                    shutil.rmtree(files_dir(db_path, sid), ignore_errors=True)
                 con.execute('DELETE FROM submissions WHERE id=?', (sid,))
                 con.commit()
                 log(con, me['name'], 'content-delete', r[1])
@@ -1925,6 +2000,18 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 .wa .wb{display:block;text-align:center;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-weight:800;color:#1a73c9}
 .annf select{min-height:48px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:8px 12px;font:inherit;font-size:16px}
 @media(max-width:700px){.ann{grid-template-columns:minmax(0,1fr)}}
+.pgbox{margin-top:16px;background:var(--sand);border-radius:24px;padding:16px;display:grid;gap:10px}.pgbox h3{font-size:18px;font-weight:800}
+.pv{position:fixed;inset:0;z-index:30;background:var(--paper);overflow-y:auto}.pv .pvh{position:sticky;top:0;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;z-index:2}
+.pv .pvh b{font-weight:800}.pv .pvh .btn{background:var(--paper);color:var(--ink)}
+.rd{max-width:760px;margin:0 auto;padding:24px 16px 80px;font-size:18px;line-height:1.9}.rd h1{font-size:clamp(28px,5vw,40px);font-weight:800;line-height:1.3}.rd h1 em{font-style:normal;color:var(--signal)}
+.rd .sec{margin-top:36px;padding-top:22px;border-top:2px solid var(--line)}.rd .sec>h2{font-size:26px;font-weight:800;line-height:1.35}.rd .sec>h2 small{display:block;font-size:15px;color:var(--signal);font-weight:800}
+.rd h3{font-size:21px;font-weight:800;margin-top:20px}.rd p{margin-top:10px}.rd ul{margin:10px 22px 0 0}.rd li{margin-top:4px}
+.rd .note{background:var(--sand);border-radius:20px;padding:12px 16px;margin-top:14px}.rd .note b{display:block;font-size:14px;color:var(--signal)}
+.rd .quote{background:var(--ink);color:var(--paper);border-radius:24px;padding:16px 20px;margin-top:14px;font-weight:800}
+.rd table{width:100%;border-collapse:separate;border-spacing:0 6px;margin-top:12px;font-size:15px}.rd th{background:var(--ink);color:var(--paper);padding:8px 10px;text-align:right}.rd td{background:#fff;padding:8px 10px}
+.rd figure{margin-top:14px}.rd figure img{width:100%;border-radius:18px;background:#fff;display:block}.rd figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.rd .key{display:inline-block;margin-top:16px;background:var(--ink);color:var(--paper);border-radius:999px;padding:6px 16px;font-weight:800}.rd .key b{color:var(--signal)}
+.rd .lock{background:var(--ink);color:var(--paper);border-radius:24px;padding:14px 18px;margin-top:12px;font-weight:700}.rd .lock b{color:var(--signal)}
 .gbtn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;background:var(--sand);border-radius:22px;padding:14px 16px;border:0;width:100%;cursor:pointer;text-align:right;font:inherit}
 .gbtn b{font-size:17px;font-weight:800}.gbtn small{display:block;font-size:14px;font-weight:600;color:var(--muted)}.gbtn .btn{flex:none}
 .gd h2.sec{margin-top:28px}.gd .about{font-size:16px;line-height:1.85;color:#3B3A36;margin-top:6px}
@@ -2003,6 +2090,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <section id="cRun" hidden><h2 class="sec" id="cRunT">جاري الفحص</h2><p class="detect" id="cDetect" hidden></p><ol class="steps" id="cSteps"></ol><div class="bar"><i id="cBar"></i></div></section>
 <section id="cRep" hidden><h2 class="sec" id="cRepT"></h2><p class="sub" id="cRepS"></p><div class="verdict" id="cVerdict"></div>
 <div class="acts" id="cOwner" hidden style="margin-top:12px"><button class="btn" id="cApprove">اعتمد</button><button class="btn line" id="cReturn">رجّعه للكاتب</button><button class="btn line" id="cDel">احذف التقرير</button></div>
+<div class="pgbox" id="pgBox" hidden><h3>صفحة القراءة في الموقع</h3><p class="sub" id="pgS"></p>
+<div class="acts"><button class="btn sig" type="button" id="pgMake">جهّز صفحة القراءة</button><button class="btn line" type="button" id="pgView" hidden>معاينة</button>
+<label class="btn line" id="pgUpW" hidden>ارفع الملف<input type="file" id="pgUp" accept="application/pdf" hidden></label></div>
+<div id="pgRun" hidden><div class="bar"><i id="pgBar"></i></div><p class="sub" id="pgRunT"></p></div><p class="err" id="pgE" role="alert"></p></div>
 <div class="cmp" id="cCmp" hidden></div>
 <div id="cGroups"></div><div id="cPassW" hidden><h3 class="grp">مطابق</h3><ul class="okl" id="cPass"></ul></div>
 <div class="coms"><h3 class="grp">التعليقات</h3><p class="sub">بين الكاتب والمراجعين على هذا التقرير. يوصلهم تنبيه بالإيميل لو بريدهم مضاف.</p><div id="cComs"></div>
@@ -2074,6 +2165,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 </section>
 <div class="dlg" id="dlg" hidden role="alertdialog" aria-modal="true" aria-labelledby="dlgT"><div class="dlgc"><p id="dlgT"></p><input class="f" id="dlgIn" hidden maxlength="300"><div class="ra"><button class="btn danger" id="dlgOk">تأكيد</button><button class="btn line" id="dlgNo">رجوع</button></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="pv" id="pv" hidden role="dialog" aria-modal="true" aria-label="معاينة صفحة القراءة"><div class="pvh"><b id="pvT">معاينة صفحة القراءة</b><button class="btn" type="button" id="pvX">سكّر المعاينة</button></div><div class="rd" id="pvB"></div></div>
 <p class="note" id="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
 </section>
 </main>
@@ -2445,6 +2537,7 @@ CONTENT_JS = r'''
       if(!fin)report.partial=true;report.cost=Math.round(spent*100)/100;report.reused=saved;report.detected={why:id.why,sure:id.sure};step(5,'');
       const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
       if(!j.ok)throw{code:j.error||'api'};
+      await keepPdf(j.id,file);                                                  // kept on the server: its reading page is made from it later
       step(6);bar(1);await list();await openItem(j.id);
     }catch(x){$('#cErr').textContent=CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
     finally{clearInterval(tick);busy=false;$('#cStop').hidden=true;ready()}});
@@ -2544,7 +2637,7 @@ CONTENT_JS = r'''
     if(r.skipped&&r.skipped.length)v.append(el('p',null,'تنبيه: صفحات ما قدرنا نفحصها: '+r.skipped.join('، ')+'. راجعها بنفسك أو أعد الفحص.'));const c=el('div','cnt');
     [['block','مانع'],['major','مهم'],['minor','تحسين']].forEach(([k,t])=>{const sp=el('span');sp.append(el('b',null,String((r.counts||{})[k]||0)),document.createTextNode(' '+t));c.append(sp)});
     c.append(el('span','stt '+s.status,ST[s.status]||''));v.append(c);
-    $('#cOwner').hidden=false;$('#cApprove').hidden=$('#cReturn').hidden=!REV();$('#cDel').hidden=!(me.role==='owner'||s.by===me.name);
+    $('#cOwner').hidden=false;$('#cApprove').hidden=$('#cReturn').hidden=!REV();pageState(s);$('#cDel').hidden=!(me.role==='owner'||s.by===me.name);
     const dec=s.decisions||{},nIgn=(r.findings||[]).filter((f)=>dec[fkey(f)]).length;if(nIgn)v.append(el('p',null,nIgn+' ملاحظة متجاهلة بسبب مكتوب (تحت، باهتة).'));
     const g=$('#cGroups');g.textContent='';
     ['block','major','minor'].forEach((sev)=>{const fs=(r.findings||[]).filter((f)=>f.severity===sev).sort((a,b)=>a.page-b.page);if(!fs.length)return;
@@ -2561,6 +2654,85 @@ CONTENT_JS = r'''
     if(!(s.comments||[]).length)cs.append(el('p','sub','ما فيه تعليقات للحين.'))}
   $('#cComF').addEventListener('submit',async(e)=>{e.preventDefault();const t=$('#cComT').value.trim();if(!t||!cur)return;const j=await post('content/comment',{id:cur.id,text:t});
     if(j.ok){$('#cComT').value='';const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else toast('ما انرسل. جرّب مرة ثانية.')});
+  // ---- the reading page, made from the approved PDF (phase 2 of publishing from the platform) ----
+  const b64=(blob)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+  async function keepPdf(id,f){try{if(f.size>9*1048576)return false;const j=await post('content/pdf',{id,data:await b64(f)});return !!j.ok}catch(_){return false}}
+  const PG_ROLE={cover:'غلاف',back:'غلاف خلفي'};
+  function pageState(s){const b=$('#pgBox');b.hidden=!(REV()&&s.status==='approved');if(b.hidden)return;$('#pgE').textContent='';$('#pgRun').hidden=true;
+    const pg=s.page;$('#pgS').textContent=!s.has_pdf?'الملف ما انحفظ على الخادم (انفحص قبل هذي الميزة). ارفعه هنا مرة وحدة، وبعدها جهّز الصفحة.':
+      pg?(pg.status==='published'?'منشورة في الموقع.':'جاهزة كمسودة ('+when(pg.at)+'). شوف المعاينة، ولو فيها شي جهّزها من جديد.'):'Claude يقرأ كل صفحة من الملف وينقل نصها حرفيًا، والمخططات تنقص صور من الملف. ياخذ دقايق، ويصرف تقريبًا مثل الفحص.';
+    $('#pgMake').hidden=!s.has_pdf;$('#pgMake').textContent=pg?'جهّزها من جديد':'جهّز صفحة القراءة';$('#pgView').hidden=!pg;$('#pgUpW').hidden=!!s.has_pdf}
+  $('#pgUp').addEventListener('change',async(e)=>{const f=e.target.files[0];if(!f||!cur)return;$('#pgE').textContent='نرفع…';
+    if(await keepPdf(cur.id,f)){const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else $('#pgE').textContent='ما انرفع. تأكد إنه PDF وأصغر من 9 ميجا.'});
+  const pagePrompt=(n,total,s,part)=>'المهمة: حوّل هذه الصفحة إلى بيانات «صفحة قراءة» في موقع أكاديمية رمـز. هي الصفحة '+n+' من '+total+' من '+partName(s.memo,s.part)+'.'+
+    (part&&part.topics?' مواضيع الجزء بالترتيب: '+JSON.stringify(part.topics)+'.':'')+
+    '\nانقل النص حرفيًا كما في الصورة: لا تعيد الصياغة، ولا تختصر، ولا تضف، ولا تصحح. اكتبه بترتيب القراءة (من اليمين). تجاهل رأس الصفحة وتذييلها (اسم الأكاديمية، رقم الصفحة، اسم الفصل الصغير فوق).'+
+    '\nالمخططات والرسومات والأشكال والصور التي لا تُقرأ نصًا: لا تنقل ما بداخلها، بل أرجعها «fig» مع مربعها على الصفحة (نِسَب من 0 إلى 1: يسار، أعلى، يمين، أسفل) وعنوانها القصير. الجدول النصي البسيط أرجعه «table».'+
+    '\nأرجع JSON فقط:\n{"role":"cover|map|recall|opener|story|topic|summary|practice|worksheet|quiz|answers|next|back|other","topic":رقم الموضوع (1-5) أو null,"topicTitle":"عنوان الموضوع إن ظهر","key":"حرف المفتاح المطبوع أسفل الصفحة أو null",'+
+    '"blocks":[{"t":"h","text":"عنوان"},{"t":"p","text":"فقرة"},{"t":"list","items":["..."]},{"t":"note","label":"مفهوم أو تنبيه أو نصيحة أو مثال…","title":"","text":"..."},{"t":"table","head":["..."],"rows":[["..."]]},{"t":"quote","text":"..."},{"t":"fig","box":[0.1,0.3,0.9,0.7],"alt":"وصف قصير"}]}';
+  async function makePage(){if(!cur)return;const s=cur;$('#pgE').textContent='';$('#pgRun').hidden=false;$('#pgMake').disabled=true;spent=0;saved=0;
+    const say=(t,x)=>{$('#pgRunT').textContent=t;if(x!=null)$('#pgBar').style.width=Math.round(x*100)+'%'};
+    try{say('نقرأ الملف…',.02);
+      try{await script('/admin/pdf.min.js');await script('/admin/pdf.worker.min.js')}catch(_){throw{code:'pdf'}}
+      const r=await fetch('/api/admin/content/pdf?id='+encodeURIComponent(s.id),{cache:'no-store'});if(!r.ok)throw{code:'pdf'};
+      const buf=await r.arrayBuffer();fhash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map((b)=>b.toString(16).padStart(2,'0')).join('');
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise,total=doc.numPages;
+      const memo=G.memos.find((m)=>m.slug===s.memo),part=memo&&memo.parts.find((p)=>p.n===s.part);
+      const ctx='أنت تحوّل صفحات مذكرة من «أكاديمية رمـز» إلى بيانات صفحة قراءة للموقع، بأمانة تامة للنص.';
+      const out=new Array(total);let done=0,figs=0;
+      const one=async(i)=>{const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),v2=pg.getViewport({scale:1400/vp.width}),cv=document.createElement('canvas');
+        cv.width=v2.width;cv.height=v2.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:v2}).promise;
+        const sm=document.createElement('canvas');sm.width=1000;sm.height=Math.round(cv.height*1000/cv.width);sm.getContext('2d').drawImage(cv,0,0,sm.width,sm.height);
+        const img=sm.toDataURL('image/jpeg',.82).split(',')[1];sm.width=sm.height=0;
+        let res;for(let k=0;k<2&&!res;k++){try{res=await ask(ctx,pagePrompt(i,total,s,part),[img],'medium')}catch(x){if(['stopped','no_key','bad_key','too_many','login','role','cap'].includes(x&&x.code))throw x}}
+        res=res||{role:'other',blocks:[{t:'fig',box:[0,0,1,1],alt:'صفحة '+i}]};                       // a page Claude could not read: the whole page as a picture
+        for(const b of res.blocks||[]){if(b.t!=='fig'||!Array.isArray(b.box))continue;
+          let [x0,y0,x1,y1]=b.box.map((v)=>Math.min(1,Math.max(0,+v||0)));if(x1-x0<.05||y1-y0<.03){b.t='skip';continue}
+          const pad=.01;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(1,x1+pad);y1=Math.min(1,y1+pad);
+          const c2=document.createElement('canvas');c2.width=Math.round((x1-x0)*cv.width);c2.height=Math.round((y1-y0)*cv.height);
+          c2.getContext('2d').drawImage(cv,x0*cv.width,y0*cv.height,c2.width,c2.height,0,0,c2.width,c2.height);
+          const name='p'+i+'-'+(++figs)+'.jpg',blob=await new Promise((ok)=>c2.toBlob(ok,'image/jpeg',.86));c2.width=c2.height=0;
+          const up=await post('content/img',{id:s.id,name,data:await b64(blob)});if(up.ok)b.src=name;else b.t='skip'}
+        cv.width=cv.height=0;out[i-1]=res;done++;say('نقرأ الصفحات: '+done+' من '+total,.05+.85*done/total)};
+      let next=1;const worker=async()=>{while(next<=total)await one(next++)};await Promise.all([worker(),worker(),worker()]);
+      say('نرتّب الصفحة…',.93);const data=assemble(out,s,memo,part,total);
+      const j=await post('content/page',{id:s.id,data});if(!j.ok)throw{code:j.error||'api'};
+      say('جاهزة. تكلفة التجهيز تقريبًا '+spent.toFixed(2)+' دولار'+(saved?' ('+saved+' صفحة من قبل بدون تكلفة)':'')+'.',1);
+      const it=await getItem(s.id);if(it){cur=it;show2(cur);$('#pgRun').hidden=false}preview()}
+    catch(x){$('#pgE').textContent=CERR[x&&x.code]||'صار خطأ أثناء التجهيز. جرّب مرة ثانية: اللي خلص ما ينحسب مرة ثانية.'}
+    finally{$('#pgMake').disabled=false}}
+  // pages → sections: an opening, the topics (with their keys), the summary, the locked practice, the questions, what is next
+  function assemble(out,s,memo,part,total){const sec=[],at=(kind,n,title)=>{let x=sec.find((y)=>y.kind===kind&&y.n===n);if(!x){x={kind,n,title:title||'',key:null,blocks:[]};sec.push(x)}return x};
+    const KIND={map:'intro',recall:'intro',opener:'intro',story:'intro',summary:'summary',practice:'practice',worksheet:'practice',quiz:'quiz',answers:'quiz',next:'next'};
+    let last=null;out.forEach((p)=>{if(!p||p.role==='cover'||p.role==='back')return;let x;
+      if(p.role==='topic'&&+p.topic)x=at('topic',+p.topic,p.topicTitle);else if(KIND[p.role])x=at(KIND[p.role],null);else x=last||at('intro',null);
+      if(x.kind==='topic'&&!x.title&&p.topicTitle)x.title=p.topicTitle;if(p.key&&String(p.key).trim().length<=2)x.key=String(p.key).trim();
+      (p.blocks||[]).forEach((b)=>{if(b&&b.t&&b.t!=='skip')x.blocks.push(b)});last=x});
+    const order={intro:0,topic:1,summary:2,practice:3,quiz:4,next:5};sec.sort((a,b)=>order[a.kind]-order[b.kind]||(a.n||0)-(b.n||0));
+    sec.filter((x)=>x.kind==='topic').forEach((x,i)=>{if(!x.title&&part&&part.topics)x.title=part.topics[x.n-1]||''});
+    const keys=sec.filter((x)=>x.kind==='topic').map((x)=>x.key||'');
+    return{v:1,memo:s.memo,memoTitle:memoTitle(s.memo),part:s.part,partName:partOnly(s.memo,s.part),pages:total,made_at:new Date().toISOString().slice(0,19).replace('T',' '),
+      sub:s.id,sections:sec,keys,word:keys.join('')}}
+  // the preview: the reading page as the site will show it (the site's own template comes in phase 3)
+  const SECT={intro:'البداية',summary:'حصيلة الجزء',practice:'التطبيق العملي',quiz:'اختبر فهمك',next:'الجزء التالي'};
+  function renderPage(d,imgUrl){const w=el('div');const h=el('h1');h.append(document.createTextNode(d.memoTitle+' · '),el('em',null,d.partName));w.append(h);
+    w.append(el('p','sub','نسخة الموقع من الملف المعتمد · '+d.pages+' صفحة · مفاتيح المواضيع: «'+(d.word||'—')+'»'));
+    d.sections.forEach((x)=>{const sx=el('section','sec'),hh=el('h2');if(x.kind==='topic')hh.append(el('small',null,'الموضوع '+String(x.n).padStart(2,'0')));hh.append(document.createTextNode(x.kind==='topic'?x.title:(x.title||SECT[x.kind]||'')));sx.append(hh);
+      if(x.kind==='practice'){const l=el('div','lock');l.append(document.createTextNode('مقفل لين يخلص القارئ المواضيع: كلمة المفاتيح '),el('b',null,'«'+(d.word||'')+'»'),document.createTextNode('. (في المعاينة يبين كامل)'));sx.append(l)}
+      x.blocks.forEach((b)=>{if(b.t==='h')sx.append(el('h3',null,b.text));else if(b.t==='p')sx.append(el('p',null,b.text));
+        else if(b.t==='list'){const u=el('ul');(b.items||[]).forEach((t)=>u.append(el('li',null,t)));sx.append(u)}
+        else if(b.t==='note'){const n=el('div','note');if(b.label||b.title)n.append(el('b',null,[b.label,b.title].filter(Boolean).join(' · ')));n.append(el('span',null,b.text||''));sx.append(n)}
+        else if(b.t==='quote')sx.append(el('div','quote',b.text));
+        else if(b.t==='table'){const t=el('table');if(b.head){const tr=el('tr');b.head.forEach((c)=>tr.append(el('th',null,c)));t.append(tr)}(b.rows||[]).forEach((r)=>{const tr=el('tr');r.forEach((c)=>tr.append(el('td',null,c)));t.append(tr)});sx.append(t)}
+        else if(b.t==='fig'&&b.src){const f=el('figure'),i=el('img');i.src=imgUrl(b.src);i.alt=b.alt||'';i.loading='lazy';f.append(i);if(b.alt)f.append(el('figcaption',null,b.alt));sx.append(f)}});
+      if(x.kind==='topic'&&x.key){const k=el('span','key');k.append(document.createTextNode('مفتاح هذا الموضوع: '),el('b',null,x.key));sx.append(k)}
+      w.append(sx)});return w}
+  async function preview(){if(!cur)return;let j;try{const r=await fetch('/api/admin/content/page?id='+encodeURIComponent(cur.id),{cache:'no-store'});j=await r.json()}catch(_){return}
+    if(!j.ok||!j.page)return;const b=$('#pvB');b.textContent='';b.append(renderPage(j.page,(n)=>'/api/admin/content/img?id='+encodeURIComponent(cur.id)+'&n='+encodeURIComponent(n)));
+    $('#pvT').textContent='معاينة: '+partName(cur.memo,cur.part);$('#pv').hidden=false;$('#pv').scrollTop=0;$('#pvX').focus()}
+  $('#pgMake').addEventListener('click',async()=>{if(cur&&cur.page&&!await sure('تجهّز صفحة القراءة من جديد؟ المسودة الحالية تتبدّل.','جهّزها'))return;makePage()});
+  $('#pgView').addEventListener('click',preview);$('#pvX').addEventListener('click',()=>{$('#pv').hidden=true});
+  document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#pv').hidden)$('#pv').hidden=true});
   // the writing guidelines, to read (the same file the checks use)
   function guide(){const g=G;if(!g)return;const b=$('#gBody');b.textContent='';
     const h=el('h2','sec');h.style.marginTop='18px';h.textContent=g.name;b.append(h);
