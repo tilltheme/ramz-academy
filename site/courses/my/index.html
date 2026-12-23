@@ -20,18 +20,17 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="دوراتك في أكاديمية رمـز: الجلسات المباشرة وتسجيلاتها.">
-<link rel="stylesheet" href="../../assets/site.css?v=ecf74cba96">
+<link rel="stylesheet" href="../../assets/site.css?v=0d777b4f99">
 </head>
 <body data-root="../../">
 <div class="wrap">
   <header id="hdr"></header>
   <main id="main">
 
-  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../index.html">أكاديمية رمـز</a><span>/</span><a href="../index.html">الدورات</a><span>/</span><b>دوراتي</b></nav>
   <!-- «دوراتي»: signed in with the number they registered with; each session's live link and recording come from the receiver -->
   <section class="page-head my-head" style="max-width:none">
     <h1>دوراتي</h1>
-    <p class="my-who" id="myWho" hidden><span>داخل برقم <bdi dir="ltr" id="myPhone"></bdi></span><button class="btn line" id="myOut" type="button">خروج</button></p>
+    <button class="lg-link my-out" id="myOut" type="button" hidden>خروج</button>
   </section>
   <section class="my-list" id="myList"><p class="lead">لحظة...</p></section>
 
@@ -53,26 +52,24 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
     try { r = await fetch('/api/courses/mine', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (_) {}
     if (r && r.status === 401) return location.replace('../../login/index.html?next=' + encodeURIComponent('/courses/my/'));
     if (!j) { $('#myList').innerHTML = '<p class="lead">ما قدرنا نجيب دوراتك. حدّث الصفحة.</p>'; return Site.ready(); }
-    $('#myPhone').textContent = j.phone; $('#myWho').hidden = false;
+    $('#myOut').hidden = false;
     const now = Date.now(), end = (x) => new Date(x.start).getTime() + (x.minutes || 90) * 60000;
     const btn = (href, t, ic, cls) => `<a class="btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${t}<i data-ic="${ic}"></i></a>`;
     $('#myList').innerHTML = j.courses.length ? j.courses.map((c) => {
       const ss = c.sessions || [], next = ss.find((x) => end(x) > now);
       return `<article class="course">
         <div class="course-main shape" data-pocket="none"><div class="course-in on-dark">
-          <div class="course-tags">${c.example ? '<span class="course-ex">دورة مثال</span>' : ''}${c.where ? `<span>${esc(c.where)}</span>` : ''}</div>
+          ${c.example ? '<div class="course-tags"><span class="course-ex">دورة مثال</span></div>' : ''}
           <h2>${esc(c.title)}</h2>
           ${next ? `<div class="my-next"><div><small>الجلسة القادمة</small><b>${esc(next.title)}</b><span>${esc(Site.day(next.start))} · ${esc(Site.hour(next.start))}</span></div>
             ${next.live ? btn(next.live, 'ادخل البث', 'play', 'signal') : '<span class="soon-tag">الرابط ينزل قبل الجلسة</span>'}</div>` : '<div class="my-next"><div><small>خلصت الجلسات</small><b>تسجيلاتها تحت</b></div></div>'}
-          <svg class="course-art" viewBox="0 0 560 210" aria-hidden="true">${RamzOrganic.flowArt(560, 210)}</svg>
         </div></div>
         <div class="course-side"><h3><i data-ic="list"></i>الجلسات</h3>
           <ul class="my-sess">${ss.map((x, k) => { const past = end(x) <= now;
             return `<li class="${past ? 'past' : ''}"><span class="course-dates"><span class="n">${k + 1}</span></span><span class="t"><b>${esc(x.title)}</b><small>${esc(Site.day(x.start))} · ${esc(Site.hour(x.start))}</small></span>
-              <span class="a">${!past && x.live ? btn(x.live, 'ادخل البث', 'play', 'ink') : ''}${x.rec ? btn(x.rec, 'شاهد التسجيل', 'play', 'line') : past ? '<span class="wait">التسجيل ينزل قريب</span>' : ''}</span></li>`; }).join('')}</ul>
+              <span class="a">${!past && x.live ? btn(x.live, 'ادخل البث', 'play', 'ink') : ''}${x.rec ? btn(x.rec, 'شاهد التسجيل', 'play', 'line') : ''}</span></li>`; }).join('')}</ul>
         </div></article>`;
     }).join('') : `<div class="reg-done"><span class="gi wait"><i data-ic="book"></i></span><h1>ما عندك دورات للحين</h1><p>إذا سجّلت بدورة برقم ثاني، اطلع وادخل به.</p><a class="btn signal" href="../index.html">الدورات<i data-ic="arrow"></i></a></div>`;
-    document.querySelectorAll('.course-art').forEach((g, k) => { g.innerHTML = g.innerHTML.replace(/\b(fa[gow])\b/g, '$1' + k); });
     Site.icons($('#myList'));
     $('#myOut').addEventListener('click', async () => {
       try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}

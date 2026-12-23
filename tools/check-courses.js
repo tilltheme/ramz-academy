@@ -72,7 +72,7 @@ server.listen(0, async () => {
 
   // ---- register ----
   await m.click('.course-buy .btn'); await m.waitForSelector('#fReg', { state: 'visible' });
-  ok(/c=example-automation-basics/.test(m.url()) && /بياناتك/.test(await m.text('.cr-steps li.on')), 'register: the course, step 1 «بياناتك»');
+  ok(/c=example-automation-basics/.test(m.url()) && new RegExp(String(C0.price)).test(await m.text('#rSum .course-price')), 'register: the course and its price');
   ok(new RegExp(C0.title).test(await m.text('#rSum h2')), 'register: the course summary beside the form');
   await m.click('#fReg .su-btn');
   ok(/اسمك/.test(await m.text('#rNameErr')) && /05/.test(await m.text('#rPhoneErr')) && /بريدك/.test(await m.text('#rEmailErr')) && /توافق/.test(await m.text('#rOkErr')), 'register: empty → each field says what it needs');
@@ -86,7 +86,7 @@ server.listen(0, async () => {
   const st = await m.ctx.request.get(B + '/api/courses/status?e=' + e + '&t=' + t); ok((await st.json()).status === 'pending', 'before paying: pending');
   ok((await m.ctx.request.get(B + '/api/courses/status?e=' + e + '&t=wrong-token-123')).status() === 404, 'the status needs the registration\'s own token');
   await Promise.all([m.waitForURL(/\/courses\/done\//), m.click('#payNow')]); await ready(m); await m.waitForSelector('#dBox h1');
-  ok(/تم تسجيلك/.test(await m.text('#dBox h1')) && new RegExp(C0.title).test(await m.text('#dBox')) && /تم/.test(await m.text('.cr-steps li.on')), 'paid → «تم تسجيلك بالدورة», step 3');
+  ok(/تم تسجيلك/.test(await m.text('#dBox h1')) && new RegExp(C0.title).test(await m.text('#dBox')) , 'paid → «تم تسجيلك بالدورة»');
   ok(/تسجيل الدخول لمتابعة الدورة/.test(await m.text('#dBox .btn')), '«تسجيل الدخول لمتابعة الدورة»');
 
   // ---- sign in with the same number → «دوراتي» ----
@@ -94,7 +94,7 @@ server.listen(0, async () => {
   await m.fill('#lgPhone', '0501234567'); await m.click('#fPhone .su-btn'); await m.waitForSelector('#fCode:not([hidden])');
   await Promise.all([m.waitForURL((x) => new URL(x).pathname === '/courses/my/'), m.fill('#lgCode', lastCode())]); await ready(m);
   await m.waitForSelector('.course');
-  ok(new RegExp(C0.title).test(await m.text('.course h2')) && /050•••4567|•••/.test(await m.text('#myPhone')), '«دوراتي»: the course, and the number (masked)');
+  ok(new RegExp(C0.title).test(await m.text('.course h2')) && await m.isVisible('#myOut'), '«دوراتي»: the course, and «خروج»');
   ok(/الرابط ينزل قبل الجلسة/.test(await m.text('.my-next')) && await m.locator('.my-sess li').count() === C0.sessions.length, 'no links yet: «الرابط ينزل قبل الجلسة», every session listed');
   await m.goto(B + '/courses/?preview'); await ready(m); await m.waitForSelector('.top .hd-in:not([hidden])');
   ok(/دوراتي/.test(await m.text('.top .hd-in')), 'signed in: the header says «دوراتي»');

@@ -20,16 +20,14 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="تم تسجيلك في دورة من دورات أكاديمية رمـز.">
-<link rel="stylesheet" href="../../assets/site.css?v=ecf74cba96">
+<link rel="stylesheet" href="../../assets/site.css?v=0d777b4f99">
 </head>
 <body data-root="../../">
 <div class="wrap">
   <header id="hdr"></header>
   <main id="main">
 
-  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../index.html">أكاديمية رمـز</a><span>/</span><a href="../index.html">الدورات</a><span>/</span><b>التسجيل</b></nav>
   <!-- after paying: the payment page sends the person here (?e=<registration>&t=<its token>) -->
-  <ol class="cr-steps" aria-label="خطوات التسجيل"><li class="ok"><b>1</b>بياناتك</li><li class="ok"><b>2</b>الدفع</li><li class="on" aria-current="step"><b>3</b>تم</li></ol>
   <section class="reg-done" id="dBox" tabindex="-1"><p>لحظة...</p></section>
 
   </main>
@@ -54,8 +52,7 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
       box.innerHTML = `<span class="gi"><i data-ic="check"></i></span><h1>تم تسجيلك <span class="hl">بالدورة</span></h1>${j.course ? `<p>${esc(j.course)}</p>` : ''}
         <a class="btn signal" href="${login}">تسجيل الدخول لمتابعة الدورة<i data-ic="arrow"></i></a>`;
     } else if (j) {
-      document.querySelectorAll('.cr-steps li')[1].className = 'on'; document.querySelectorAll('.cr-steps li')[2].className = '';
-      box.innerHTML = `<span class="gi wait"><i data-ic="clock"></i></span><h1>بانتظار الدفع</h1>${j.course ? `<p>${esc(j.course)}</p>` : ''}<p>لما يكتمل الدفع، يتأكد تسجيلك.</p>
+      box.innerHTML = `<span class="gi wait"><i data-ic="clock"></i></span><h1>بانتظار الدفع</h1>${j.course ? `<p>${esc(j.course)}</p>` : ''}
         <a class="btn ink" href="../index.html">الدورات<i data-ic="arrow"></i></a>`;
     } else {
       box.innerHTML = `<span class="gi wait"><i data-ic="clock"></i></span><h1>ما لقينا هذا التسجيل</h1><a class="btn ink" href="../index.html">الدورات<i data-ic="arrow"></i></a>`;

@@ -20,16 +20,14 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="سجّل في دورة من دورات أكاديمية رمـز.">
-<link rel="stylesheet" href="../../assets/site.css?v=ecf74cba96">
+<link rel="stylesheet" href="../../assets/site.css?v=0d777b4f99">
 </head>
 <body data-root="../../">
 <div class="wrap">
   <header id="hdr"></header>
   <main id="main">
 
-  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../index.html">أكاديمية رمـز</a><span>/</span><a href="../index.html">الدورات</a><span>/</span><b>التسجيل</b></nav>
   <!-- register for a course: name, mobile, email → payment → «تم تسجيلك» (/courses/done/). The course comes from ?c=<slug> -->
-  <ol class="cr-steps" aria-label="خطوات التسجيل"><li class="on" aria-current="step"><b>1</b>بياناتك</li><li><b>2</b>الدفع</li><li><b>3</b>تم</li></ol>
   <section class="reg" id="reg" hidden>
     <div>
       <h1 class="lg-h" style="margin-bottom:22px">سجّل <span class="hl">بالدورة</span></h1>
@@ -77,15 +75,13 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
       return Site.ready();
     }
     const ss = c.sessions || [];
-    $('#rSum').innerHTML = `<div class="course-tags">${c.example ? '<span class="course-ex">دورة مثال</span>' : ''}${c.level ? `<span>${esc(c.level)}</span>` : ''}</div>
-      <h2>${esc(c.title)}</h2>
-      <ul><li>الجلسات<b>${ss.length}</b></li>${ss[0] ? `<li>أول جلسة<b>${esc(Site.day(ss[0].start))}</b></li><li>الوقت<b>${esc(Site.hour(ss[0].start))} بتوقيت الرياض</b></li>` : ''}${c.where ? `<li>المكان<b>${esc(c.where)}</b></li>` : ''}</ul>
+    $('#rSum').innerHTML = `${c.example ? '<div class="course-tags"><span class="course-ex">دورة مثال</span></div>' : ''}<h2>${esc(c.title)}</h2>
+      ${ss[0] ? `<ul><li>أول جلسة<b>${esc(Site.day(ss[0].start))} · ${esc(Site.hour(ss[0].start))}</b></li></ul>` : ''}
       <p class="course-price"><b>${esc(c.price)}</b> ${esc(cur)}</p>`;
     $('#reg').hidden = false; Site.icons($('#reg'));
     const err = (id, t) => { const p = $('#' + id); p.textContent = t || ''; const i = document.querySelector(`[aria-describedby="${id}"]`); if (i) i.setAttribute('aria-invalid', t ? 'true' : 'false'); };
     const norm = (v) => { let s = String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s\-().]/g, '');
       if (s.startsWith('00')) s = '+' + s.slice(2); const m = s.match(/^(?:\+?966|0)?(5\d{8})$/); return m ? '+966' + m[1] : ''; };
-    const steps = (n) => document.querySelectorAll('.cr-steps li').forEach((li, k) => { li.className = k < n ? 'ok' : k === n ? 'on' : ''; if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
     const login = `../../login/index.html?next=${encodeURIComponent('/courses/my/')}`;
     $('#fReg').addEventListener('submit', async (e) => {
       e.preventDefault(); ['rNameErr', 'rPhoneErr', 'rEmailErr', 'rOkErr'].forEach((k) => err(k));
@@ -101,9 +97,9 @@ const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':
       try { const r = await fetch('/api/courses/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ course: c.slug, name, phone, email, consent: true, website: $('#rWeb').value }) }); st = r.status; j = await r.json().catch(() => ({})); } catch (_) {}
       b.disabled = false; b.classList.remove('busy'); $('#rMsg').textContent = '';
-      if (j.ok && j.already) { steps(3); return done(`<span class="gi"><i data-ic="check"></i></span><h1>أنت مسجّل في هذي الدورة</h1><p>ادخل برقم جوالك وتلقاها في «دوراتي».</p><a class="btn signal" href="${login}">تسجيل الدخول لمتابعة الدورة<i data-ic="arrow"></i></a>`); }
-      if (j.ok && j.url) { steps(1); return location.assign(j.url); }
-      if (j.ok) { steps(1); return done(`<span class="gi wait"><i data-ic="clock"></i></span><h1>استلمنا طلبك</h1><p>الدفع الإلكتروني يتفعّل قريبًا. نتواصل معك على جوالك لإكمال التسجيل.</p><a class="btn ink" href="../index.html${preview ? '?preview' : ''}">الدورات<i data-ic="arrow"></i></a>`); }
+      if (j.ok && j.already) { return done(`<span class="gi"><i data-ic="check"></i></span><h1>أنت مسجّل في هذي الدورة</h1><p>ادخل برقم جوالك وتلقاها في «دوراتي».</p><a class="btn signal" href="${login}">تسجيل الدخول لمتابعة الدورة<i data-ic="arrow"></i></a>`); }
+      if (j.ok && j.url) return location.assign(j.url);
+      if (j.ok) { return done(`<span class="gi wait"><i data-ic="clock"></i></span><h1>استلمنا طلبك</h1><p>الدفع الإلكتروني يتفعّل قريبًا. نتواصل معك على جوالك لإكمال التسجيل.</p><a class="btn ink" href="../index.html${preview ? '?preview' : ''}">الدورات<i data-ic="arrow"></i></a>`); }
       const T = { name: ['rNameErr', 'اكتب اسمك.'], phone: ['rPhoneErr', 'رقم جوال سعودي يبدأ بـ 05.'], email: ['rEmailErr', 'اكتب بريدك الإلكتروني صحيح.'], consent: ['rOkErr', 'لازم توافق على سياسة الخصوصية.'] };
       if (T[j.error]) return err(...T[j.error]);
       $('#rMsg').textContent = j.error === 'full' ? 'اكتملت المقاعد في هذي الدورة.' : j.error === 'course' ? 'التسجيل في هذي الدورة مو متاح.' : j.error === 'too_many' ? 'جرّب بعد شوي.'

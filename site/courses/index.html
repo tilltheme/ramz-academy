@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك، ويوصلك خبرها أول ما تنزل.">
-<link rel="stylesheet" href="../assets/site.css?v=ecf74cba96">
+<link rel="stylesheet" href="../assets/site.css?v=0d777b4f99">
 </head>
 <body data-root="../">
 <div class="wrap">
@@ -28,13 +28,10 @@
 
   <nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">أكاديمية رمـز</a><span>/</span><b>الدورات التدريبية</b></nav>
   <section class="page-head">
-    <span class="kicker"><i class="dot"></i>الدورات التدريبية</span>
     <h1>الدورات <span class="hl">التدريبية</span></h1>
     <!-- no course open yet: «قريبًا» (as before); with courses (assets/courses.json, «live»), the list below and the login -->
     <div id="crSoon"><p class="lead">الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك تحت، ويوصلك خبرها أول ما تنزل.</p>
     <span class="soon-tag course-soon">قريبًا</span></div>
-    <div id="crHead" hidden><p class="lead">دورات عملية بجلسات مباشرة، وتسجيل كل جلسة يبقى لك ترجع له.</p>
-      <p class="cr-in" id="crIn"><span>مسجّل في دورة؟</span><a class="btn line" id="crInBtn" href="../login/index.html?next=%2Fcourses%2Fmy%2F">تسجيل الدخول<i data-ic="arrow"></i></a></p></div>
   </section>
   <section class="cr-list" id="crList" hidden></section>
   <section class="block" id="signup"><div id="signupBox"></div></section>
@@ -54,18 +51,14 @@
     const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (list.length) {
-      $('#crSoon').hidden = true; $('#crHead').hidden = false; $('#crList').hidden = false;
+      $('#crSoon').hidden = true; $('#crList').hidden = false;
       Site.loginBtn();
-      fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-        if (m && m.in) { $('#crIn span').textContent = 'أنت داخل.'; const b = $('#crInBtn'); b.href = 'my/index.html'; b.firstChild.textContent = 'دوراتي'; }
-      }).catch(() => {});
       $('#crList').innerHTML = list.map((c) => {
-        const ss = c.sessions || [], mins = ss[0] && ss[0].minutes;
+        const ss = c.sessions || [];
         return `<article class="course" id="${esc(c.slug)}">
           <div class="course-main shape" data-pocket="none"><div class="course-in on-dark">
-            <div class="course-tags">${c.example ? '<span class="course-ex">دورة مثال</span>' : ''}${c.level ? `<span>${esc(c.level)}</span>` : ''}${c.where ? `<span>${esc(c.where)}</span>` : ''}</div>
+            <div class="course-tags">${c.example ? '<span class="course-ex">دورة مثال</span>' : ''}${c.where ? `<span>${esc(c.where)}</span>` : ''}</div>
             <h2>${esc(c.title)}</h2>${c.lead ? `<p class="course-lead">${esc(c.lead)}</p>` : ''}
-            <ul class="course-facts"><li><i data-ic="play"></i>${ss.length} ${ss.length === 1 ? 'جلسة' : ss.length === 2 ? 'جلستين' : ss.length <= 10 ? 'جلسات' : 'جلسة'}</li>${mins ? `<li><i data-ic="clock"></i>${mins} دقيقة للجلسة</li>` : ''}${c.seats ? `<li><i data-ic="users"></i>${c.seats} مقعد</li>` : ''}</ul>
             <svg class="course-art" viewBox="0 0 560 210" aria-hidden="true">${RamzOrganic.flowArt(560, 210)}</svg>
             <div class="course-buy"><p class="course-price"><b>${esc(c.price)}</b> ${esc(cur)}</p>
               ${c.open ? `<a class="btn signal" href="register/index.html?c=${encodeURIComponent(c.slug)}${preview ? '&preview' : ''}">سجّل بالدورة<i data-ic="arrow"></i></a>` : '<span class="soon-tag">التسجيل مقفل</span>'}</div>
@@ -74,7 +67,7 @@
             <h3><i data-ic="list"></i>المحاور</h3>
             <ol class="course-topics">${(c.topics || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
             <h3><i data-ic="clock"></i>المواعيد</h3>
-            <ul class="course-dates">${ss.map((x, k) => `<li><span class="n">${k + 1}</span><span class="d"><b>${esc(Site.day(x.start))}</b><small>${esc(Site.hour(x.start))} بتوقيت الرياض</small></span></li>`).join('')}</ul>
+            <ul class="course-dates">${ss.map((x, k) => `<li><span class="n">${k + 1}</span><span class="d"><b>${esc(Site.day(x.start))}</b><small>${esc(Site.hour(x.start))}${x.minutes ? ` · ${x.minutes} دقيقة` : ''}</small></span></li>`).join('')}</ul>
           </div>
         </article>`;
       }).join('');
