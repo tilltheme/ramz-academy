@@ -21,7 +21,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="تقدّمك في مذكرات أكاديمية رمـز: وين وقفت، والمواضيع اللي خلّصتها، وتظليلاتك وملاحظاتك. محفوظ في متصفحك، بدون حساب.">
-<link rel="stylesheet" href="../assets/site.css?v=6e6dfbd7b3">
+<link rel="stylesheet" href="../assets/site.css?v=e674e429e7">
 </head>
 <body data-root="../">
 <div class="wrap">
@@ -80,6 +80,7 @@
         <p>ما نحفظ تقدّمك عندنا. لو مسحت بيانات المتصفح أو قرأت من جهاز ثاني، ما راح تلقاه هنا إلا إذا نقلته بالرابط. التفاصيل في <a href="../privacy/index.html">سياسة الخصوصية</a>.</p>
         <p class="pg-small" id="pgSigned"></p>
         <div class="pg-btns"><button class="btn line" type="button" id="pgClear"><span>امسح تقدّمي من هذا الجهاز</span><i data-ic="stop"></i></button></div>
+        <div class="pg-acct" id="pgAcct" hidden></div>
       </div>
     </div>
   </section>
@@ -251,8 +252,25 @@
     render(); say('مسحنا تقدّمك من هذا الجهاز.');
   });
 
+  // the reader's account (readers' login): who is signed in here, sign out, delete the account
+  const acct = async () => {
+    let me = null; try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); if (r.ok) me = await r.json(); } catch (_) {}
+    const box = $('#pgAcct'); if (!me || (!me.in && !me.ready)) { box.hidden = true; return; }
+    const ph = String(me.phone || '').replace(/^\+966/, '0');
+    box.innerHTML = me.in ? `<p>داخل برقم <bdi dir="ltr">${esc(ph)}</bdi> على هذا الجهاز.</p><button class="btn line" type="button" data-a="logout">خروج</button><button class="btn line" type="button" data-a="delete">احذف حسابي</button>`
+      : `<p>ما دخلت على هذا الجهاز.</p><a class="btn ink" href="${R}login/index.html?next=${encodeURIComponent('/progress/')}">ادخل برقم جوالك<i data-ic="arrow"></i></a>`;
+    box.hidden = false; icons(box);
+  };
+  $('#pgAcct').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    if (b.dataset.a === 'delete' && !confirm('نحذف حسابك: رقم جوالك ودخولك من كل الأجهزة. تقدّمك في هذا الجهاز يبقى. متأكد؟')) return;
+    try { await fetch('/api/auth/' + b.dataset.a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
+    say(b.dataset.a === 'delete' ? 'حذفنا حسابك.' : 'طلعت من حسابك على هذا الجهاز.'); acct();
+  });
+
   await takeMove();
   render();
+  acct();
   Site.ready();
   // the link opened while «تقدّمي» is already open in this tab: only the #… changes, so take it from here
   addEventListener('hashchange', async () => { if (/(?:^#|&)move=/.test(location.hash)) { await takeMove(); render(); scrollTo(0, 0); } });

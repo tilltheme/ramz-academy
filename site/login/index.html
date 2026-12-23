@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدخول — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="الدخول — أكاديمية رمـز">
+<meta property="og:description" content="ادخل برقم جوالك لقراءة مذكرات أكاديمية رمـز: رمز من 6 أرقام برسالة نصية، بدون كلمة سر.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/login/">
+<link rel="canonical" href="https://academy.ramz.net.sa/login/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="ادخل برقم جوالك لقراءة مذكرات أكاديمية رمـز: رمز من 6 أرقام برسالة نصية، بدون كلمة سر.">
+<link rel="stylesheet" href="../assets/site.css?v=e674e429e7">
+</head>
+<!-- Readers' login: a Saudi mobile number, a 6-digit code by SMS (deploy/subscribe/app.py, /api/auth/*), then back to the
+     page they wanted (?next=…). Nothing here is kept in the browser but the cookie the receiver sets. -->
+<body data-root="../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+
+  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">أكاديمية رمـز</a><span>/</span><b>الدخول</b></nav>
+  <section class="su-page">
+    <div class="shape signup login" data-pocket="tr">
+      <div class="su-grid">
+        <div class="pocket su-pocket">
+          <span class="kicker"><i class="dot"></i>الدخول</span>
+          <h1 class="h2">ادخل برقم <span class="hl">جوالك</span></h1>
+          <p class="lead" id="lgLead">نرسل لك رمز من 6 أرقام برسالة نصية، وتدخل بدون كلمة سر. وتبقى داخل 30 يوم على هذا الجهاز.</p>
+        </div>
+        <div class="su-side on-dark">
+          <!-- 1: the number -->
+          <form class="su-form" id="fPhone" novalidate>
+            <div class="su-field"><label for="lgPhone">رقم الجوال <small>سعودي يبدأ بـ 05</small></label>
+              <input id="lgPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr" maxlength="20" aria-describedby="lgPhoneErr"><p class="su-err" id="lgPhoneErr" role="alert"></p></div>
+            <button class="btn signal su-btn" type="submit">أرسل الرمز<i data-ic="arrow"></i></button>
+            <p class="lg-note">بالدخول توافق على <a href="../privacy/index.html">سياسة الخصوصية</a>.</p>
+          </form>
+          <!-- 2: the code -->
+          <form class="su-form" id="fCode" novalidate hidden>
+            <p class="lg-sent">أرسلنا رمز من 6 أرقام إلى <bdi dir="ltr" id="lgTo"></bdi> <button type="button" class="lg-link" id="lgChange">غيّر الرقم</button></p>
+            <div class="su-field"><label for="lgCode">الرمز</label>
+              <input id="lgCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" placeholder="••••••" dir="ltr" maxlength="6" aria-describedby="lgCodeErr"><p class="su-err" id="lgCodeErr" role="alert"></p></div>
+            <button class="btn signal su-btn" type="submit">ادخل<i data-ic="arrow"></i></button>
+            <p class="lg-note"><button type="button" class="lg-link" id="lgResend" disabled>أرسل الرمز مرة ثانية</button> <span id="lgWait"></span></p>
+          </form>
+          <!-- signed in already, or the login is not switched on -->
+          <div class="su-done" id="lgDone" hidden tabindex="-1"><span class="gi"><i data-ic="check"></i></span><b id="lgDoneT"></b><p id="lgDoneP"></p>
+            <div class="lg-acts" id="lgActs"></div></div>
+          <p class="su-msg" id="lgMsg" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="su-trust on-dark"><span><i data-ic="shield"></i>بدون كلمة سر</span><span><i data-ic="clock"></i>تبقى داخل 30 يوم على هذا الجهاز</span><span><i data-ic="stop"></i>تحذف حسابك متى ما تبي</span></div>
+    </div>
+  </section>
+  <noscript><p class="lg-noscript">الدخول يحتاج JavaScript. فعّله في متصفحك وارجع لهذي الصفحة.</p></noscript>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../assets/organic.js?v=ed30a86558"></script>
+<script src="../assets/catalog.js?v=b31f884bd9"></script>
+<script src="../assets/resume.js?v=8cfd962967"></script>
+<script src="../assets/site.js?v=53e5f76921"></script>
+<script>
+(async function () {
+  Site.header(document.getElementById('hdr'), 'login');
+  Site.footer(document.getElementById('ftr'));
+  const $ = (s) => document.querySelector(s);
+  // where to go after: a path on this site only (never another site), plus the #part the reader was going to (e.g. #practice)
+  const safe = (n) => (typeof n === 'string' && /^\/(?!\/)[^\\\s]*$/.test(n) ? n : '');
+  const next = (safe(new URLSearchParams(location.search).get('next')) || '/memos/') + (/^#[\w-]{1,40}$/.test(location.hash) ? location.hash : '');
+  const go = () => location.replace(next);
+  const fPhone = $('#fPhone'), fCode = $('#fCode'), inPhone = $('#lgPhone'), inCode = $('#lgCode'), msg = $('#lgMsg');
+  const err = (id, t) => { const p = $('#' + id); p.textContent = t || ''; const i = document.querySelector(`[aria-describedby="${id}"]`); if (i) i.setAttribute('aria-invalid', t ? 'true' : 'false'); };
+  const busy = (f, on) => { const b = f.querySelector('.su-btn'); b.disabled = on; b.classList.toggle('busy', on); };
+  // 05XXXXXXXX in any common form, Arabic digits too → +9665XXXXXXXX (the receiver checks again)
+  const norm = (v) => { let s = String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s\-().]/g, '');
+    if (s.startsWith('00')) s = '+' + s.slice(2); const m = s.match(/^(?:\+?966|0)?(5\d{8})$/); return m ? '+966' + m[1] : ''; };
+  const show05 = (p) => '0' + p.slice(4);
+  const done = (title, text, acts) => { fPhone.hidden = true; fCode.hidden = true; $('#lgDoneT').textContent = title; $('#lgDoneP').textContent = text;
+    $('#lgActs').innerHTML = acts; Site.icons($('#lgDone')); $('#lgDone').hidden = false; $('#lgDone').focus(); };
+  const post = async (path, body) => { try { const r = await fetch('/api/auth/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); return { status: r.status, ...j }; } catch (_) { return { status: 0 }; } };
+
+  // signed in already? the login switched on?
+  let me = null;
+  try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); if (r.ok) me = await r.json(); } catch (_) {}
+  if (me && me.in) {
+    if (new URLSearchParams(location.search).get('next')) return go();
+    done('أنت داخل', `برقم ${me.phone}.`, `<a class="btn signal" href="${next}">كمّل<i data-ic="arrow"></i></a><a class="btn line-d" href="../progress/index.html">تقدّمي</a>`);
+  } else if (!me || !me.ready) {
+    done('الدخول مو مفعّل للحين', 'المذكرات مفتوحة للجميع، تقدر تقرأ بدون دخول.', `<a class="btn signal" href="../memos/index.html">المذكرات<i data-ic="arrow"></i></a>`);
+  } else inPhone.focus();
+
+  // 1: send the code
+  let phone = '', timer = null;
+  const wait = (s) => { clearInterval(timer); const b = $('#lgResend'), w = $('#lgWait'); let left = s; b.disabled = true;
+    const tick = () => { if (left <= 0) { clearInterval(timer); b.disabled = false; w.textContent = ''; return; } w.textContent = `بعد ${left} ثانية`; left--; };
+    tick(); timer = setInterval(tick, 1000); };
+  const toCode = (s) => { fPhone.hidden = true; fCode.hidden = false; $('#lgTo').textContent = show05(phone); inCode.value = ''; err('lgCodeErr'); inCode.focus(); wait(s); webOtp(); };
+  const send = async () => {
+    msg.textContent = 'لحظة...';
+    const j = await post('start', { phone });
+    msg.textContent = '';
+    if (j.ok) return toCode(j.wait || 60);
+    if (j.error === 'wait') return toCode(j.wait || 60);
+    const T = { phone: 'اكتب رقم جوال سعودي يبدأ بـ 05، مثل 0501234567.', limit: 'طلبت رموز كثيرة. جرّب بعد شوي.', busy: 'الدخول متوقف مؤقتًا. جرّب بعد شوي.',
+      off: 'الدخول مو مفعّل للحين.', send: 'ما قدرنا نرسل الرسالة الحين. جرّب بعد دقائق.' };
+    const t = T[j.error] || (j.status === 0 ? 'تأكد من اتصالك بالإنترنت وجرّب مرة ثانية.' : 'صار خطأ. جرّب مرة ثانية.');
+    if (!fCode.hidden) err('lgCodeErr', t); else err('lgPhoneErr', t);
+  };
+  fPhone.addEventListener('submit', async (e) => {
+    e.preventDefault(); err('lgPhoneErr');
+    phone = norm(inPhone.value);
+    if (!phone) { err('lgPhoneErr', 'اكتب رقم جوال سعودي يبدأ بـ 05، مثل 0501234567.'); inPhone.focus(); return; }
+    busy(fPhone, true); await send(); busy(fPhone, false);
+  });
+  $('#lgResend').addEventListener('click', send);
+  $('#lgChange').addEventListener('click', () => { clearInterval(timer); fCode.hidden = true; fPhone.hidden = false; inPhone.focus(); });
+
+  // 2: check the code
+  const verify = async () => {
+    const code = inCode.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+    if (code.length !== 6) { err('lgCodeErr', 'الرمز 6 أرقام.'); inCode.focus(); return; }
+    busy(fCode, true); msg.textContent = 'لحظة...';
+    const j = await post('verify', { phone, code });
+    busy(fCode, false); msg.textContent = '';
+    if (j.ok) { msg.textContent = 'تم! نوديك الحين...'; return go(); }
+    const T = { code: j.left ? `الرمز غير صحيح. باقي لك ${j.left === 1 ? 'محاولة وحدة' : j.left === 2 ? 'محاولتين' : j.left + ' محاولات'}.` : 'الرمز غير صحيح. اطلب رمز جديد.',
+      expired: 'انتهى هذا الرمز (أو كثرت المحاولات). اطلب رمز جديد.', locked: 'محاولات كثيرة. جرّب بعد ربع ساعة.' };
+    err('lgCodeErr', T[j.error] || (j.status === 0 ? 'تأكد من اتصالك بالإنترنت وجرّب مرة ثانية.' : 'صار خطأ. جرّب مرة ثانية.'));
+    inCode.select();
+  };
+  fCode.addEventListener('submit', (e) => { e.preventDefault(); verify(); });
+  inCode.addEventListener('input', () => { if (inCode.value.replace(/\D/g, '').length === 6) verify(); });
+  // Android: the code fills in by itself from the SMS (its last line is «@academy.ramz.net.sa #123456»)
+  let ac = null;
+  const webOtp = () => { if (!('OTPCredential' in window)) return; if (ac) ac.abort(); ac = new AbortController();
+    navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ac.signal }).then((o) => { if (o && o.code) { inCode.value = o.code; verify(); } }).catch(() => {}); };
+  Site.ready();
+})();
+</script>
+</body>
+</html>

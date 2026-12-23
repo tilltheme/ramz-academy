@@ -11,6 +11,7 @@ A tiny receiver for the site's signup form, plus the team's admin page. Python s
   python3 app.py owner-link  --db ... --name mahdi     # a one-time link for an owner (new, or a forgotten password)
   python3 app.py users       --db ...                  # who can sign in to the admin page
   python3 app.py remove-user --db ... --name NAME      # take someone's access away (owners too; not the last owner)
+  python3 app.py login       --db ... [--on|--off] [--sender NAME] [--test 05XXXXXXXX --sms-key-file F]   # readers' login
 
 Admin page (/admin/, /api/admin/*): Caddy adds a long random token header; this app answers admin requests only with that
 token (from systemd's credential «admin-token» or --admin-token-file), so the page exists only through the site. No token
@@ -30,10 +31,18 @@ PDF and draws its pages (pdf.js, vendor/); this app only relays each request to 
 back; writers see their own. Members (the signup list) don't see it. Raw HTTP to the Messages API (urllib): this service is
 standard library only, by design, on a server it shares with Ramz.
 
+Readers' login («دخول», 23 Dec 2026): a reader types their Saudi mobile number, gets a 6-digit code by SMS (Taqnyat,
+https://api.taqnyat.sa/v1/messages, Bearer key kept on the server: systemd credential «sms-key» or --sms-key-file) and is
+signed in for 30 days (an HttpOnly cookie; the database keeps only a hash of it). Caddy asks /api/auth/check before every
+page of a memo's parts (forward_auth): signed in, or the lock off → the page; otherwise → /login/?next=… The lock is a
+setting owners switch on the admin page («الدخول»), off until then. Kept per reader: the number, when they joined and last
+signed in. Codes: 5 minutes, 5 tries, one a minute per number, a few an hour and a day per number, a daily cap for the
+whole site (the SMS balance). Wrong codes and addresses are counted in memory only.
+
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
-import argparse, csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, sys, threading, time, unicodedata, urllib.error, urllib.request
+import argparse, csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -50,7 +59,7 @@ MAX_OWNERS = 2             # the owner and the partner
 PBKDF2_ROUNDS = 600_000
 SESSION_DAYS = 7
 LINK_HOURS = 24
-FAILS = {'ip': (10, 900), 'name': (20, 900), 'code': (10, 900)}   # wrong tries allowed per 15 minutes
+FAILS = {'ip': (10, 900), 'name': (20, 900), 'code': (10, 900), 'otp': (15, 900)}   # wrong tries allowed per 15 minutes
 USER_RE = re.compile(r'[a-z0-9._-]{3,32}')
 CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'                     # no 0/O, 1/I/L: easy to read and type
 SERVER = 'الخادم'                                               # who did it, when it was done on the server
@@ -66,6 +75,23 @@ ASK_RATE = (120, 3600)                                          # Claude calls p
 ASK_AT_ONCE = threading.Semaphore(4)                            # at most 4 calls in flight (~1.5 MB each): the service has little memory
 STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 'vendor/pdf.worker.min.js'}
 STATUSES = ('needs_work', 'ai_ok', 'approved', 'returned')
+
+# readers' login: a code by SMS
+READER_DAYS = 30
+OTP_MINUTES = 5
+OTP_TRIES = 5
+OTP_GAP = 60                                   # seconds between two codes to one number
+OTP_PHONE = ((3, 900), (8, 86400))             # codes per number: 3 in 15 minutes, 8 in a day
+OTP_IP = (12, 3600)                            # codes asked from one address in an hour (memory only)
+OTP_DAY = 300                                  # codes the whole site sends in a day (the SMS balance); a setting can change it
+SMS_URL = os.environ.get('ACADEMY_SMS_URL', 'https://api.taqnyat.sa/v1/messages')
+# the last line lets Android fill the code in by itself (WebOTP); iPhone reads the code from the text
+OTP_TEXT = 'رمز دخولك لأكاديمية رمـز: {code}\nصالح {m} دقائق. لا تعطيه لأحد.\n\n@academy.ramz.net.sa #{code}'
+SMS_ERRORS = {2: 'الرصيد صفر', 3: 'الرصيد ما يكفي', 6: 'خدمة الرسائل ما ترد، جرّب بعدين', 13: 'اسم المرسل غير صحيح (حساس لحالة الأحرف)',
+              14: 'اسم المرسل غير مفعّل', 15: 'رقم الجوال غير صحيح', 16: 'اسم المرسل ناقص', 17: 'نص الرسالة ناقص', 18: 'الإرسال موقوف من الدعم',
+              24: 'اسم المرسل منتهي', 101: 'الإرسال بالـAPI مقفل في حساب تقنيات', 102: 'عنوان الخادم مو مسموح في حساب تقنيات',
+              103: 'الدولة مو مسموحة في حساب تقنيات', 104: 'تقنيات ترفض الإرسال عبر وسيط'}
+LOCKED_PATH = re.compile(r'/memos/[a-z0-9-]+/part-\d+(/.*)?')
 
 ARABIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
 
@@ -159,6 +185,12 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS links (code_hash TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
         kind TEXT NOT NULL CHECK (kind IN ('invite','reset')), created_at TEXT NOT NULL, created_by TEXT, expires_at TEXT NOT NULL)''')
     con.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)')
+    # readers' login: who signed in (the number only), the code waiting for each number (hashed), and open sessions (hashed)
+    con.execute('CREATE TABLE IF NOT EXISTS readers (phone TEXT PRIMARY KEY, created_at TEXT NOT NULL, last_at TEXT NOT NULL)')
+    con.execute('''CREATE TABLE IF NOT EXISTS reader_codes (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, sent_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0)''')
+    con.execute('CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, phone TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)')
+    con.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
     con.commit()
     return con
 
@@ -257,6 +289,72 @@ def load_api_key(path=None):
     return None
 
 
+def load_sms_key(path=None):
+    for p in filter(None, [path, os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'sms-key') if os.environ.get('CREDENTIALS_DIRECTORY') else None]):
+        try:
+            k = open(p, encoding='utf-8').read().strip()
+            if re.fullmatch(r'[A-Za-z0-9._~+/=-]{16,200}', k):
+                return k
+        except OSError:
+            pass
+    return None
+
+
+def setting(con, key, default=''):
+    r = con.execute('SELECT value FROM settings WHERE key=?', (key,)).fetchone()
+    return r[0] if r else default
+
+
+def set_setting(con, key, value):
+    con.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, str(value)))
+    con.commit()
+
+
+def sms_today(con):
+    day, _, n = setting(con, 'sms_day').partition(':')
+    return int(n) if day == datetime.now(timezone.utc).strftime('%Y-%m-%d') and n.isdigit() else 0
+
+
+def sms_count(con):
+    set_setting(con, 'sms_day', datetime.now(timezone.utc).strftime('%Y-%m-%d') + ':' + str(sms_today(con) + 1))
+
+
+def norm_sender(raw):
+    s = (raw or '').strip() if isinstance(raw, str) else ''
+    return s if re.fullmatch(r'[A-Za-z0-9 ._&-]{2,11}', s) else None
+
+
+def send_sms(key, sender, phone, text):
+    """→ (True, '') or (False, why). Taqnyat: POST /v1/messages, Bearer key, numbers without + or 00.
+    Tests set ACADEMY_SMS_OUTBOX: the message is written there instead (one JSON line), nothing is sent."""
+    outbox = os.environ.get('ACADEMY_SMS_OUTBOX')
+    if outbox:
+        with open(outbox, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'to': phone, 'sender': sender, 'text': text}, ensure_ascii=False) + '\n')
+        return True, ''
+    data = json.dumps({'recipients': [phone.lstrip('+')], 'body': text, 'sender': sender}, ensure_ascii=False).encode('utf-8')
+    req = urllib.request.Request(SMS_URL, data=data, method='POST', headers={
+        'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json; charset=UTF-8', 'Accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.loads(r.read() or b'{}')
+        if str(j.get('statusCode', 201)) in ('200', '201') and re.search(r'\d', str(j.get('accepted', '1'))):
+            return True, ''
+        return False, 'تقنيات ما قبلت الرقم'
+    except urllib.error.HTTPError as e:
+        try:
+            j = json.loads(e.read() or b'{}')
+        except Exception:
+            j = {}
+        if e.code == 401:
+            return False, 'مفتاح تقنيات غير صحيح'
+        codes = [int(v) for k, v in j.items() if k.lower() in ('code', 'errorcode', 'error_code', 'statuscode') and str(v).isdigit() and int(v) < 200]
+        why = next((SMS_ERRORS[c] for c in codes if c in SMS_ERRORS), '')
+        return False, why or f'تقنيات ردّت {e.code}: ' + str(j.get('message') or '')[:120]
+    except Exception:
+        return False, 'ما قدرنا نوصل لتقنيات'
+
+
 class AskError(Exception):
     pass
 
@@ -350,8 +448,9 @@ class Fails:
             self.d.setdefault((kind, key), []).append(time.monotonic())
 
 
-def make_handler(db_path, token, api_key_file=None):
+def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
+    otp_ip, otp_phone = Limiter(OTP_IP), [Limiter(r) for r in OTP_PHONE]
     jobs, jobs_lock = {}, threading.Lock()
     dummy = hash_pw(secrets.token_hex(8))          # a wrong name costs the same time as a wrong password
 
@@ -419,6 +518,144 @@ def make_handler(db_path, token, api_key_file=None):
             con.commit()
             return self.cookie(t, SESSION_DAYS * 86400)
 
+        # ---- readers: their own cookie (Lax, so a link from WhatsApp opens the page signed in), 30 days ----
+        def reader_cookie_name(self):
+            return '__Host-academy-reader' if self.https() else 'academy-reader'
+
+        def reader_cookie(self, value, age):
+            return ('Set-Cookie', f'{self.reader_cookie_name()}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}' + ('; Secure' if self.https() else ''))
+
+        def reader_token(self):
+            try:
+                c = SimpleCookie(self.headers.get('Cookie', ''))
+            except CookieError:
+                return None
+            m = c.get(self.reader_cookie_name())
+            return m.value if m and re.fullmatch(r'[A-Za-z0-9_-]{30,80}', m.value) else None
+
+        def reader(self, con):
+            t = self.reader_token()
+            if not t:
+                return None
+            r = con.execute('SELECT phone FROM reader_sessions WHERE token_hash=? AND expires_at > ?', (sha(t), now_s())).fetchone()
+            return r[0] if r else None
+
+        def auth_get(self, path):
+            con = db_open(db_path)
+            try:
+                gate = setting(con, 'login_gate') == 'on'
+                if path == '/api/auth/check':                         # Caddy, before each page of a memo's parts
+                    if not gate or self.reader(con):
+                        return self.send(204, b'', 'text/plain')
+                    uri = self.headers.get('X-Forwarded-Uri') or '/'
+                    nxt = uri if uri.startswith('/') and not uri.startswith('//') else '/'
+                    loc = '/login/?next=' + urllib.parse.quote(nxt, safe='/')
+                    return self.send(302, b'', 'text/plain', [('Location', loc)])
+                phone = self.reader(con)
+                return self.reply(200, {'ok': True, 'in': bool(phone), 'phone': mask(phone) if phone else '', 'gate': gate,
+                                        'ready': bool(load_sms_key(sms_key_file) and setting(con, 'sms_sender'))})
+            finally:
+                con.close()
+
+        def auth_post(self, act):
+            if not self.origin_ok(required=True):
+                return self.reply(403, {'ok': False, 'error': 'bad_request'})
+            body = self.body_json()
+            if body is None:
+                return self.reply(400, {'ok': False, 'error': 'bad_request'})
+            ip = self.ip()
+            if act == 'start':
+                phone = norm_phone(body.get('phone'))
+                if not phone or not phone.startswith('+9665'):
+                    return self.reply(400, {'ok': False, 'error': 'phone'})
+                key = load_sms_key(sms_key_file)
+                with lock:
+                    con = db_open(db_path)
+                    try:
+                        sender = setting(con, 'sms_sender')
+                        if not key or not sender:
+                            return self.reply(503, {'ok': False, 'error': 'off'})
+                        r = con.execute('SELECT sent_at FROM reader_codes WHERE phone=?', (phone,)).fetchone()
+                        if r:
+                            left = OTP_GAP - int((datetime.now(timezone.utc) - datetime.strptime(r[0], '%Y-%m-%d %H:%M:%S').replace(tzinfo=timezone.utc)).total_seconds())
+                            if left > 0:
+                                return self.reply(429, {'ok': False, 'error': 'wait', 'wait': left})
+                        if not otp_ip.allow(ip) or not all(l.allow(phone) for l in otp_phone):
+                            return self.reply(429, {'ok': False, 'error': 'limit'})
+                        if sms_today(con) >= int(setting(con, 'sms_day_cap', str(OTP_DAY)) or OTP_DAY):
+                            return self.reply(503, {'ok': False, 'error': 'busy'})
+                        code = f'{secrets.randbelow(10 ** 6):06d}'
+                        salt = secrets.token_hex(8)
+                        con.execute('INSERT INTO reader_codes VALUES (?,?,?,?,0) ON CONFLICT(phone) DO UPDATE SET code_hash=excluded.code_hash, '
+                                    'sent_at=excluded.sent_at, expires_at=excluded.expires_at, tries=0',
+                                    (phone, salt + '$' + sha(salt + phone + code), now_s(), now_s(timedelta(minutes=OTP_MINUTES))))
+                        sms_count(con)
+                    finally:
+                        con.close()
+                ok, why = send_sms(key, sender, phone, OTP_TEXT.format(code=code, m=OTP_MINUTES))
+                if not ok:
+                    with lock:
+                        con = db_open(db_path)
+                        try:
+                            set_setting(con, 'sms_last_error', now_s() + ' ' + why)
+                            con.execute('DELETE FROM reader_codes WHERE phone=?', (phone,))
+                            con.commit()
+                        finally:
+                            con.close()
+                    print('sms failed:', why, flush=True)        # journal: no number, no code
+                    return self.reply(502, {'ok': False, 'error': 'send'})
+                return self.reply(200, {'ok': True, 'wait': OTP_GAP, 'minutes': OTP_MINUTES})
+            if act == 'verify':
+                phone = norm_phone(body.get('phone'))
+                code = re.sub(r'\D', '', str(body.get('code') or '').translate(ARABIC_DIGITS))
+                if not phone or len(code) != 6:
+                    return self.reply(400, {'ok': False, 'error': 'code'})
+                if fails.blocked('otp', ip) or fails.blocked('otp', phone):
+                    return self.reply(429, {'ok': False, 'error': 'locked'})
+                with lock:
+                    con = db_open(db_path)
+                    try:
+                        r = con.execute('SELECT code_hash, expires_at, tries FROM reader_codes WHERE phone=?', (phone,)).fetchone()
+                        if not r or r[1] < now_s() or r[2] >= OTP_TRIES:
+                            if r:
+                                con.execute('DELETE FROM reader_codes WHERE phone=?', (phone,))
+                                con.commit()
+                            return self.reply(400, {'ok': False, 'error': 'expired'})
+                        salt, h = r[0].split('$', 1)
+                        if not hmac.compare_digest(sha(salt + phone + code), h):
+                            fails.add('otp', ip)
+                            fails.add('otp', phone)
+                            con.execute('UPDATE reader_codes SET tries=tries+1 WHERE phone=?', (phone,))
+                            con.commit()
+                            return self.reply(400, {'ok': False, 'error': 'code', 'left': max(0, OTP_TRIES - r[2] - 1)})
+                        con.execute('DELETE FROM reader_codes WHERE phone=?', (phone,))
+                        con.execute('INSERT INTO readers VALUES (?,?,?) ON CONFLICT(phone) DO UPDATE SET last_at=excluded.last_at', (phone, now_s(), now_s()))
+                        t = secrets.token_urlsafe(32)
+                        con.execute('INSERT INTO reader_sessions VALUES (?,?,?,?)', (sha(t), phone, now_s(), now_s(timedelta(days=READER_DAYS))))
+                        con.execute('DELETE FROM reader_sessions WHERE expires_at < ?', (now_s(),))
+                        con.commit()
+                    finally:
+                        con.close()
+                return self.reply(200, {'ok': True}, [self.reader_cookie(t, READER_DAYS * 86400)])
+            if act in ('logout', 'delete'):
+                with lock:
+                    con = db_open(db_path)
+                    try:
+                        phone = self.reader(con)
+                        if act == 'delete' and phone:                 # «احذف حسابي»: the number and every session, gone
+                            con.execute('DELETE FROM readers WHERE phone=?', (phone,))
+                            con.execute('DELETE FROM reader_sessions WHERE phone=?', (phone,))
+                            con.execute('DELETE FROM reader_codes WHERE phone=?', (phone,))
+                        else:
+                            t = self.reader_token()
+                            if t:
+                                con.execute('DELETE FROM reader_sessions WHERE token_hash=?', (sha(t),))
+                        con.commit()
+                    finally:
+                        con.close()
+                return self.reply(200, {'ok': True}, [self.reader_cookie('', 0)])
+            return self.reply(404, {'ok': False})
+
         def body_json(self, limit=MAX_BODY):
             if not self.headers.get('Content-Type', '').startswith('application/json'):
                 return None
@@ -435,7 +672,9 @@ def make_handler(db_path, token, api_key_file=None):
             path = self.path.split('?')[0]
             if path == '/api/health':
                 return self.reply(200, {'ok': True})
-            gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me',
+            if path in ('/api/auth/me', '/api/auth/check'):
+                return self.auth_get(path)
+            gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
@@ -489,6 +728,14 @@ def make_handler(db_path, token, api_key_file=None):
                     total, week, per = stats(con)
                     recent = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 15')]
                     return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con), 'log': recent})
+                if path == '/api/admin/login':                         # readers' login: the lock, the SMS, the numbers
+                    if me['role'] != 'owner':
+                        return self.reply(403, {'ok': False})
+                    return self.reply(200, {'ok': True, 'gate': setting(con, 'login_gate') == 'on', 'sender': setting(con, 'sms_sender'),
+                                            'key': bool(load_sms_key(sms_key_file)), 'today': sms_today(con),
+                                            'cap': int(setting(con, 'sms_day_cap', str(OTP_DAY)) or OTP_DAY), 'error': setting(con, 'sms_last_error'),
+                                            'readers': con.execute('SELECT COUNT(*) FROM readers').fetchone()[0],
+                                            'week': con.execute("SELECT COUNT(*) FROM readers WHERE created_at > datetime('now','-7 days')").fetchone()[0]})
                 if path == '/api/admin/team':
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
@@ -503,6 +750,8 @@ def make_handler(db_path, token, api_key_file=None):
 
         def do_POST(self):
             path = self.path.split('?')[0]
+            if path.startswith('/api/auth/'):
+                return self.auth_post(path[len('/api/auth/'):])
             if path.startswith('/api/admin/'):
                 if not self.admin_ok():
                     return self.reply(404, {'ok': False})
@@ -763,6 +1012,44 @@ def make_handler(db_path, token, api_key_file=None):
             # ---- owners only ----
             if me['role'] != 'owner':
                 return self.reply(403, {'ok': False, 'error': 'owner'})
+            # ---- readers' login (owners): the lock, the sender name, the daily cap, a test message ----
+            if act == 'login/gate':
+                on = body.get('on') is True
+                if on and not (load_sms_key(sms_key_file) and setting(con, 'sms_sender')):
+                    return self.reply(400, {'ok': False, 'error': 'not_ready'})       # never lock the memos while no code can be sent
+                set_setting(con, 'login_gate', 'on' if on else 'off')
+                log(con, me['name'], 'login-gate', 'on' if on else 'off')
+                return self.reply(200, {'ok': True})
+            if act == 'login/sender':
+                sender = norm_sender(body.get('sender'))
+                if not sender:
+                    return self.reply(400, {'ok': False, 'error': 'sender'})
+                set_setting(con, 'sms_sender', sender)
+                log(con, me['name'], 'login-sender', sender)
+                return self.reply(200, {'ok': True})
+            if act == 'login/cap':
+                try:
+                    cap = int(body.get('cap'))
+                except (TypeError, ValueError):
+                    cap = 0
+                if not 10 <= cap <= 5000:
+                    return self.reply(400, {'ok': False, 'error': 'cap'})
+                set_setting(con, 'sms_day_cap', cap)
+                log(con, me['name'], 'login-cap', str(cap))
+                return self.reply(200, {'ok': True})
+            if act == 'login/test':
+                phone, key, sender = norm_phone(body.get('phone')), load_sms_key(sms_key_file), setting(con, 'sms_sender')
+                if not phone or not phone.startswith('+9665'):
+                    return self.reply(400, {'ok': False, 'error': 'phone'})
+                if not key or not sender:
+                    return self.reply(400, {'ok': False, 'error': 'not_ready'})
+                ok, why = send_sms(key, sender, phone, 'رسالة تجربة من أكاديمية رمـز: الربط مع تقنيات شغّال.')
+                if ok:
+                    sms_count(con)
+                else:
+                    set_setting(con, 'sms_last_error', now_s() + ' ' + why)
+                log(con, me['name'], 'login-test', 'ok' if ok else why)
+                return self.reply(200 if ok else 502, {'ok': ok, 'error': why})
             name = norm_user(body.get('name'))
             if not name:
                 return self.reply(400, {'ok': False, 'error': 'name'})
@@ -890,6 +1177,7 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--signal)}
 .cup{margin-top:22px;background:var(--ink);color:var(--paper);border-radius:28px;padding:20px 18px;display:grid;gap:12px}
 .cup h2{font-size:22px;font-weight:800}.cup h2 .hl{color:var(--signal)}.cup p{font-size:14px;font-weight:600;color:rgba(242,239,232,.62)}
+.lgset{display:grid;gap:10px;margin-top:20px}.lgrow{display:grid;grid-template-columns:230px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--sand);border-radius:18px;padding:12px 14px}.lgrow b{font-size:16px;font-weight:800}.lgrow .lgk{font-size:15px;font-weight:700;color:var(--muted)}.lgrow .lgk.ok{color:var(--ink)}.lgrow .btn[hidden]{display:none}@media(max-width:700px){.lgrow{grid-template-columns:minmax(0,1fr)}.lgrow .btn{justify-self:start}}
 .cup>*,.two>*{min-width:0}.cup select,.cup input.f{width:100%}
 .cup label.l{display:grid;gap:6px;font-size:14px;font-weight:800;color:rgba(242,239,232,.62)}.cup select,.cup input.f{min-height:48px;border-radius:16px;border:0;padding:10px 14px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
 .drop{border:2px dashed rgba(242,239,232,.28);border-radius:20px;padding:18px;text-align:center;cursor:pointer;font-weight:800}.drop.has{border-color:var(--signal)}.drop small{display:block;font-weight:600;color:rgba(242,239,232,.62)}
@@ -912,7 +1200,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
 
-<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button></nav>
+<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button><button role="tab" data-t="login" aria-selected="false">الدخول</button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -959,6 +1247,19 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <h2 class="sec">التقارير</h2><p class="sub" id="cListS">كل فحص ينحفظ تقريره هنا، تحت مذكرته وجزئه.</p><div id="cList"></div>
 </div>
 
+<section id="loginBox" hidden><h2 class="sec" style="margin-top:26px">دخول القرّاء</h2>
+<p class="sub">القارئ يدخل برقم جواله ورمز من 6 أرقام برسالة نصية (تقنيات). لما يكون الدخول مطلوب، صفحات أجزاء المذكرات وملفاتها ما تنفتح إلا بعد الدخول. الرئيسية وصفحة المذكرة تبقى مفتوحة.</p>
+<div class="stats"><div class="st"><small>القرّاء</small><b id="lgR">—</b></div><div class="st"><small>جدد آخر 7 أيام</small><b id="lgW">—</b></div>
+<div class="st"><small>رسائل اليوم / الحد</small><b id="lgT">—</b></div><div class="st new"><small>الدخول</small><b id="lgG" style="font-size:20px;line-height:1.7;direction:rtl">—</b></div></div>
+<div class="lgset">
+<div class="lgrow"><b>1. مفتاح تقنيات</b><span id="lgK" class="lgk"></span></div>
+<form class="lgrow" id="fSender" novalidate><b>2. اسم المرسل</b><input class="f" id="lgS" dir="ltr" maxlength="11" autocapitalize="off" spellcheck="false" placeholder="مثل ما هو في حساب تقنيات" aria-label="اسم المرسل"><button class="btn line">احفظ</button></form>
+<form class="lgrow" id="fTest" novalidate><b>3. رسالة تجربة</b><input class="f" id="lgP" dir="ltr" inputmode="tel" maxlength="20" placeholder="05XXXXXXXX" aria-label="رقم جوال للتجربة"><button class="btn line">أرسل</button></form>
+<div class="lgrow"><b>4. اطلب الدخول لقراءة الأجزاء</b><span id="lgGs" class="lgk"></span><button class="btn sig" id="lgOn" type="button">شغّل</button><button class="btn line" id="lgOff" type="button">أوقف</button></div>
+<form class="lgrow" id="fCap" novalidate><b>حد الرسائل في اليوم</b><input class="f" id="lgC" dir="ltr" inputmode="numeric" maxlength="4" aria-label="حد الرسائل في اليوم"><button class="btn line">احفظ</button></form>
+</div>
+<p class="err" id="lgErr" role="alert"></p><p class="sub" id="lgE"></p>
+</section>
 <section id="team" hidden><h2 class="sec" style="margin-top:26px">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
@@ -1019,7 +1320,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)',
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«<bdi>'+esc(n)+'</bdi>»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
-    password:()=>'غيّر كلمة سره','content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');$('#tabs').hidden=true;return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');
@@ -1028,6 +1330,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     $('#tabs').hidden=m.role!=='owner';document.querySelectorAll('#tabs button').forEach((b)=>b.setAttribute('aria-selected',String(b.dataset.t===tab)));
     $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
     $('#team').hidden=!(m.role==='owner'&&tab==='team');if(m.role==='owner'&&tab==='team'){loadTeam();return}
+    $('#loginBox').hidden=!(m.role==='owner'&&tab==='login');if(m.role==='owner'&&tab==='login'){loadLogin();return}
     if(tab==='content'){CP.open();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
@@ -1065,6 +1368,21 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   $('#toLogin').addEventListener('click',()=>{code='';show('vLogin');$('#lName').focus()});
 
   // ---- the team (owners) ----
+  const loadLogin=async()=>{let j;try{const r=await fetch('/api/admin/login',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
+    $('#lgR').textContent=j.readers;$('#lgW').textContent=j.week;$('#lgT').textContent=j.today+' / '+j.cap;$('#lgG').textContent=j.gate?'مطلوب':'مو مطلوب';
+    const k=$('#lgK');k.textContent=j.key?'مربوط':'ناقص: في Workbench شغّل bash deploy/subscribe/install.sh --sms-key';k.classList.toggle('ok',j.key);
+    $('#lgS').value=j.sender||'';$('#lgC').value=j.cap;$('#lgOn').hidden=j.gate;$('#lgOff').hidden=!j.gate;$('#lgOn').disabled=!(j.key&&j.sender);
+    $('#lgGs').textContent=j.gate?'مطلوب الحين: الأجزاء تحتاج دخول.':(j.key&&j.sender?'مو مطلوب: المذكرات مفتوحة للجميع.':'يحتاج المفتاح واسم المرسل أول.');
+    $('#lgE').textContent=j.error?'آخر خطأ في الإرسال: '+j.error:'';};
+  const lgSay=(t)=>{$('#lgErr').textContent=t||''};
+  $('#fSender').addEventListener('submit',async(e)=>{e.preventDefault();lgSay();const j=await post('login/sender',{sender:$('#lgS').value.trim()});
+    if(j.ok){lgSay('انحفظ اسم المرسل.');loadLogin()}else lgSay('اسم المرسل لازم مثل ما هو في حساب تقنيات: 2–11 حرف إنجليزي أو رقم.')});
+  $('#fTest').addEventListener('submit',async(e)=>{e.preventDefault();lgSay('نرسل...');const j=await post('login/test',{phone:$('#lgP').value});
+    lgSay(j.ok?'انرسلت. تأكد إنها وصلت للجوال.':j.error==='phone'?'اكتب رقم جوال سعودي يبدأ بـ 05.':j.error==='not_ready'?'يحتاج المفتاح واسم المرسل أول.':'ما انرسلت: '+(j.error||'خطأ'));loadLogin()});
+  $('#lgOn').addEventListener('click',async()=>{if(!confirm('تطلب الدخول لقراءة أجزاء المذكرات؟ أي قارئ ما دخل بيطلع له «ادخل برقم جوالك» قبل الأجزاء وملفاتها. جرّبت رسالة التجربة ووصلت؟'))return;
+    const j=await post('login/gate',{on:true});lgSay(j.ok?'تم: الدخول مطلوب الحين.':'ما تشغّل: يحتاج المفتاح واسم المرسل أول.');loadLogin()});
+  $('#lgOff').addEventListener('click',async()=>{if(!confirm('توقف طلب الدخول؟ المذكرات تصير مفتوحة للجميع.'))return;const j=await post('login/gate',{on:false});lgSay(j.ok?'تم: المذكرات مفتوحة للجميع.':'ما توقف. جرّب مرة ثانية.');loadLogin()});
+  $('#fCap').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('login/cap',{cap:$('#lgC').value});lgSay(j.ok?'انحفظ الحد.':'الحد بين 10 و5000 رسالة.');loadLogin()});
   const loadTeam=async()=>{let j;try{const r=await fetch('/api/admin/team',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
     const u=j.users.map((x)=>'<div class="mrow"><div><span class="nm">'+esc(x.name)+'</span><span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
       '<div class="meta"><span>'+(x.created_by?'أضافه <bdi>'+esc(x.created_by)+'</bdi> · ':'')+esc(when(x.created_at))+'</span></div></div>'+
@@ -1309,9 +1627,13 @@ ADMIN_HTML = ADMIN_HTML.replace('__CONTENT_JS__', CONTENT_JS)
 def cmd_serve(a):
     db_open(a.db).close()
     token = load_token(a.admin_token_file)
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file))
+    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file))
+    con = db_open(a.db)
+    gate, sender = setting(con, 'login_gate') == 'on', setting(con, 'sms_sender')
+    con.close()
     print(f'academy-subscribe on 127.0.0.1:{a.port}, db {a.db}, admin page {"on" if token else "off (no token)"}, '
-          f'content checks {"on" if load_api_key(a.api_key_file) else "off (no API key)"}', flush=True)
+          f'content checks {"on" if load_api_key(a.api_key_file) else "off (no API key)"}, '
+          f'readers\' login {"locked" if gate else "open"} (SMS {"ready" if load_sms_key(a.sms_key_file) and sender else "not set up"})', flush=True)
     srv.serve_forever()
 
 
@@ -1381,20 +1703,59 @@ def cmd_remove_user(a):
     print(f'تم. «{name}» ما يقدر يدخل بعد الحين.')
 
 
+def cmd_login(a):
+    """the readers' login from the server: --on/--off the lock, --sender the Taqnyat sender name, --test a number"""
+    con = db_open(a.db)
+    if a.sender:
+        sender = norm_sender(a.sender)
+        if not sender:
+            sys.exit('اسم المرسل لازم مثل ما هو في حساب تقنيات: 2–11 حرف إنجليزي أو رقم.')
+        set_setting(con, 'sms_sender', sender)
+        log(con, SERVER, 'login-sender', sender)
+    if a.test:
+        phone, key = norm_phone(a.test), load_sms_key(a.sms_key_file)
+        if not phone or not phone.startswith('+9665'):
+            sys.exit('رقم جوال سعودي فقط (05XXXXXXXX).')
+        if not key or not setting(con, 'sms_sender'):
+            sys.exit('ناقص: مفتاح تقنيات (install.sh --sms-key) أو اسم المرسل (--sender).')
+        ok, why = send_sms(key, setting(con, 'sms_sender'), phone, 'رسالة تجربة من أكاديمية رمـز: الربط مع تقنيات شغّال.')
+        if not ok:
+            set_setting(con, 'sms_last_error', now_s() + ' ' + why)
+        print('انرسلت رسالة التجربة. تأكد إنها وصلت لجوالك.' if ok else 'ما انرسلت: ' + why)
+        if not ok:
+            sys.exit(1)
+    if a.on or a.off:
+        if a.on and not (load_sms_key(a.sms_key_file) and setting(con, 'sms_sender')):
+            sys.exit('ما نقفل المذكرات قبل ما يكون الإرسال جاهز (المفتاح واسم المرسل).')
+        set_setting(con, 'login_gate', 'on' if a.on else 'off')
+        log(con, SERVER, 'login-gate', 'on' if a.on else 'off')
+    print(f"الدخول: {'مطلوب لقراءة الأجزاء' if setting(con, 'login_gate') == 'on' else 'مو مطلوب (المذكرات مفتوحة)'} · "
+          f"اسم المرسل: {setting(con, 'sms_sender') or '—'} · رسائل اليوم: {sms_today(con)} · "
+          f"القرّاء: {con.execute('SELECT COUNT(*) FROM readers').fetchone()[0]}")
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('serve', 'export', 'stats', 'remove', 'owner-link', 'users', 'remove-user'):
+    for name in ('serve', 'export', 'stats', 'remove', 'owner-link', 'users', 'remove-user', 'login'):
         s = sub.add_parser(name)
         s.add_argument('--db', required=True)
         if name == 'serve':
             s.add_argument('--port', type=int, default=8740)
             s.add_argument('--admin-token-file')
             s.add_argument('--api-key-file')
+            s.add_argument('--sms-key-file')
         if name == 'remove':
             s.add_argument('--phone', required=True)
         if name in ('owner-link', 'remove-user'):
             s.add_argument('--name', required=True)
+        if name == 'login':
+            g = s.add_mutually_exclusive_group()
+            g.add_argument('--on', action='store_true')
+            g.add_argument('--off', action='store_true')
+            s.add_argument('--sender')
+            s.add_argument('--test', metavar='05XXXXXXXX')
+            s.add_argument('--sms-key-file')
     a = p.parse_args()
     {'serve': cmd_serve, 'export': cmd_export, 'stats': cmd_stats, 'remove': cmd_remove,
-     'owner-link': cmd_owner_link, 'users': cmd_users, 'remove-user': cmd_remove_user}[a.cmd](a)
+     'owner-link': cmd_owner_link, 'users': cmd_users, 'remove-user': cmd_remove_user, 'login': cmd_login}[a.cmd](a)

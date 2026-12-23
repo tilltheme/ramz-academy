@@ -12,13 +12,15 @@ const { chromium } = require('playwright');
 const DIST = path.resolve(__dirname, '..', 'site');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf' };
 const server = http.createServer((req, res) => {
+  // the readers' login, set up but not signed in: /login/ shows its form, «تقدّمي» its «ادخل برقم جوالك»
+  if (req.url.split('?')[0] === '/api/auth/me') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true,"in":false,"gate":true,"ready":true}'); }
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(DIST, p);
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404, { 'content-type': TYPES['.html'] }); return res.end(fs.readFileSync(path.join(DIST, '404.html'))); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
 // part-1 twice: as a first visit (the practice still locked) and with the practice open (?open)
-const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
+const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
 const WIDTHS = [280, 320, 360, 384, 412], SCALES = [1, 1.15, 1.3];
 
 // runs in the page: every line of text that is cut off or can't be seen

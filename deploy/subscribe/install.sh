@@ -6,6 +6,7 @@
 #   bash deploy/subscribe/install.sh --owner-link [NAME]  # رابط لمرة وحدة لمالك: مالك جديد (اثنين بالكثير)، أو نسيت كلمة السر
 #   bash deploy/subscribe/install.sh --remove-user NAME   # شيل دخول شخص، حتى المالك (مو آخر مالك)
 #   bash deploy/subscribe/install.sh --api-key            # مفتاح Claude لفحص المذكرات في «المحتوى» (يُكتب مخفي، ما يطلع على الشاشة)
+#   bash deploy/subscribe/install.sh --sms-key            # مفتاح تقنيات لرسائل رمز دخول القرّاء (مخفي). اسم المرسل والتجربة والقفل من صفحة الإدارة ← «الدخول»
 #   bash deploy/subscribe/install.sh --remove             # إيقاف المستقبِل وشيله (البيانات تبقى في /var/lib/private/academy-subscribe)
 # الفريق نفسه (إضافة أعضاء، روابط كلمة سر جديدة، الشيل) من صفحة الإدارة: https://academy.ramz.net.sa/admin/ ← «الفريق».
 # What it adds (and nothing else):
@@ -13,14 +14,16 @@
 #   /etc/systemd/system/academy-subscribe.service    its own service: 127.0.0.1:8740 only, own user, 64 MB at most
 #   /opt/academy-subscribe/vendor/, guidelines.json  pdf.js (read PDFs in the browser) and the writing guidelines, for «المحتوى»
 #   /etc/academy-subscribe/anthropic-key             the Claude API key (root only; empty until --api-key)
+#   /etc/academy-subscribe/sms-key                   the Taqnyat key for readers' login codes (root only; empty until --sms-key)
 #   /etc/academy-subscribe/admin-token               a long random token (root only) that only Caddy and the receiver know
-#   /etc/caddy/academy-subscribe.caddy               /api/subscribe + /admin/ through Caddy with that token, written from the template
+#   /etc/caddy/academy-subscribe.caddy               /api/subscribe, /api/auth/* (readers' login), /admin/ with that token, and the
+#                                                    readers' lock on /memos/*/part-N (forward_auth; open until owners switch it on)
 #   one line in /etc/caddy/academy.caddy             import /etc/caddy/academy-subscribe.caddy   (after a backup)
 # Ramz's files and services are not touched. Caddy is reloaded (never restarted), only after `caddy validate` passes.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; NAME=academy.ramz.net.sa; PORT=8740
 CF=/etc/caddy/Caddyfile; SITE=/etc/caddy/academy.caddy; SNIP=/etc/caddy/academy-subscribe.caddy
-KEY=/etc/academy-subscribe/anthropic-key; GUIDE="$HERE/../../studio/guidelines/guidelines.json"
+KEY=/etc/academy-subscribe/anthropic-key; SMSKEY=/etc/academy-subscribe/sms-key; GUIDE="$HERE/../../studio/guidelines/guidelines.json"
 APP=/opt/academy-subscribe/app.py; UNIT=/etc/systemd/system/academy-subscribe.service; TOKEN=/etc/academy-subscribe/admin-token
 DB=/var/lib/academy-subscribe/subscribers.db
 OLD_ADMINS=/etc/academy-subscribe/admins        # before: Caddy's own password box (one «user bcrypt-hash» per line)
@@ -94,7 +97,7 @@ if [ "${1:-}" = --remove ]; then
   if sudo grep -qF "import $SNIP" "$SITE"; then BK="$SITE.bak-subscribe-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SITE" "$BK"
     T=$(mktemp); sudo grep -vF "import $SNIP" "$SITE" > "$T"; sudo install -m 644 "$T" "$SITE"; rm -f "$T"; reload_or_undo "$SITE" "$BK"; fi
   sudo systemctl disable --now academy-subscribe 2>/dev/null || true
-  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN" "$KEY" "$OLD_ADMINS" /opt/academy-subscribe/guidelines.json; sudo rm -rf /opt/academy-subscribe/vendor
+  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN" "$KEY" "$SMSKEY" "$OLD_ADMINS" /opt/academy-subscribe/guidelines.json; sudo rm -rf /opt/academy-subscribe/vendor
   sudo rmdir /opt/academy-subscribe /etc/academy-subscribe 2>/dev/null || true; sudo systemctl daemon-reload
   echo "   انشالت. البيانات باقية في /var/lib/private/academy-subscribe/ (تنحذف يدويًا إذا تبي)."
   bash "$HERE/../check-ramz.sh"; exit 0
@@ -115,6 +118,24 @@ if [ "${1:-}" = --api-key ]; then
   if journalctl -u academy-subscribe -n 5 --no-pager 2>/dev/null | grep -q 'content checks on'; then echo "   تم: فحص المذكرات شغّال."; else echo "   الخدمة شغّالة، بس ما قرت المفتاح. شوف: journalctl -u academy-subscribe -n 10"; fi
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://api.anthropic.com/v1/messages || true)
   case "$code" in 000|"") echo "   تنبيه: الخادم ما وصل لـ api.anthropic.com — الفحص ما بيشتغل لين يُسمح له بالاتصال." ;; *) echo "   الخادم يوصل لـ Claude (api.anthropic.com)." ;; esac
+  bash "$HERE/../check-ramz.sh"; exit 0
+fi
+if [ "${1:-}" = --sms-key ]; then
+  sudo test -f "$APP" || { echo "المستقبِل مو مركّب. شغّل أول: bash deploy/subscribe/install.sh"; exit 1; }
+  sudo grep -q 'sms-key' "$UNIT" || { echo "الخدمة ما تعرف مفتاح تقنيات للحين. شغّل أول: bash deploy/subscribe/install.sh ثم أعد هذا الأمر."; exit 1; }
+  echo "مفتاح تقنيات (Bearer Token) لرسائل رمز الدخول: من حساب تقنيات ← Developers ← Application ← انسخ الـToken، والصقه هنا. ما يطلع على الشاشة."
+  if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi
+  read -r -s -p "   المفتاح: " k || k=""; echo
+  k=$(printf %s "$k" | clean)
+  [[ "$k" =~ ^[A-Za-z0-9._~+/=-]{16,200}$ ]] || { echo "   هذا مو شكل مفتاح (حروف إنجليزية وأرقام، 16 حرف أو أكثر). ما تغيّر شي."; exit 1; }
+  ask "احفظ المفتاح في $SMSKEY (root فقط) وأعد تشغيل خدمة academy-subscribe عشان تقراه (خدمتنا فقط)"
+  sudo install -d -m 700 /etc/academy-subscribe; printf %s "$k" | sudo tee "$SMSKEY" >/dev/null; sudo chmod 600 "$SMSKEY"; unset k
+  sudo systemctl restart academy-subscribe
+  ok=""; for _ in $(seq 1 10); do ok=$(curl -s --max-time 3 http://127.0.0.1:$PORT/api/health || true); [ "$ok" = '{"ok": true}' ] && break; sleep 1; done
+  [ "$ok" = '{"ok": true}' ] || { echo "   الخدمة ما ردّت. شوف: journalctl -u academy-subscribe -n 30"; exit 1; }
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://api.taqnyat.sa/system/status || true)
+  case "$code" in 200) echo "   الخادم يوصل لتقنيات (api.taqnyat.sa)." ;; *) echo "   تنبيه: الخادم ما وصل لـ api.taqnyat.sa (رد: ${code:-لا شيء}) — الرسائل ما بتنرسل لين يوصل." ;; esac
+  echo "   تم. الباقي من صفحة الإدارة https://$NAME/admin/ ← «الدخول»: اسم المرسل، ثم «رسالة تجربة»، ثم «اطلب الدخول»."
   bash "$HERE/../check-ramz.sh"; exit 0
 fi
 case "${1:-}" in
@@ -166,6 +187,7 @@ sudo install -d -m 755 /opt/academy-subscribe /opt/academy-subscribe/vendor
 sudo install -m 644 "$HERE/app.py" "$APP"; sudo install -m 644 "$HERE/academy-subscribe.service" "$UNIT"
 sudo install -m 644 "$HERE"/vendor/* /opt/academy-subscribe/vendor/; sudo install -m 644 "$GUIDE" /opt/academy-subscribe/guidelines.json
 sudo test -f "$KEY" || { sudo install -d -m 700 /etc/academy-subscribe; sudo install -m 600 /dev/null "$KEY"; }   # empty: checks off until --api-key
+sudo test -f "$SMSKEY" || sudo install -m 600 /dev/null "$SMSKEY"                                                   # empty: no login codes until --sms-key
 sudo systemctl daemon-reload; sudo systemctl enable academy-subscribe >/dev/null 2>&1; sudo systemctl restart academy-subscribe
 ok=""; for _ in $(seq 1 10); do ok=$(curl -s --max-time 3 http://127.0.0.1:$PORT/api/health || true); [ "$ok" = '{"ok": true}' ] && break; sleep 1; done
 [ "$ok" = '{"ok": true}' ] || { echo "   الخدمة ما ردّت. شوف: journalctl -u academy-subscribe -n 30"; exit 1; }
@@ -185,7 +207,7 @@ if [ "$(team_size)" = 0 ]; then
   fi
   LINK=$(sudo python3 "$APP" owner-link --db "$DB" --name "$OWNER")
 else
-  ask "حدّث إعداد صفحة الإدارة في Caddy (الحسابات تبقى نفسها)"
+  ask "حدّث إعداد Caddy للأكاديمية: صفحة الإدارة ودخول القرّاء (الحسابات تبقى نفسها، والمذكرات تبقى مفتوحة لين تشغّل القفل من صفحة الإدارة ← «الدخول»)"
 fi
 render
 
