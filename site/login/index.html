@@ -69,7 +69,7 @@
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=9576820137"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
-<script src="../assets/site.js?v=ae2067c200"></script>
+<script src="../assets/site.js?v=38bc462785"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'login');
@@ -97,7 +97,7 @@
   if (me && me.in) {
     if (new URLSearchParams(location.search).get('next')) return go();
     done('أنت داخل', '', `<a class="btn signal" href="${next}">كمّل<i data-ic="arrow"></i></a><a class="btn line-d" href="../progress/index.html">حسابي</a>`);
-  } else if (!me || !me.ready) {
+  } else if (!me) {
     done('تسجيل الدخول مو متاح للحين', '', `<a class="btn signal" href="../memos/index.html">المذكرات<i data-ic="arrow"></i></a>`);
   } else inPhone.focus();
 

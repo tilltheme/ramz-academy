@@ -46,10 +46,10 @@ window.Site = (function () {
       ${back && active !== 'progress' ? `<a class="btn ink" href="${R}progress/index.html" style="font-size:15px;padding:11px 18px 12px">تقدّمي<i data-ic="chart"></i></a>`
         : l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
     if (back && active !== 'progress') Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
-    if (active !== 'login') {          // readers' login: «تسجيل الدخول», or «حسابي» once signed in (the receiver says; nothing if it is not set up)
+    if (active !== 'login') {          // readers' login: «تسجيل الدخول», or «حسابي» once signed in (shown whenever the receiver answers)
       const a = document.createElement('a'); a.className = 'btn line hd-in'; a.hidden = true; el.querySelector('.brand').after(a);
       fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-        if (!m || (!m.in && !m.ready)) return;
+        if (!m || !m.ok) return;
         a.href = m.in ? R + 'progress/index.html' : R + 'login/index.html?next=' + encodeURIComponent(location.pathname + location.search);
         a.textContent = m.in ? 'حسابي' : 'تسجيل الدخول'; a.hidden = false;
       }).catch(() => {});

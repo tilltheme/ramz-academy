@@ -58,10 +58,12 @@ server.listen(0, async () => {
   // ---- before anything: the memos are open, the login page says so ----
   const m = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   ok((await status(m, P1))[0] === 200 && (await status(m, P2 + 'automation-from-zero-part-2.pdf'))[0] === 200, 'lock off: parts and their PDFs open');
-  await m.goto(B + '/login/'); await m.waitForSelector('#lgDone', { state: 'visible' });
-  ok(/مو متاح/.test(await m.text('#lgDoneT')), 'login page, nothing set up: «تسجيل الدخول مو متاح للحين»');
+  await m.goto(B + '/login/'); await m.waitForFunction(() => document.body.dataset.ready === '1');
+  ok(await m.locator('#fPhone').isVisible(), 'login page, SMS not set up yet: the form shows');
+  await m.fill('#lgPhone', '0501234567'); await m.click('#fPhone .su-btn'); await m.waitForFunction(() => document.querySelector('#lgPhoneErr').textContent.length > 0);
+  ok(/مو متاح/.test(await m.text('#lgPhoneErr')) && !fs.existsSync(OUT), 'asking for a code before the SMS is set up: «مو متاح للحين», nothing sent');
   await m.goto(B + '/'); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(300);
-  ok(await m.locator('.top .hd-in').isHidden(), 'header: no «تسجيل الدخول» while it is not set up');
+  ok(/تسجيل الدخول/.test(await m.text('.top .hd-in')) && await m.locator('.top .hd-in').isVisible(), 'header: «تسجيل الدخول» shows as soon as the receiver answers');
   ok(/ما نقفل/.test(cli('--on')), 'the lock refuses to go on before a key and a sender name');
 
   // ---- owners set it up on the admin page («الدخول») ----
