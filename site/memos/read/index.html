@@ -66,7 +66,7 @@
   Object.assign(part, { pub: true, soon: false, name: page.partName || part.name || `الجزء ${N}`, read: `memos/read/index.html?m=${M}&p=${N}`, pdf: (page.pdf || '').replace(/^\//, ''),
     pages: page.pages || part.pages, topics: topics.map((s) => s.title), keys: KEYS,
     store: part.store || { done: `done:${M}:${N}`, open: `open:${M}:${N}` } });
-  delete part.book;
+  ['book', 'minutes', 'practiceMinutes', 'skills', 'chapters'].forEach((k) => delete part[k]);   // a hand-made part's details aren't this page's
 
   const memoName = memo.titleHl ? `${memo.title} ${memo.titleHl}` : (page.memoTitle || memo.title);
   document.title = `${memoName} · ${part.name} — أكاديمية رمـز`;
