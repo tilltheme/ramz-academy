@@ -12,6 +12,7 @@ A tiny receiver for the site's signup form, plus the team's admin page. Python s
   python3 app.py users       --db ...                  # who can sign in to the admin page
   python3 app.py remove-user --db ... --name NAME      # take someone's access away (owners too; not the last owner)
   python3 app.py login       --db ... [--on|--off] [--sender NAME] [--test 05XXXXXXXX --sms-key-file F]   # readers' login
+  python3 app.py backup      --db ...                  # a copy of the database now, in backups/ beside it (the 14 newest kept)
 
 Admin page (/admin/, /api/admin/*): Caddy adds a long random token header; this app answers admin requests only with that
 token (from systemd's credential «admin-token» or --admin-token-file), so the page exists only through the site. No token
@@ -38,6 +39,13 @@ page of a memo's parts (forward_auth): signed in, or the lock off → the page; 
 setting owners switch on the admin page («الدخول»), off until then. Kept per reader: the number, when they joined and last
 signed in. Codes: 5 minutes, 5 tries, one a minute per number, a few an hour and a day per number, a daily cap for the
 whole site (the SMS balance). Wrong codes and addresses are counted in memory only.
+
+Admin page, 23 Dec 2026 (owner: «احترافية شكلًا وتشغيلًا»): a side menu (a bar at the bottom on a phone) with «الرئيسية»
+(an overview for each role), «المسجّلين» (filters by interest, period and «تواصلنا معه», pages of 50, Excel of what is
+shown), «المحتوى», «الفريق», «السجل» (every action, filtered by person, kind and period) and «النظام» (keys, backups).
+Backups: once a day the service copies the database (sqlite3 backup API, consistent while in use) to backups/ beside it
+and keeps the 14 newest; owners can take one now and download it, which is logged. The copy holds the list and the team's
+password hashes: it is for the owners only.
 
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
@@ -66,6 +74,12 @@ SERVER = 'الخادم'                                               # who did 
 
 ROLES = ('owner', 'member', 'writer')
 CONTENT_ROLES = ('owner', 'writer')                             # who sees «المحتوى»
+BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
+LOG_PAGE = 50
+# the log's filter: each kind of action and the actions it holds
+LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete'),
+             'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password'),
+             'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTENT_MAX_BODY = 12 * 1024 * 1024                             # a check: the rules, a prompt and up to 5 page images
 API_URL = os.environ.get('ACADEMY_API_URL', 'https://api.anthropic.com/v1/messages')
@@ -165,6 +179,8 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS subscribers (
         phone TEXT PRIMARY KEY, name TEXT NOT NULL, interests TEXT NOT NULL,
         consent_version TEXT NOT NULL, source TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
+    if 'contacted_at' not in [r[1] for r in con.execute('PRAGMA table_info(subscribers)')]:   # «تواصلنا معه» (23 Dec)
+        con.execute('ALTER TABLE subscribers ADD COLUMN contacted_at TEXT')
     # who did what on the admin page (deletions keep only a masked number, so the person is really gone)
     con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     # the team: who can sign in, their one-time links (only a hash of the code is kept), and open sessions (hashed too)
@@ -186,6 +202,10 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS links (code_hash TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
         kind TEXT NOT NULL CHECK (kind IN ('invite','reset')), created_at TEXT NOT NULL, created_by TEXT, expires_at TEXT NOT NULL)''')
     con.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)')
+    # the person's own name beside the username the page chose (23 Dec: «ramz001», «ramz002»…)
+    for tbl in ('users', 'links'):
+        if 'display' not in [r[1] for r in con.execute(f'PRAGMA table_info({tbl})')]:
+            con.execute(f'ALTER TABLE {tbl} ADD COLUMN display TEXT')
     # readers' login: who signed in (the number only), the code waiting for each number (hashed), and open sessions (hashed)
     con.execute('CREATE TABLE IF NOT EXISTS readers (phone TEXT PRIMARY KEY, created_at TEXT NOT NULL, last_at TEXT NOT NULL)')
     con.execute('''CREATE TABLE IF NOT EXISTS reader_codes (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, sent_at TEXT NOT NULL,
@@ -197,8 +217,83 @@ def db_open(path):
 
 
 def read_rows(con):
-    return [dict(zip(('phone', 'name', 'interests', 'source', 'created_at', 'updated_at'), r)) for r in
-            con.execute('SELECT phone,name,interests,source,created_at,updated_at FROM subscribers ORDER BY created_at DESC')]
+    return [dict(zip(('phone', 'name', 'interests', 'source', 'created_at', 'updated_at', 'contacted_at'), r)) for r in
+            con.execute('SELECT phone,name,interests,source,created_at,updated_at,contacted_at FROM subscribers ORDER BY created_at DESC')]
+
+
+def sub_filter(q):
+    """the list's filter from a query string: i=interest, days=N, st=contacted|waiting"""
+    q = urllib.parse.parse_qs(q)
+    i = (q.get('i') or [''])[0]
+    st = (q.get('st') or [''])[0]
+    try:
+        days = max(0, min(3650, int((q.get('days') or ['0'])[0])))
+    except ValueError:
+        days = 0
+    where, args = [], []
+    if i in INTERESTS:
+        where.append("','||interests||',' LIKE ?")
+        args.append(f'%,{i},%')
+    if days:
+        where.append(f"created_at >= datetime('now','-{days} days')")
+    if st == 'contacted':
+        where.append('contacted_at IS NOT NULL')
+    elif st == 'waiting':
+        where.append('contacted_at IS NULL')
+    return (' WHERE ' + ' AND '.join(where)) if where else '', args
+
+
+# ---------------- backups ----------------
+def backup_dir(db_path):
+    return os.path.join(os.path.dirname(os.path.abspath(db_path)), 'backups')
+
+
+def backups(db_path):
+    d = backup_dir(db_path)
+    try:
+        names = sorted((n for n in os.listdir(d) if re.fullmatch(r'academy-\d{8}(-\d{4})?\.db', n)), reverse=True)
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        st = os.stat(os.path.join(d, n))
+        out.append({'name': n, 'size': st.st_size, 'at': datetime.fromtimestamp(st.st_mtime, timezone.utc).strftime('%Y-%m-%d %H:%M:%S')})
+    return out
+
+
+def make_backup(db_path, daily=False):
+    """a consistent copy (sqlite3 backup API) in backups/; daily → one a day (academy-YYYYMMDD.db), else stamped with the time"""
+    d = backup_dir(db_path)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%d' if daily else '%Y%m%d-%H%M')
+    name = f'academy-{stamp}.db'
+    path = os.path.join(d, name)
+    if daily and os.path.exists(path):
+        return None
+    tmp = path + '.part'
+    src, dst = sqlite3.connect(db_path, timeout=10), sqlite3.connect(tmp)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    for old in backups(db_path)[BACKUP_KEEP:]:
+        try:
+            os.remove(os.path.join(d, old['name']))
+        except OSError:
+            pass
+    return name
+
+
+def backup_daily(db_path):
+    while True:
+        try:
+            make_backup(db_path, daily=True)
+        except Exception as e:                                       # never take the service down for a backup
+            print(f'backup failed: {e!r}', file=sys.stderr, flush=True)
+        time.sleep(3600)
 
 
 def mask(phone):
@@ -215,11 +310,11 @@ def safe(v):   # a cell that starts like a formula is shown as text in Excel
     return "'" + v if v[:1] in ('=', '+', '-', '@') else v
 
 
-def export_csv(con):
+def export_csv(con, where='', args=()):
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(['الاسم', 'الجوال', 'واتساب', 'الاهتمامات', 'صفحة التسجيل', 'تاريخ التسجيل (UTC)', 'آخر تحديث (UTC)', 'نسخة الموافقة'])
-    for phone, name, ints, ver, src, c, u in con.execute('SELECT phone,name,interests,consent_version,source,created_at,updated_at FROM subscribers ORDER BY created_at'):
+    for phone, name, ints, ver, src, c, u in con.execute('SELECT phone,name,interests,consent_version,source,created_at,updated_at FROM subscribers' + where + ' ORDER BY created_at', args):
         # the phone as text (="...") so Excel keeps the + and every digit; the number is normalised, so this is safe
         w.writerow([safe(name), f'="{phone}"', 'https://wa.me/' + phone.lstrip('+'), '، '.join(INTERESTS.get(i, i) for i in ints.split(',') if i), safe(src), c, u, ver])
     return '﻿' + out.getvalue()
@@ -246,20 +341,42 @@ def owner_count(con, besides=''):
             con.execute("SELECT COUNT(*) FROM links WHERE role='owner' AND kind='invite' AND name<>?", (besides,)).fetchone()[0])
 
 
-def make_link(con, name, role, kind, by):
+def next_username(con):
+    """the team's usernames follow one rule (owner, 23 Dec): «ramz» and a number, chosen here, never typed by a person"""
+    nums = [int(m.group(1)) for (n,) in con.execute('SELECT name FROM users UNION SELECT name FROM links')
+            for m in [re.fullmatch(r'ramz(\d{1,6})', n or '')] if m]
+    return f'ramz{max(nums, default=0) + 1:03d}'
+
+
+def norm_display(raw):
+    """the person's name as people write it: Arabic or Latin letters and spaces, 2–40 characters"""
+    v = re.sub(r'\s+', ' ', unicodedata.normalize('NFKC', str(raw or ''))).strip()
+    return v if 2 <= len(v) <= 40 and re.fullmatch(r"[\u0621-\u064A\u0640\u0660-\u0669A-Za-z .'-]+", v) else None
+
+
+def names_of(con):
+    return {n: d for n, d in con.execute('SELECT name, display FROM links UNION ALL SELECT name, display FROM users') if d}
+
+
+def make_link(con, name, role, kind, by, display=None):
+    old = con.execute('SELECT display FROM links WHERE name=?', (name,)).fetchone()
     con.execute('DELETE FROM links WHERE name=?', (name,))           # one open link per person: a new one replaces the old
+    if display is None:
+        u = con.execute('SELECT display FROM users WHERE name=?', (name,)).fetchone()
+        display = (u and u[0]) or (old and old[0]) or None
     code = ''.join(secrets.choice(CODE_ABC) for _ in range(20))       # ~99 bits, one use, 24 hours, wrong tries limited
-    con.execute('INSERT INTO links VALUES (?,?,?,?,?,?,?)', (sha(code), name, role, kind, now_s(), by, now_s(timedelta(hours=LINK_HOURS))))
+    con.execute('INSERT INTO links (code_hash,name,role,kind,created_at,created_by,expires_at,display) VALUES (?,?,?,?,?,?,?,?)',
+                (sha(code), name, role, kind, now_s(), by, now_s(timedelta(hours=LINK_HOURS)), display))
     con.commit()
     return f'{SITE}/admin/#join=' + '-'.join(code[i:i + 5] for i in range(0, 20, 5))
 
 
 def team(con):
     tidy(con)
-    users = [dict(zip(('name', 'role', 'created_at', 'created_by'), r)) for r in
-             con.execute("SELECT name,role,created_at,created_by FROM users ORDER BY role='member', created_at")]
-    links = [dict(zip(('name', 'role', 'kind', 'created_at', 'created_by', 'expires_at'), r)) for r in
-             con.execute('SELECT name,role,kind,created_at,created_by,expires_at FROM links ORDER BY created_at')]
+    users = [dict(zip(('name', 'role', 'created_at', 'created_by', 'display'), r)) for r in
+             con.execute("SELECT name,role,created_at,created_by,display FROM users ORDER BY role='member', created_at")]
+    links = [dict(zip(('name', 'role', 'kind', 'created_at', 'created_by', 'expires_at', 'display'), r)) for r in
+             con.execute('SELECT name,role,kind,created_at,created_by,expires_at,display FROM links ORDER BY created_at')]
     return users, links
 
 
@@ -515,8 +632,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             t = self.session_token()
             if not t:
                 return None
-            r = con.execute('SELECT u.name, u.role FROM sessions s JOIN users u ON u.name=s.name WHERE s.token_hash=? AND s.expires_at > ?', (sha(t), now_s())).fetchone()
-            return {'name': r[0], 'role': r[1]} if r else None
+            r = con.execute('SELECT u.name, u.role, u.display FROM sessions s JOIN users u ON u.name=s.name WHERE s.token_hash=? AND s.expires_at > ?', (sha(t), now_s())).fetchone()
+            return {'name': r[0], 'role': r[1], 'display': r[2] or ''} if r else None
 
         def start(self, con, name):
             t = secrets.token_urlsafe(32)
@@ -681,6 +798,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             if path in ('/api/auth/me', '/api/auth/check'):
                 return self.auth_get(path)
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
+                    '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
@@ -700,7 +818,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 if not me:
                     return self.reply(401, {'ok': False, 'error': 'login'})
                 if path == '/api/admin/me':
-                    return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file))})
+                    return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file))})
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
                         return self.reply(403, {'ok': False, 'error': 'role'})
@@ -742,14 +860,88 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                                             'cap': int(setting(con, 'sms_day_cap', str(OTP_DAY)) or OTP_DAY), 'error': setting(con, 'sms_last_error'),
                                             'readers': con.execute('SELECT COUNT(*) FROM readers').fetchone()[0],
                                             'week': con.execute("SELECT COUNT(*) FROM readers WHERE created_at > datetime('now','-7 days')").fetchone()[0]})
+                query = self.path.split('?', 1)[1] if '?' in self.path else ''
+                if path == '/api/admin/overview':                    # «الرئيسية»: the numbers that matter, by role
+                    total, week, per = stats(con)
+                    out = {'ok': True, 'role': me['role'], 'subs': {'total': total, 'week': week, 'per': per, 'labels': INTERESTS,
+                           'today': con.execute("SELECT COUNT(*) FROM subscribers WHERE created_at >= date('now')").fetchone()[0],
+                           'waiting': con.execute('SELECT COUNT(*) FROM subscribers WHERE contacted_at IS NULL').fetchone()[0]}}
+                    if me['role'] == 'owner':
+                        month = datetime.now(timezone.utc).strftime('%Y-%m-01')
+                        spent, checks = 0.0, 0
+                        for (rep_s,) in con.execute('SELECT report FROM submissions WHERE at >= ?', (month,)):
+                            checks += 1
+                            try:
+                                spent += float(json.loads(rep_s).get('cost') or 0)
+                            except (ValueError, TypeError, AttributeError):
+                                pass
+                        tidy(con)
+                        out['content'] = {'waiting': con.execute("SELECT COUNT(*) FROM submissions WHERE status IN ('ai_ok','needs_work') AND reviewed_by IS NULL").fetchone()[0],
+                                          'month_checks': checks, 'month_cost': round(spent, 2),
+                                          'last': [sub_row(r) for r in con.execute(f'SELECT {SUB_COLS} FROM submissions ORDER BY at DESC LIMIT 3')]}
+                        out['team'] = {'people': con.execute('SELECT COUNT(*) FROM users').fetchone()[0],
+                                       'links': con.execute('SELECT COUNT(*) FROM links').fetchone()[0],
+                                       'roles': dict(con.execute('SELECT role, COUNT(*) FROM users GROUP BY role').fetchall())}
+                        b = backups(db_path)
+                        out['backup'] = b[0] if b else None
+                        out['names'] = names_of(con)
+                        out['log'] = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in
+                                      con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 6')]
+                    return self.reply(200, out)
+                if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup') and me['role'] != 'owner':
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                if path == '/api/admin/log':                         # «السجل»: 50 at a time, newest first, filtered
+                    q = urllib.parse.parse_qs(query)
+                    where, args = [], []
+                    who = (q.get('user') or [''])[0][:40]
+                    if who:
+                        where.append('user=?')
+                        args.append(who)
+                    kind = (q.get('kind') or [''])[0]
+                    if kind in LOG_KINDS:
+                        where.append('action IN (' + ','.join('?' * len(LOG_KINDS[kind])) + ')')
+                        args += list(LOG_KINDS[kind])
+                    try:
+                        days = max(0, min(3650, int((q.get('days') or ['0'])[0])))
+                        before = int((q.get('before') or ['0'])[0])
+                    except ValueError:
+                        days, before = 0, 0
+                    if days:
+                        where.append(f"at >= datetime('now','-{days} days')")
+                    if before:
+                        where.append('rowid < ?')
+                        args.append(before)
+                    sql = 'SELECT rowid,at,user,action,detail FROM admin_log' + (' WHERE ' + ' AND '.join(where) if where else '') + ' ORDER BY rowid DESC LIMIT ?'
+                    rows = [dict(zip(('id', 'at', 'user', 'action', 'detail'), r)) for r in con.execute(sql, args + [LOG_PAGE + 1])]
+                    users = [r[0] for r in con.execute('SELECT DISTINCT user FROM admin_log ORDER BY user')]
+                    return self.reply(200, {'ok': True, 'rows': rows[:LOG_PAGE], 'more': len(rows) > LOG_PAGE, 'users': users, 'names': names_of(con)})
+                if path == '/api/admin/system':                      # «النظام»: what is connected, and the backups
+                    try:
+                        g = json.load(open(os.path.join(HERE, 'guidelines.json'), encoding='utf-8')).get('version')
+                    except (OSError, ValueError):
+                        g = None
+                    try:
+                        size = os.path.getsize(db_path)
+                    except OSError:
+                        size = 0
+                    return self.reply(200, {'ok': True, 'claude': bool(load_api_key(api_key_file)), 'sms': bool(load_sms_key(sms_key_file)),
+                                            'sender': sender_of(con), 'guidelines': g, 'db_size': size, 'backups': backups(db_path), 'keep': BACKUP_KEEP})
+                if path == '/api/admin/backup':                      # download one copy (owners), logged
+                    name = (urllib.parse.parse_qs(query).get('f') or [''])[0]
+                    if name not in [b['name'] for b in backups(db_path)]:
+                        return self.reply(404, {'ok': False})
+                    data = open(os.path.join(backup_dir(db_path), name), 'rb').read()
+                    log(con, me['name'], 'backup-download', name)
+                    return self.send(200, data, 'application/octet-stream', [('Content-Disposition', f'attachment; filename="{name}"')])
                 if path == '/api/admin/team':
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
                     users, links = team(con)
                     return self.reply(200, {'ok': True, 'users': users, 'links': links, 'max_owners': MAX_OWNERS, 'owner_room': owner_count(con) < MAX_OWNERS})
                 name = 'academy-subscribers-' + datetime.now(timezone.utc).strftime('%Y%m%d') + '.csv'
-                data = export_csv(con).encode('utf-8')
-                log(con, me['name'], 'export', str(con.execute('SELECT COUNT(*) FROM subscribers').fetchone()[0]))
+                where, args = sub_filter(query)                      # Excel of what the list shows (its filter)
+                data = export_csv(con, where, args).encode('utf-8')
+                log(con, me['name'], 'export', str(con.execute('SELECT COUNT(*) FROM subscribers' + where, args).fetchone()[0]))
                 return self.send(200, data, 'text/csv; charset=utf-8', [('Content-Disposition', f'attachment; filename="{name}"')])
             finally:
                 con.close()
@@ -811,7 +1003,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                         con.execute('UPDATE subscribers SET name=?, interests=?, consent_version=?, source=?, updated_at=? WHERE phone=?',
                                     (name, ','.join(interests), CONSENT_VERSION, source, now, phone))
                     else:
-                        con.execute('INSERT INTO subscribers VALUES (?,?,?,?,?,?,?)', (phone, name, ','.join(interests), CONSENT_VERSION, source, now, now))
+                        con.execute('INSERT INTO subscribers (phone,name,interests,consent_version,source,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', (phone, name, ','.join(interests), CONSENT_VERSION, source, now, now))
                     con.commit()
                 finally:
                     con.close()
@@ -956,13 +1148,13 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                     return self.reply(429, {'ok': False, 'error': 'locked'})
                 code = norm_code(body.get('code'))
                 tidy(con)
-                r = con.execute('SELECT name,role,kind FROM links WHERE code_hash=?', (sha(code),)).fetchone() if code else None
+                r = con.execute('SELECT name,role,kind,display FROM links WHERE code_hash=?', (sha(code),)).fetchone() if code else None
                 if not r:
                     fails.add('code', ip)
                     return self.reply(404, {'ok': False, 'error': 'link'})
-                name, role, kind = r
+                name, role, kind, display = r
                 if act == 'link':
-                    return self.reply(200, {'ok': True, 'name': name, 'role': role, 'kind': kind})
+                    return self.reply(200, {'ok': True, 'name': name, 'role': role, 'kind': kind, 'display': display or ''})
                 pw = norm_pw(body.get('password'))
                 if not pw or pw.lower() == name:
                     return self.reply(400, {'ok': False, 'error': 'password'})
@@ -972,8 +1164,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                     con.commit()
                     return self.reply(409, {'ok': False, 'error': 'taken'})
                 if kind == 'invite':
-                    con.execute('INSERT INTO users VALUES (?,?,?,?,?)', (name, role, hash_pw(pw), now_s(), con.execute(
-                        'SELECT created_by FROM links WHERE code_hash=?', (sha(code),)).fetchone()[0]))
+                    con.execute('INSERT INTO users (name,role,pw,created_at,created_by,display) VALUES (?,?,?,?,?,?)', (name, role, hash_pw(pw), now_s(), con.execute(
+                        'SELECT created_by FROM links WHERE code_hash=?', (sha(code),)).fetchone()[0], display))
                 elif exists:
                     con.execute('UPDATE users SET pw=? WHERE name=?', (hash_pw(pw), name))
                 else:
@@ -1000,6 +1192,16 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 if n:
                     log(con, me['name'], 'remove', mask(phone))
                 return self.reply(200, {'ok': True, 'removed': n})
+            if act == 'contacted':                                   # «تواصلنا معه» on/off
+                phone = norm_phone(body.get('phone'))
+                if not phone:
+                    return self.reply(400, {'ok': False, 'error': 'phone'})
+                on = body.get('on') is True
+                n = con.execute('UPDATE subscribers SET contacted_at=? WHERE phone=?', (now_s() if on else None, phone)).rowcount
+                con.commit()
+                if n and on:
+                    log(con, me['name'], 'contacted', mask(phone))
+                return self.reply(200, {'ok': True, 'changed': n})
             if act == 'password':
                 if fails.blocked('name', me['name']):
                     return self.reply(429, {'ok': False, 'error': 'locked'})
@@ -1018,6 +1220,14 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             # ---- owners only ----
             if me['role'] != 'owner':
                 return self.reply(403, {'ok': False, 'error': 'owner'})
+            if act == 'backup/now':
+                try:
+                    name = make_backup(db_path)
+                except Exception as e:
+                    print(f'backup failed: {e!r}', file=sys.stderr, flush=True)
+                    return self.reply(500, {'ok': False, 'error': 'backup'})
+                log(con, me['name'], 'backup', name)
+                return self.reply(200, {'ok': True, 'name': name})
             # ---- readers' login (owners): the lock, the sender name, the daily cap, a test message ----
             if act == 'login/gate':
                 on = body.get('on') is True
@@ -1056,21 +1266,23 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                     set_setting(con, 'sms_last_error', now_s() + ' ' + why)
                 log(con, me['name'], 'login-test', 'ok' if ok else why)
                 return self.reply(200 if ok else 502, {'ok': ok, 'error': why})
+            if act == 'invite':                                      # the owner types the person's name; the page picks the username
+                display = norm_display(body.get('display'))
+                if not display:
+                    return self.reply(400, {'ok': False, 'error': 'display'})
+                role = body.get('role') if body.get('role') in ROLES else None
+                if not role:
+                    return self.reply(400, {'ok': False, 'error': 'role'})
+                if role == 'owner' and owner_count(con) >= MAX_OWNERS:
+                    return self.reply(409, {'ok': False, 'error': 'owners_full'})
+                name = next_username(con)
+                link = make_link(con, name, role, 'invite', me['name'], display)
+                log(con, me['name'], 'invite', f'{name}:{role}')
+                return self.reply(200, {'ok': True, 'link': link, 'name': name, 'display': display, 'kind': 'invite'})
             name = norm_user(body.get('name'))
             if not name:
                 return self.reply(400, {'ok': False, 'error': 'name'})
             target = con.execute('SELECT role FROM users WHERE name=?', (name,)).fetchone()
-            if act == 'invite':
-                role = body.get('role') if body.get('role') in ROLES else None
-                if not role:
-                    return self.reply(400, {'ok': False, 'error': 'role'})
-                if target:
-                    return self.reply(409, {'ok': False, 'error': 'taken'})
-                if role == 'owner' and owner_count(con, besides=name) >= MAX_OWNERS:
-                    return self.reply(409, {'ok': False, 'error': 'owners_full'})
-                link = make_link(con, name, role, 'invite', me['name'])
-                log(con, me['name'], 'invite', f'{name}:{role}')
-                return self.reply(200, {'ok': True, 'link': link, 'name': name, 'kind': 'invite'})
             if act == 'cancel':
                 n = con.execute('DELETE FROM links WHERE name=?', (name,)).rowcount
                 con.commit()
@@ -1084,7 +1296,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             if act == 'reset':
                 link = make_link(con, name, 'member', 'reset', me['name'])
                 log(con, me['name'], 'reset', name)
-                return self.reply(200, {'ok': True, 'link': link, 'name': name, 'kind': 'reset'})
+                return self.reply(200, {'ok': True, 'link': link, 'name': name, 'display': (names_of(con).get(name) or ''), 'kind': 'reset'})
             if act == 'remove-user':
                 con.execute('DELETE FROM users WHERE name=?', (name,))
                 con.execute('DELETE FROM links WHERE name=?', (name,))
@@ -1107,7 +1319,55 @@ ADMIN_HTML = r'''<!doctype html>
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Alan Sans';background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:16px;line-height:1.6}
 [hidden]{display:none!important}
 button,input{font:inherit;color:inherit}a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
-.wrap{max-width:980px;margin:0 auto;padding:22px 16px 60px}
+.wrap{max-width:1040px;margin:0 auto;padding:22px 16px 60px}
+/* the side menu (a bar at the bottom on a phone) */
+.navb{display:none}
+body.nav-on .wrap{padding-bottom:110px}
+#tabs.nav{position:fixed;z-index:15;display:flex;margin:0;border:0}
+#tabs.nav button{display:flex;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font-weight:800;color:inherit}
+#tabs.nav button svg{flex:none}
+@media(min-width:981px){
+  body.nav-on .wrap{margin-right:260px;max-width:none;padding:26px 40px 60px}
+  #tabs.nav{top:0;right:0;bottom:0;width:244px;flex-direction:column;gap:4px;background:linear-gradient(180deg,#262624,#141413);color:var(--paper);padding:22px 14px;overflow-y:auto}
+  .navb{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;padding:2px 10px 22px;white-space:nowrap}.navb img{width:34px}.navb small{color:var(--signal);font-size:13px;font-weight:800}
+  #tabs.nav button{min-height:48px;padding:10px 14px;border-radius:16px;font-size:16px;color:rgba(242,239,232,.72);text-align:right}
+  #tabs.nav button:hover{background:rgba(242,239,232,.07);color:var(--paper)}
+  #tabs.nav button[aria-selected=true]{background:var(--paper);color:var(--ink)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
+  body.nav-on .top .brand{display:none}
+}
+@media(max-width:980px){
+  #tabs.nav{left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:2px}
+  #tabs.nav button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;min-height:58px;padding:6px 2px;border-radius:14px;font-size:11.5px;color:rgba(242,239,232,.62)}
+  #tabs.nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #tabs.nav button[aria-selected=true]{color:var(--paper);background:var(--ink-3)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
+}
+h1.pt{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.3;margin-top:18px}
+/* overview */
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:18px}
+.hc{background:#fff;border-radius:26px;padding:18px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:8px;align-content:start}
+.hc.dk{background:var(--ink);color:var(--paper);box-shadow:none}.hc h3{font-size:14px;font-weight:800;color:var(--muted)}.hc.dk h3{color:rgba(242,239,232,.62)}
+.hc .big{font-size:44px;font-weight:900;line-height:1.1;direction:ltr;text-align:right;letter-spacing:-.02em}.hc .big.o{color:var(--signal)}
+.hc p{font-size:14px;font-weight:700;color:var(--muted)}.hc.dk p{color:rgba(242,239,232,.62)}.hc p b{color:var(--ink)}.hc.dk p b{color:var(--paper)}
+.hc .go{justify-self:start;margin-top:4px}.hc.dk .go.line{color:var(--paper);box-shadow:inset 0 0 0 2px rgba(242,239,232,.18)}
+.hc.warn{box-shadow:inset 0 0 0 2px var(--signal)}
+/* filters, pages */
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.flt select{min-height:44px;border:2px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);max-width:100%}
+.flt select:focus{border-color:var(--signal);outline:none}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:14px;font-weight:800;color:var(--muted)}.pager:empty{display:none}
+.ra .ct{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}.ra .ct.on{background:var(--sand);box-shadow:none}
+/* log */
+.lg{list-style:none;display:grid;gap:6px;margin-top:14px}.lg li{background:#fff;border-radius:16px;padding:10px 14px;box-shadow:inset 0 0 0 1px var(--line);font-size:15px;font-weight:600;color:#3B3A36}
+.lg li b{color:var(--ink);font-weight:800}.lg bdi{direction:ltr}.lg time{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:2px}
+/* system */
+.sysr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:#fff;border-radius:18px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
+.sysr b{font-weight:800}.sysr small{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--muted)}
+.ok2{background:var(--ink);color:var(--paper);border-radius:999px;padding:2px 12px 4px;font-size:13px;font-weight:800}.no2{background:var(--signal);color:var(--ink);border-radius:999px;padding:2px 12px 4px;font-size:13px;font-weight:800}
+/* dialog and toast in the identity, instead of the browser's */
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(20,20,19,.48);display:grid;place-items:center;padding:16px}
+.dlgc{width:100%;max-width:420px;background:var(--paper);border-radius:28px;padding:22px 20px;display:grid;gap:16px;box-shadow:0 20px 60px rgba(20,20,19,.3)}
+.dlgc p{font-size:17px;font-weight:700;line-height:1.7}.dlgc .ra{justify-content:flex-start}.dlgc .btn.danger{background:var(--signal);color:var(--ink)}
+.toast{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--paper);border-radius:999px;padding:12px 20px 14px;font-weight:800;font-size:15px;box-shadow:0 10px 30px rgba(20,20,19,.25);max-width:calc(100% - 32px)}
+body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom:28px;left:calc(50% - 130px)}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}.brand img{width:36px}.brand small{font-size:14px;font-weight:800;color:var(--signal);margin-right:4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -1169,7 +1429,7 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .tlist{display:grid;gap:8px;margin-top:14px}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line)}
 .mrow.wait{background:transparent;box-shadow:inset 0 0 0 2px var(--line)}
-.mrow .nm{font-size:17px;font-weight:800;direction:ltr;unicode-bidi:isolate}
+.mrow .nm{font-size:15px;font-weight:800;direction:ltr;unicode-bidi:isolate;color:var(--muted)}.mrow .dn{font-size:18px;font-weight:800;margin-left:6px}
 .inv{margin-top:14px;background:var(--sand);border-radius:24px;padding:18px 16px;display:grid;gap:12px}
 .inv h3{font-size:17px;font-weight:800}.inv label.l{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
 .roles{display:grid;gap:8px}.roles label{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:16px;padding:12px 14px;font-size:15px;font-weight:700;cursor:pointer;box-shadow:inset 0 0 0 2px transparent}
@@ -1179,7 +1439,7 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .newlink b{font-size:17px}.newlink code{display:block;font-family:inherit;font-weight:800;font-size:14px;direction:ltr;text-align:left;background:var(--ink-3);border-radius:14px;padding:10px 12px;overflow-wrap:anywhere}
 .newlink p{font-size:13px;font-weight:600;color:rgba(242,239,232,.62)}.newlink .ra .btn.line{color:var(--paper);box-shadow:inset 0 0 0 2px rgba(242,239,232,.14)}
 /* tabs and the content platform */
-.tabs{display:flex;gap:6px;margin-top:18px;border-bottom:2px solid var(--line)}.tabs button{background:none;border:0;cursor:pointer;font-size:16px;font-weight:800;color:var(--muted);padding:10px 14px 12px;min-height:44px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs{display:flex;gap:6px;margin-top:18px}.tabs button{background:none;border:0;cursor:pointer;font-size:16px;font-weight:800;color:var(--muted);padding:10px 14px 12px;min-height:44px;border-bottom:3px solid transparent;margin-bottom:-2px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--signal)}
 .cup{margin-top:22px;background:var(--ink);color:var(--paper);border-radius:28px;padding:20px 18px;display:grid;gap:12px}
 .cup h2{font-size:22px;font-weight:800}.cup h2 .hl{color:var(--signal)}.cup p{font-size:14px;font-weight:600;color:rgba(242,239,232,.62)}
@@ -1206,11 +1466,11 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
 
-<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button></nav>
+<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
-<label>اسم المستخدم<input class="f" id="lName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" required></label>
+<label>اسم المستخدم<input class="f" id="lName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="ramz001" required></label>
 <label>كلمة السر<input class="f" id="lPass" name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
 <p class="err" id="lErr" role="alert"></p>
 <button class="btn sig wide">دخول</button>
@@ -1230,12 +1490,26 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 </form></section>
 
 <section id="vMain" hidden>
+<h1 class="pt" id="pageT"></h1>
+<div id="homeBox" hidden>
+<div class="hgrid">
+<div class="hc dk" id="hSubs"><h3>المسجّلين</h3><div class="big" id="hTotal">—</div><p id="hSubsP"></p><button class="btn line go" data-go="subs" data-st="waiting" id="hWait">بانتظار التواصل</button></div>
+<div class="hc" id="hContent" hidden><h3>المحتوى</h3><div class="big o" id="hCw">—</div><p>تقارير تنتظر قرارك: تعتمدها أو ترجّعها للكاتب.</p><p id="hCost"></p><button class="btn go" data-go="content">افتح المحتوى</button></div>
+<div class="hc" id="hTeam" hidden><h3>الفريق</h3><div class="big" id="hPeople">—</div><p id="hTeamP"></p><button class="btn line go" data-go="team">الفريق</button></div>
+<div class="hc" id="hBackup" hidden><h3>النسخة الاحتياطية</h3><p id="hBk"></p><button class="btn line go" data-go="sys">النظام</button></div>
+</div>
+<div class="ints" id="hInts"></div>
+<div id="hLogW" hidden><h2 class="sec">آخر العمليات</h2><ul class="lg" id="log"></ul><button class="btn line" data-go="log" style="margin-top:12px">السجل كامل</button></div>
+</div>
 <div id="subsBox">
 <div class="stats"><div class="st"><small>كل المسجّلين</small><b id="sTotal">—</b></div><div class="st new"><small>جدد من آخر زيارة</small><b id="sNew">—</b></div>
 <div class="st"><small>آخر 7 أيام</small><b id="sWeek">—</b></div><div class="st"><small>آخر تسجيل</small><b id="sLast" style="font-size:17px;line-height:1.6;direction:rtl">—</b></div></div>
 <div class="ints" id="ints"></div>
+<div class="flt"><select id="fInt" aria-label="الاهتمام"><option value="">كل الاهتمامات</option></select>
+<select id="fDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option><option value="90">آخر 3 شهور</option></select>
+<select id="fSt" aria-label="التواصل"><option value="">الكل</option><option value="waiting">بانتظار التواصل</option><option value="contacted">تواصلنا معه</option></select></div>
 <div class="xlrow"><div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a></div>
-<p class="msg" id="msg" role="status"></p><div class="list" id="list"></div>
+<p class="msg" id="msg" role="status"></p><div class="list" id="list"></div><div class="pager" id="pager"></div>
 </div>
 <div id="contentBox" hidden>
 <form class="cup" id="cForm" novalidate>
@@ -1266,10 +1540,11 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 </div>
 <p class="err" id="lgErr" role="alert"></p><p class="sub" id="lgE"></p>
 </section>
-<section id="team" hidden><h2 class="sec" style="margin-top:26px">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
+<section id="team" hidden><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
-<label class="l">اسم المستخدم (حروف إنجليزية وأرقام)<input class="f" id="iName" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label class="l">اسم الشخص<input class="f" id="iName" autocomplete="off" maxlength="40" placeholder="مثل: سارة العتيبي"></label>
+<p class="sub" style="margin-top:-4px">الصفحة تختار له اسم مستخدم بنفسها (مثل <bdi dir="ltr">ramz002</bdi>)، ويطلع له في رابط الدعوة. ما يقدر يدخل أحد إلا باسم مستخدم من هنا.</p>
 <div class="roles" role="radiogroup" aria-label="الصلاحية">
 <label><input type="radio" name="role" value="member" checked><span>عضو<small>يشوف المسجّلين، يتواصل معهم، يحذف من يطلب «إيقاف»، ويحمّل Excel</small></span></label>
 <label><input type="radio" name="role" value="writer"><span>كاتب محتوى<small>يرفع مذكراته ويفحصها ويشوف تقاريرها بس. ما يشوف المسجّلين ولا الفريق</small></span></label>
@@ -1282,8 +1557,21 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 </section>
 
 
-
-<div class="logw" id="logw" hidden><h2>آخر العمليات</h2><ul id="log"></ul></div>
+<section id="logBox" hidden><p class="sub">كل عملية في هذي الصفحة: مين سوّاها ومتى. الأرقام تنكتب مخفية.</p>
+<div class="flt"><select id="logUser" aria-label="الشخص"><option value="">كل الفريق</option></select>
+<select id="logKind" aria-label="نوع العملية"><option value="">كل العمليات</option><option value="subs">المسجّلين</option><option value="content">المحتوى</option><option value="team">الفريق والدخول</option><option value="system">النسخ الاحتياطية</option><option value="login">دخول القرّاء</option></select>
+<select id="logDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option></select></div>
+<ul class="lg" id="logList"></ul><p class="empty" id="logEmpty" hidden>ما فيه عمليات بهذا الفلتر.</p><button class="btn line" id="logMore" hidden style="margin-top:12px">أقدم</button>
+</section>
+<section id="sysBox" hidden><p class="sub">وش مربوط بصفحة الإدارة، والنسخ الاحتياطية.</p>
+<div id="sysRows"></div>
+<h2 class="sec">النسخ الاحتياطية</h2>
+<p class="sub">كل يوم تنحفظ نسخة من قائمة المسجّلين والتقارير وحسابات الفريق على الخادم، ونحتفظ بآخر <span id="bkKeep">14</span>. نزّل نسخة من وقت لوقت واحفظها عندك برّا الخادم: لو صار للخادم شي، هي اللي ترجّع كل شي. فيها أرقام المسجّلين: لا ترسلها لأحد.</p>
+<div class="acts" style="margin-top:12px"><button class="btn sig" id="bkNow">خذ نسخة الحين</button></div>
+<div class="list" id="bkList"></div>
+</section>
+<div class="dlg" id="dlg" hidden role="alertdialog" aria-modal="true" aria-labelledby="dlgT"><div class="dlgc"><p id="dlgT"></p><div class="ra"><button class="btn danger" id="dlgOk">تأكيد</button><button class="btn line" id="dlgNo">رجوع</button></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <p class="note" id="note">القائمة فيها أسماء وأرقام: لا ترسلها لأحد خارج الفريق. اللي يطلب «إيقاف»: احذفه من هنا. الأوقات بتوقيت الرياض.</p>
 </section>
 </main>
@@ -1306,66 +1594,126 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const t=(s)=>new Date(s.replace(' ','T')+'Z');
   const when=(s)=>t(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'});
-  const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى'};let tab='subs';
+  const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى'};let tab='',NAMES={};
+  const who=(u)=>NAMES[u]?esc(NAMES[u]):'<bdi>'+esc(u)+'</bdi>';
+  // each role's sections, in the menu's order; one section only → no menu
+  const NAV={owner:['home','subs','content','team','log','sys'],member:['home','subs'],writer:['content']};
+  const BOX={home:'homeBox',subs:'subsBox',content:'contentBox',team:'team',log:'logBox',sys:'sysBox',login:'loginBox'};
+  const TITLE={home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',team:'الفريق',log:'السجل',sys:'النظام'};
+  // the identity's own confirm and notice, instead of the browser's
+  let dlgDone=null;
+  const sure=(text,ok)=>new Promise((res)=>{$('#dlgT').textContent=text;$('#dlgOk').textContent=ok||'تأكيد';$('#dlg').hidden=false;dlgDone=res;$('#dlgNo').focus()});
+  const dlgEnd=(v)=>{$('#dlg').hidden=true;if(dlgDone){const f=dlgDone;dlgDone=null;f(v)}};
+  let toastT=0;const toast=(text)=>{const e=$('#toast');e.textContent=text;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},3200)};
+  const money=(x)=>'$'+(Number(x)||0).toFixed(2);
   const post=async(a,b)=>{try{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});let j={};try{j=await r.json()}catch(_){}return Object.assign({status:r.status},j)}catch(_){return{status:0,error:'net'}}};
-  const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain';if(v!=='vMain')side(false)};
+  const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain';if(v!=='vMain'){side(false);$('#tabs').hidden=true;document.body.classList.remove('nav-on')}};
   const side=(on)=>{$('#side').hidden=$('#scrim').hidden=!on;$('#gear').setAttribute('aria-expanded',String(on));if(on)$('#sideX').focus();else if(document.activeElement&&$('#side').contains(document.activeElement))$('#gear').focus()};
   const ERR={wrong:'الاسم أو كلمة السر غلط.',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
     password:'كلمة السر لازم 12 حرف أو أكثر، ومو نفس اسم المستخدم.',link:'الرابط انتهى أو انستخدم قبل. اطلب رابط جديد من المالك.',taken:'هذا الاسم موجود من قبل.',
-    name:'اسم المستخدم 3–32 حرف إنجليزي أو رقم، بدون مسافات.',owners_full:'فيه مالكين اثنين — الجديد يكون عضو.',is_owner:'المالك ما يتغيّر من هنا.',login:'انتهى الدخول. ادخل مرة ثانية.'};
+    name:'اسم المستخدم 3–32 حرف إنجليزي أو رقم، بدون مسافات.',display:'اكتب اسم الشخص: من حرفين إلى 40 حرف، بدون أرقام أو رموز.',owners_full:'فيه مالكين اثنين — الجديد يكون عضو.',is_owner:'المالك ما يتغيّر من هنا.',login:'انتهى الدخول. ادخل مرة ثانية.'};
   const err=(j)=>ERR[j.error]||(j.status===429?ERR.locked:'صار خطأ. جرّب مرة ثانية.');
 
   // ---- the list ----
   const wa='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>';
-  const draw=()=>{const q=$('#q').value.trim().replace(/\s/g,''),list=rows.filter((r)=>!q||r.name.replace(/\s/g,'').includes(q)||r.phone.includes(q.replace(/^0/,'')));
-    $('#list').innerHTML=list.length?list.map((r)=>{const isNew=t(r.created_at).getTime()>seen;
-      return '<div class="row'+(isNew?' is-new':'')+'"><div class="who"><b>'+esc(r.name)+'</b><span class="ph">'+esc(r.phone)+'</span>'+(isNew?'<span class="tag">جديد</span>':'')+
-      '<div class="meta">'+r.interests.split(',').filter(Boolean).map((i)=>'<span class="c">'+esc(labels[i]||i)+'</span>').join('')+'<span>'+esc(when(r.created_at))+'</span>'+(r.updated_at!==r.created_at?'<span>· حدّث بياناته '+esc(when(r.updated_at))+'</span>':'')+'</div></div>'+
-      '<div class="ra"><a class="btn" href="https://wa.me/'+esc(r.phone.replace('+',''))+'" target="_blank" rel="noopener">'+wa+'واتساب</a><button class="btn del" data-p="'+esc(r.phone)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>';}).join('')
-      :'<p class="empty">'+(rows.length?'ما فيه نتيجة لهذا البحث.':'ما سجّل أحد للحين.')+'</p>';};
+  const PAGE=50;let pg=0;
+  const filt=()=>({i:$('#fInt').value,days:+$('#fDays').value||0,st:$('#fSt').value});
+  const draw=()=>{const q=$('#q').value.trim().replace(/\s/g,''),f=filt(),since=f.days?Date.now()-f.days*864e5:0;
+    const list=rows.filter((r)=>(!q||r.name.replace(/\s/g,'').includes(q)||r.phone.includes(q.replace(/^0/,'')))&&(!f.i||(','+r.interests+',').includes(','+f.i+','))&&
+      (!since||t(r.created_at).getTime()>=since)&&(!f.st||(f.st==='contacted'?!!r.contacted_at:!r.contacted_at)));
+    const pages=Math.max(1,Math.ceil(list.length/PAGE));if(pg>=pages)pg=pages-1;const part=list.slice(pg*PAGE,pg*PAGE+PAGE);
+    // Excel downloads what the filter shows (the search box narrows the screen only)
+    const qs=new URLSearchParams();if(f.i)qs.set('i',f.i);if(f.days)qs.set('days',f.days);if(f.st)qs.set('st',f.st);$('#xl').href='/api/admin/export.csv'+(qs.toString()?'?'+qs:'');
+    $('#list').innerHTML=part.length?part.map((r)=>{const isNew=t(r.created_at).getTime()>seen,c=!!r.contacted_at;
+      return '<div class="row'+(isNew?' is-new':'')+'"><div class="who"><b>'+esc(r.name)+'</b><span class="ph">'+esc(r.phone)+'</span>'+(isNew?'<span class="tag">جديد</span>':'')+(c?'<span class="tag soft">تواصلنا</span>':'')+
+      '<div class="meta">'+r.interests.split(',').filter(Boolean).map((i)=>'<span class="c">'+esc(labels[i]||i)+'</span>').join('')+'<span>'+esc(when(r.created_at))+'</span>'+(r.updated_at!==r.created_at?'<span>· حدّث بياناته '+esc(when(r.updated_at))+'</span>':'')+(c?'<span>· تواصلنا '+esc(when(r.contacted_at))+'</span>':'')+'</div></div>'+
+      '<div class="ra"><a class="btn" href="https://wa.me/'+esc(r.phone.replace('+',''))+'" target="_blank" rel="noopener">'+wa+'واتساب</a><button class="btn ct'+(c?' on':'')+'" data-p="'+esc(r.phone)+'" data-on="'+(c?'0':'1')+'">'+(c?'تواصلنا ✓':'تواصلنا معه')+'</button><button class="btn del" data-p="'+esc(r.phone)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>';}).join('')
+      :'<p class="empty">'+(rows.length?'ما فيه نتيجة لهذا البحث.':'ما سجّل أحد للحين.')+'</p>';
+    $('#pager').innerHTML=list.length>PAGE?'<button class="btn line" data-pg="-1"'+(pg?'':' disabled')+'>السابق</button><span>'+(pg*PAGE+1)+'–'+(pg*PAGE+part.length)+' من '+list.length+'</span><button class="btn line" data-pg="1"'+(pg<pages-1?'':' disabled')+'>التالي</button>':(list.length?'<span>'+list.length+' مسجّل</span>':'');};
   const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)',
-    invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«<bdi>'+esc(n)+'</bdi>»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
+    invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+  const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
-    if(r.status===401){me=null;show('vLogin');$('#tabs').hidden=true;return}
-    let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');
-    $('#me').innerHTML=esc(m.who)+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
-    if(m.role==='writer')tab='content';if(m.role==='member')tab='subs';
-    $('#tabs').hidden=m.role!=='owner';document.querySelectorAll('#tabs button').forEach((b)=>b.setAttribute('aria-selected',String(b.dataset.t===tab)));
-    $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
-    $('#team').hidden=!(m.role==='owner'&&tab==='team');if(m.role==='owner'&&tab==='team'){loadTeam();return}
-    $('#loginBox').hidden=!(m.role==='owner'&&tab==='login');if(m.role==='owner'&&tab==='login'){loadLogin();return}
+    if(r.status===401){me=null;show('vLogin');return}
+    let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');if(m.display)NAMES[m.who]=m.display;
+    $('#me').innerHTML=(m.display?esc(m.display)+' <span style="font-size:15px;color:rgba(242,239,232,.62)">'+esc(m.who)+'</span>':esc(m.who))+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
+    const mine=NAV[m.role]||[];if(!mine.includes(tab))tab=mine[0];
+    const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
+    document.querySelectorAll('#tabs button').forEach((b)=>{b.hidden=!mine.includes(b.dataset.t);b.setAttribute('aria-selected',String(b.dataset.t===tab));if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    Object.keys(BOX).forEach((k)=>{const e=$('#'+BOX[k]);if(e)e.hidden=k!==tab});$('#pageT').textContent=TITLE[tab]||'';$('#note').hidden=tab!=='subs';
+    if(tab==='team'){loadTeam();return}
     if(tab==='content'){CP.open();return}
+    if(tab==='home'){loadHome();return}
+    if(tab==='log'){loadLog(false);return}
+    if(tab==='sys'){loadSys();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
     rows=j.rows;labels=j.labels;$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
     $('#sNew').textContent=rows.filter((r)=>t(r.created_at).getTime()>seen).length;$('#sLast').textContent=rows.length?when(rows[0].created_at):'—';
-    $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');draw();
-    $('#logw').hidden=!j.log.length;$('#log').innerHTML=j.log.map((l)=>'<li><b>'+esc(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>').join('');
+    $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');
+    const fi=$('#fInt');if(fi.options.length<2)Object.keys(labels).forEach((k)=>fi.append(new Option(labels[k],k)));draw();
+    $('#log').innerHTML=j.log.map(logLi).join('');
     try{localStorage.setItem(KEY,String(Date.now()))}catch(_){}}catch(_){$('#msg').textContent='ما قدرنا نجيب القائمة. حدّث الصفحة.';}};
-  $('#q').addEventListener('input',draw);
+  const go=(t2,st)=>{tab=t2;if(st!=null){$('#fSt').value=st;pg=0}load();scrollTo(0,0)};
+  // «الرئيسية»
+  const loadHome=async()=>{let j;try{const r=await fetch('/api/admin/overview',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
+    const s=j.subs;$('#hTotal').textContent=s.total;$('#hSubsP').innerHTML='اليوم <b>'+s.today+'</b> · آخر 7 أيام <b>'+s.week+'</b> · بانتظار التواصل <b>'+s.waiting+'</b>';
+    $('#hInts').innerHTML=Object.keys(s.labels).map((k)=>'<span>'+esc(s.labels[k])+'<b>'+(s.per[k]||0)+'</b></span>').join('');
+    const own=j.role==='owner';['#hContent','#hTeam','#hBackup','#hLogW'].forEach((x)=>{$(x).hidden=!own});if(!own)return;
+    $('#hCw').textContent=j.content.waiting;$('#hContent').classList.toggle('warn',j.content.waiting>0);
+    $('#hCost').innerHTML='هالشهر: <b>'+j.content.month_checks+'</b> فحص، وصرف Claude <b>'+money(j.content.month_cost)+'</b>';
+    const rl=j.team.roles||{};$('#hPeople').textContent=j.team.people;
+    $('#hTeamP').innerHTML=['owner','member','writer'].filter((k)=>rl[k]).map((k)=>ROLE[k]+' <b>'+rl[k]+'</b>').join(' · ')+(j.team.links?' · دعوات بانتظار <b>'+j.team.links+'</b>':'');
+    $('#hBackup').classList.toggle('warn',!j.backup);$('#hBk').innerHTML=j.backup?'آخر نسخة: <b>'+esc(when(j.backup.at))+'</b>':'ما فيه نسخة للحين.';
+    Object.assign(NAMES,j.names||{});$('#hLogW').hidden=!j.log.length;$('#log').innerHTML=j.log.map(logLi).join('')};
+  // «السجل»
+  let logLast=0;
+  const loadLog=async(more)=>{const qs=new URLSearchParams({user:$('#logUser').value,kind:$('#logKind').value,days:$('#logDays').value});if(more&&logLast)qs.set('before',logLast);
+    let j;try{const r=await fetch('/api/admin/log?'+qs,{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}if(!j.ok)return;Object.assign(NAMES,j.names||{});
+    const u=$('#logUser'),cur=u.value;if(u.options.length-1!==j.users.length){u.length=1;j.users.forEach((x)=>u.append(new Option(NAMES[x]?NAMES[x]+' ('+x+')':x,x)));u.value=cur}
+    const html=j.rows.map(logLi).join('');if(more)$('#logList').insertAdjacentHTML('beforeend',html);else $('#logList').innerHTML=html;
+    logLast=j.rows.length?j.rows[j.rows.length-1].id:logLast;$('#logMore').hidden=!j.more;$('#logEmpty').hidden=!!$('#logList').children.length};
+  ['#logUser','#logKind','#logDays'].forEach((x)=>$(x).addEventListener('change',()=>{logLast=0;loadLog(false)}));$('#logMore').addEventListener('click',()=>loadLog(true));
+  // «النظام»
+  const size=(b)=>b>1048576?(b/1048576).toFixed(1)+' ميجا':Math.max(1,Math.round(b/1024))+' كيلو';
+  const loadSys=async()=>{let j;try{const r=await fetch('/api/admin/system',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
+    const row=(name,ok,note)=>'<div class="sysr"><b>'+name+'</b><span class="'+(ok?'ok2':'no2')+'">'+(ok?'مربوط':'ناقص')+'</span>'+(note?'<small>'+note+'</small>':'')+'</div>';
+    $('#sysRows').innerHTML=row('مفتاح Claude (فحص المحتوى)',j.claude,j.claude?'':'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --api-key</bdi>')+
+      row('مفتاح الرسائل (تقنيات)',j.sms,j.sms?(j.sender?'اسم المرسل: '+esc(j.sender):''):'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --sms-key</bdi>')+
+      '<div class="sysr"><b>دليل كتابة المذكرات</b><span class="ok2">'+esc(j.guidelines||'—')+'</span></div><div class="sysr"><b>حجم البيانات</b><span>'+size(j.db_size)+'</span></div>';
+    $('#bkKeep').textContent=j.keep;
+    $('#bkList').innerHTML=j.backups.length?j.backups.map((b,i)=>'<div class="row"><div class="who"><b>'+esc(when(b.at))+'</b>'+(i?'':'<span class="tag">الأحدث</span>')+'<div class="meta"><span>'+size(b.size)+'</span><span class="ph" style="margin:0">'+esc(b.name)+'</span></div></div><div class="ra"><a class="btn" href="/api/admin/backup?f='+encodeURIComponent(b.name)+'">نزّلها</a></div></div>').join('')
+      :'<p class="empty">ما فيه نسخة للحين. أول نسخة تنحفظ تلقائي خلال ساعة، أو اضغط «خذ نسخة الحين».</p>'};
+  $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
+  $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
+  $('#pager').addEventListener('click',(e)=>{const b=e.target.closest('[data-pg]');if(!b)return;pg+=+b.dataset.pg;draw();$('#subsBox').scrollIntoView({behavior:'smooth'})});
+  document.addEventListener('click',(e)=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go,b.dataset.st)});
+  $('#dlgOk').addEventListener('click',()=>dlgEnd(true));$('#dlgNo').addEventListener('click',()=>dlgEnd(false));$('#dlg').addEventListener('click',(e)=>{if(e.target===$('#dlg'))dlgEnd(false)});
   $('#reload').addEventListener('click',()=>{const b=$('#reload');b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');load()});
   $('#gear').addEventListener('click',()=>side($('#side').hidden));$('#sideX').addEventListener('click',()=>side(false));$('#scrim').addEventListener('click',()=>side(false));
-  document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#side').hidden)side(false)});$('#xl').addEventListener('click',()=>setTimeout(load,1500));
-  $('#list').addEventListener('click',async(e)=>{const b=e.target.closest('.del');if(!b)return;
-    if(!confirm('تحذف «'+b.dataset.n+'» ('+b.dataset.p+') من القائمة نهائيًا؟'))return;
-    const j=await post('remove',{phone:b.dataset.p});$('#msg').textContent=j.ok?'انحذف.':'ما قدرنا نحذفه. جرّب مرة ثانية.';load();});
+  document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){if(!$('#dlg').hidden)dlgEnd(false);else if(!$('#side').hidden)side(false)}});$('#xl').addEventListener('click',()=>setTimeout(load,1500));
+  $('#list').addEventListener('click',async(e)=>{const c=e.target.closest('.ct');
+    if(c){const on=c.dataset.on==='1',j=await post('contacted',{phone:c.dataset.p,on});if(j.ok){const r=rows.find((x)=>x.phone===c.dataset.p);if(r)r.contacted_at=on?new Date().toISOString().slice(0,19).replace('T',' '):null;draw()}else toast('ما انحفظ. جرّب مرة ثانية.');return}
+    const b=e.target.closest('.del');if(!b)return;
+    if(!await sure('تحذف «'+b.dataset.n+'» ('+b.dataset.p+') من القائمة نهائيًا؟','احذف'))return;
+    const j=await post('remove',{phone:b.dataset.p});toast(j.ok?'انحذف.':'ما قدرنا نحذفه. جرّب مرة ثانية.');load();});
 
   // ---- sign in / out ----
   $('#fLogin').addEventListener('submit',async(e)=>{e.preventDefault();$('#lErr').textContent='';
     const n=$('#lName').value.trim(),p=$('#lPass').value;if(!n||!p){$('#lErr').textContent='اكتب اسم المستخدم وكلمة السر.';return}
     const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
-  document.querySelectorAll('#tabs button').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load()}));
+  document.querySelectorAll('#tabs button').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load();scrollTo(0,0)}));
   $('#out').addEventListener('click',async()=>{side(false);await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')});
 
   // ---- a one-time link: choose your password ----
   const joinStep=(s)=>{['jUserW','jP1W','jP2W','jRule'].forEach((id)=>{$('#'+id).hidden=s!=='pw'});$('#jCodeW').hidden=s!=='code';$('#jBtn').textContent=s==='pw'?'احفظ وادخل':'تابع'};
   const openLink=async(c)=>{show('vJoin');$('#jErr').textContent='';$('#jTitle').innerHTML='لحظة…';$('#jSub').textContent='';
     const j=await post('link',{code:c});if(!j.ok){$('#jTitle').innerHTML='الرابط <span class="hl">ما يشتغل</span>';$('#jErr').textContent=err(j);joinStep('code');$('#jCode').value=c;return}
-    code=c;$('#jUser').value=j.name;$('#jTitle').innerHTML=j.kind==='reset'?'كلمة سر <span class="hl">جديدة</span>':'أهلًا في <span class="hl">الإدارة</span>';
-    $('#jSub').textContent=j.kind==='reset'?'اختر كلمة سر جديدة، والقديمة تنتهي.':'انضافت لك صلاحية «'+ROLE[j.role]+'». اختر كلمة سرك وادخل.';joinStep('pw');$('#jPass').focus()};
+    code=c;$('#jUser').value=j.name;$('#jTitle').innerHTML=j.kind==='reset'?'كلمة سر <span class="hl">جديدة</span>':'أهلًا'+(j.display?' '+esc(j.display.split(' ')[0]):'')+' في <span class="hl">الإدارة</span>';
+    $('#jSub').textContent=(j.kind==='reset'?'اختر كلمة سر جديدة، والقديمة تنتهي.':'انضافت لك صلاحية «'+ROLE[j.role]+'». اختر كلمة سرك وادخل.')+' اسم المستخدم حقك تحت: احفظه، تدخل فيه كل مرة.';joinStep('pw');$('#jPass').focus()};
   $('#fJoin').addEventListener('submit',async(e)=>{e.preventDefault();$('#jErr').textContent='';
     if(!$('#jCodeW').hidden){const c=$('#jCode').value.trim();if(!c){$('#jErr').textContent='اكتب الرمز.';return}return openLink(c)}
     const p=$('#jPass').value;if(p.length<12){$('#jErr').textContent=ERR.password;return}if(p!==$('#jPass2').value){$('#jErr').textContent='المرتين مو نفس الشي.';return}
@@ -1390,25 +1738,27 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   $('#lgOff').addEventListener('click',async()=>{if(!confirm('توقف طلب الدخول؟ المذكرات تصير مفتوحة للجميع.'))return;const j=await post('login/gate',{on:false});lgSay(j.ok?'تم: المذكرات مفتوحة للجميع.':'ما توقف. جرّب مرة ثانية.');loadLogin()});
   $('#fCap').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('login/cap',{cap:$('#lgC').value});lgSay(j.ok?'انحفظ الحد.':'الحد بين 10 و5000 رسالة.');loadLogin()});
   const loadTeam=async()=>{let j;try{const r=await fetch('/api/admin/team',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
-    const u=j.users.map((x)=>'<div class="mrow"><div><span class="nm">'+esc(x.name)+'</span><span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
-      '<div class="meta"><span>'+(x.created_by?'أضافه <bdi>'+esc(x.created_by)+'</bdi> · ':'')+esc(when(x.created_at))+'</span></div></div>'+
+    j.users.forEach((x)=>{if(x.display)NAMES[x.name]=x.display});
+    const nm=(x)=>(x.display?'<b class="dn">'+esc(x.display)+'</b> ':'')+'<span class="nm">'+esc(x.name)+'</span>';
+    const u=j.users.map((x)=>'<div class="mrow"><div>'+nm(x)+'<span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
+      '<div class="meta"><span>'+(x.created_by?'أضافه '+who(x.created_by)+' · ':'')+esc(when(x.created_at))+'</span></div></div>'+
       (x.role!=='owner'?'<div class="ra"><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
-    const l=j.links.map((x)=>'<div class="mrow wait"><div><span class="nm">'+esc(x.name)+'</span><span class="tag soft">'+(x.kind==='reset'?'رابط كلمة سر':'دعوة '+ROLE[x.role])+' بانتظار</span>'+
+    const l=j.links.map((x)=>'<div class="mrow wait"><div>'+nm(x)+'<span class="tag soft">'+(x.kind==='reset'?'رابط كلمة سر':'دعوة '+ROLE[x.role])+' بانتظار</span>'+
       '<div class="meta"><span>ينتهي '+esc(when(x.expires_at))+'</span></div></div><div class="ra"><button class="btn quiet" data-a="cancel" data-n="'+esc(x.name)+'">إلغاء</button></div></div>').join('');
     $('#tList').innerHTML=u+l;const room=j.owner_room,o=$('#rOwner input');o.disabled=!room;$('#rOwner').classList.toggle('off',!room);
     if(!room){$('#rOwnerS').textContent='فيه مالكين اثنين — ما يتضاف ثالث.';if(o.checked)$('#fInv input[value=member]').checked=true}else $('#rOwnerS').textContent='ويضيف أعضاء ويشيلهم. المالكين اثنين بالكثير'};
-  const showLink=(j)=>{$('#nl').hidden=false;$('#nlT').innerHTML=(j.kind==='reset'?'رابط كلمة سر جديدة لـ':'رابط الدعوة لـ')+'«<bdi>'+esc(j.name)+'</bdi>»';$('#nlL').textContent=j.link;
+  const showLink=(j)=>{$('#nl').hidden=false;$('#nlT').innerHTML=(j.kind==='reset'?'رابط كلمة سر جديدة لـ':'رابط الدعوة لـ')+'«'+(j.display?esc(j.display):'<bdi>'+esc(j.name)+'</bdi>')+'» · اسم المستخدم: <bdi dir="ltr">'+esc(j.name)+'</bdi>';$('#nlL').textContent=j.link;
     $('#nlShare').hidden=!navigator.share;$('#nlCopy').textContent='انسخ الرابط';$('#nl').scrollIntoView({block:'nearest',behavior:'smooth'})};
   $('#fInv').addEventListener('submit',async(e)=>{e.preventDefault();$('#iErr').textContent='';$('#nl').hidden=true;
-    const n=$('#iName').value.trim().toLowerCase(),role=$('#fInv input[name=role]:checked').value;
-    if(!/^[a-z0-9._-]{3,32}$/.test(n)){$('#iErr').textContent=ERR.name;return}
-    const j=await post('invite',{name:n,role});if(j.ok){$('#iName').value='';showLink(j);loadTeam();load()}else $('#iErr').textContent=err(j)});
+    const d=$('#iName').value.trim().replace(/\s+/g,' '),role=$('#fInv input[name=role]:checked').value;
+    if(d.length<2||d.length>40||/[0-9٠-٩@#$%^&*()_+=<>/\\|{}\[\]"]/.test(d)){$('#iErr').textContent=ERR.display;return}
+    const j=await post('invite',{display:d,role});if(j.ok){$('#iName').value='';showLink(j);loadTeam();load()}else $('#iErr').textContent=err(j)});
   $('#tList').addEventListener('click',async(e)=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,n=b.dataset.n;
-    if(a==='remove-user'&&!confirm('تشيل «'+n+'» من الفريق؟ ما يقدر يدخل بعدها.'))return;
-    if(a==='reset'&&!confirm('رابط كلمة سر جديدة لـ«'+n+'»؟ كلمة سره الحالية تبقى لين يستخدم الرابط.'))return;
+    if(a==='remove-user'&&!await sure('تشيل «'+n+'» من الفريق؟ ما يقدر يدخل بعدها.','شيله'))return;
+    if(a==='reset'&&!await sure('رابط كلمة سر جديدة لـ«'+n+'»؟ كلمة سره الحالية تبقى لين يستخدم الرابط.','أنشئ الرابط'))return;
     const j=await post(a,{name:n});if(j.ok&&j.link)showLink(j);else if(!j.ok)$('#iErr').textContent=err(j);loadTeam();load()});
   $('#nlCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#nlL').textContent);$('#nlCopy').textContent='انسخ ✓'}catch(_){const r=document.createRange();r.selectNodeContents($('#nlL'));const s=getSelection();s.removeAllRanges();s.addRange(r)}});
-  $('#nlShare').addEventListener('click',()=>{navigator.share({text:'رابط دخولك لإدارة أكاديمية رمـز (لمرة وحدة، 24 ساعة):\n'+$('#nlL').textContent}).catch(()=>{})});
+  $('#nlShare').addEventListener('click',()=>{navigator.share({text:'رابط دخولك لإدارة أكاديمية رمـز (لمرة وحدة، 24 ساعة):\n'+$('#nlL').textContent+'\nاسم المستخدم حقك يطلع في الصفحة: احفظه.'}).catch(()=>{})});
 
   // ---- my password ----
   $('#fPw').addEventListener('submit',async(e)=>{e.preventDefault();$('#pErr').textContent='';const c=$('#pCur').value,p=$('#pNew').value;
@@ -1624,7 +1974,7 @@ CONTENT_JS = r'''
     const ps=$('#cPass');ps.textContent='';(r.passes||[]).forEach((t)=>ps.append(el('li',null,t)));$('#cPassW').hidden=!(r.passes||[]).length}
   const setSt=async(status)=>{if(!cur)return;const j=await post('content/status',{id:cur.id,status});if(j.ok){cur.status=status;show2(cur);list()}};
   $('#cApprove').addEventListener('click',()=>setSt('approved'));$('#cReturn').addEventListener('click',()=>setSt('returned'));
-  $('#cDel').addEventListener('click',async()=>{if(!cur||!confirm('تحذف تقرير «'+cur.title+'»؟'))return;const j=await post('content/delete',{id:cur.id});if(j.ok){cur=null;$('#cRep').hidden=true;list()}});
+  $('#cDel').addEventListener('click',async()=>{if(!cur||!await sure('تحذف تقرير «'+cur.title+'»؟','احذف'))return;const j=await post('content/delete',{id:cur.id});if(j.ok){cur=null;$('#cRep').hidden=true;list()}});
   return{open};
 '''
 ADMIN_HTML = ADMIN_HTML.replace('__CONTENT_JS__', CONTENT_JS)
@@ -1634,6 +1984,7 @@ def cmd_serve(a):
     db_open(a.db).close()
     token = load_token(a.admin_token_file)
     srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file))
+    threading.Thread(target=backup_daily, args=(a.db,), daemon=True).start()       # a copy a day, the 14 newest kept
     con = db_open(a.db)
     gate, sender = setting(con, 'login_gate') == 'on', sender_of(con)
     con.close()
@@ -1641,6 +1992,10 @@ def cmd_serve(a):
           f'content checks {"on" if load_api_key(a.api_key_file) else "off (no API key)"}, '
           f'readers\' login {"locked" if gate else "open"} (SMS {"ready" if load_sms_key(a.sms_key_file) and sender else "not set up"})', flush=True)
     srv.serve_forever()
+
+
+def cmd_backup(a):
+    print('backup:', os.path.join(backup_dir(a.db), make_backup(a.db)))
 
 
 def cmd_export(a):
@@ -1675,7 +2030,7 @@ def cmd_owner_link(a):
         sys.exit(f'«{name}» عضو مو مالك. المالك يقدر يعطيه رابط كلمة سر جديدة من صفحة الإدارة.')
     if not u and owner_count(con, besides=name) >= MAX_OWNERS:
         sys.exit(f'فيه {MAX_OWNERS} مالكين (أو دعوة مالك مفتوحة). شيل واحد أول: remove-user --name NAME')
-    print(make_link(con, name, 'owner', 'reset' if u else 'invite', SERVER))
+    print(make_link(con, name, 'owner', 'reset' if u else 'invite', SERVER, norm_display(getattr(a, 'display', None)) if getattr(a, 'display', None) else None))
     log(con, SERVER, 'owner-link', name)
 
 
@@ -1686,7 +2041,7 @@ def cmd_users(a):
     con = db_open(a.db)
     users, links = team(con)
     for x in users:
-        print(f"  • {x['name']} — {ROLE_AR.get(x['role'], x['role'])} (من {x['created_at']} UTC)")
+        print(f"  • {x['name']}{' (' + x['display'] + ')' if x.get('display') else ''} — {ROLE_AR.get(x['role'], x['role'])} (من {x['created_at']} UTC)")
     for x in links:
         print(f"  • {x['name']} — رابط {'دعوة' if x['kind'] == 'invite' else 'كلمة سر'} بانتظار، ينتهي {x['expires_at']} UTC")
     if not users and not links:
@@ -1743,7 +2098,7 @@ def cmd_login(a):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('serve', 'export', 'stats', 'remove', 'owner-link', 'users', 'remove-user', 'login'):
+    for name in ('serve', 'export', 'stats', 'remove', 'owner-link', 'users', 'remove-user', 'login', 'backup'):
         s = sub.add_parser(name)
         s.add_argument('--db', required=True)
         if name == 'serve':
@@ -1755,6 +2110,8 @@ if __name__ == '__main__':
             s.add_argument('--phone', required=True)
         if name in ('owner-link', 'remove-user'):
             s.add_argument('--name', required=True)
+        if name == 'owner-link':
+            s.add_argument('--display', help="the person's name as shown on the page")
         if name == 'login':
             g = s.add_mutually_exclusive_group()
             g.add_argument('--on', action='store_true')
@@ -1763,5 +2120,5 @@ if __name__ == '__main__':
             s.add_argument('--test', metavar='05XXXXXXXX')
             s.add_argument('--sms-key-file')
     a = p.parse_args()
-    {'serve': cmd_serve, 'export': cmd_export, 'stats': cmd_stats, 'remove': cmd_remove,
+    {'serve': cmd_serve, 'backup': cmd_backup, 'export': cmd_export, 'stats': cmd_stats, 'remove': cmd_remove,
      'owner-link': cmd_owner_link, 'users': cmd_users, 'remove-user': cmd_remove_user, 'login': cmd_login}[a.cmd](a)
