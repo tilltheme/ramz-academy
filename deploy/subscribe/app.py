@@ -33,7 +33,7 @@ standard library only, by design, on a server it shares with Ramz.
 
 Readers' login («دخول», 23 Dec 2026): a reader types their Saudi mobile number, gets a 6-digit code by SMS (Taqnyat,
 https://api.taqnyat.sa/v1/messages, Bearer key kept on the server: systemd credential «sms-key» or --sms-key-file) and is
-signed in for 30 days (an HttpOnly cookie; the database keeps only a hash of it). Caddy asks /api/auth/check before every
+signed in until the browser closes (an HttpOnly session cookie, 24 hours at most; the database keeps only a hash of it). Caddy asks /api/auth/check before every
 page of a memo's parts (forward_auth): signed in, or the lock off → the page; otherwise → /login/?next=… The lock is a
 setting owners switch on the admin page («الدخول»), off until then. Kept per reader: the number, when they joined and last
 signed in. Codes: 5 minutes, 5 tries, one a minute per number, a few an hour and a day per number, a daily cap for the
@@ -77,7 +77,7 @@ STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 
 STATUSES = ('needs_work', 'ai_ok', 'approved', 'returned')
 
 # readers' login: a code by SMS
-READER_DAYS = 30
+READER_HOURS = 24                              # the cookie ends when the browser closes (owner, 23 Dec); the server's limit
 OTP_MINUTES = 5
 OTP_TRIES = 5
 OTP_GAP = 60                                   # seconds between two codes to one number
@@ -518,12 +518,12 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             con.commit()
             return self.cookie(t, SESSION_DAYS * 86400)
 
-        # ---- readers: their own cookie (Lax, so a link from WhatsApp opens the page signed in), 30 days ----
+        # ---- readers: their own cookie (Lax, so a link from WhatsApp opens the page signed in), until the browser closes ----
         def reader_cookie_name(self):
             return '__Host-academy-reader' if self.https() else 'academy-reader'
 
-        def reader_cookie(self, value, age):
-            return ('Set-Cookie', f'{self.reader_cookie_name()}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}' + ('; Secure' if self.https() else ''))
+        def reader_cookie(self, value, age=None):     # no age: gone when the browser closes
+            return ('Set-Cookie', f'{self.reader_cookie_name()}={value}; Path=/; HttpOnly; SameSite=Lax' + (f'; Max-Age={age}' if age is not None else '') + ('; Secure' if self.https() else ''))
 
         def reader_token(self):
             try:
@@ -631,12 +631,12 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                         con.execute('DELETE FROM reader_codes WHERE phone=?', (phone,))
                         con.execute('INSERT INTO readers VALUES (?,?,?) ON CONFLICT(phone) DO UPDATE SET last_at=excluded.last_at', (phone, now_s(), now_s()))
                         t = secrets.token_urlsafe(32)
-                        con.execute('INSERT INTO reader_sessions VALUES (?,?,?,?)', (sha(t), phone, now_s(), now_s(timedelta(days=READER_DAYS))))
+                        con.execute('INSERT INTO reader_sessions VALUES (?,?,?,?)', (sha(t), phone, now_s(), now_s(timedelta(hours=READER_HOURS))))
                         con.execute('DELETE FROM reader_sessions WHERE expires_at < ?', (now_s(),))
                         con.commit()
                     finally:
                         con.close()
-                return self.reply(200, {'ok': True}, [self.reader_cookie(t, READER_DAYS * 86400)])
+                return self.reply(200, {'ok': True}, [self.reader_cookie(t)])
             if act in ('logout', 'delete'):
                 with lock:
                     con = db_open(db_path)

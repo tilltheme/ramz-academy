@@ -1177,3 +1177,7 @@ details.reveal > p { background: var(--paper); border-radius: 18px; padding: 14p
 .pg-acct p { margin: 0 !important; flex: 1 1 220px; font-weight: 700 !important; color: var(--ink) !important; }
 .pg-acct bdi { font-weight: 900; }
 .pg-acct .btn { min-height: 44px; padding: 10px 18px 12px; font-size: 15px; }
+/* header: «تسجيل الدخول» / «حسابي» (shown on phones too, where the menu is hidden) */
+.top .hd-in { margin-inline-start: auto; margin-inline-end: 18px; min-height: 44px; padding: 9px 18px 11px; font-size: 15px; }
+.top .hd-in[hidden] { display: none; }
+@media (max-width: 860px) { .top { flex-wrap: wrap; row-gap: 10px; } .top .hd-in { margin-inline-end: 0; padding: 8px 14px 10px; font-size: 14px; } }

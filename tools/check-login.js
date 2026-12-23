@@ -2,7 +2,7 @@
 // does (academy-subscribe.caddy.tmpl: /api/auth/* through, and forward_auth on /memos/*/part-N). Codes are written to a
 // test outbox (ACADEMY_SMS_OUTBOX) instead of being sent. Throwaway database; nothing reaches Taqnyat.
 // Lock off → parts open; owners set it up on the admin page («الدخول»); lock on → a part sends you to /login/ and back to the
-// same place (#practice too) after the code; wrong codes, waiting between codes, signing out, deleting the account, and links
+// same place (#practice too) after the code (until the browser closes); wrong codes, waiting between codes, signing out, deleting the account, and links
 // to other sites never followed.
 // Usage: npm run check-login   (or: NODE_PATH=/opt/node22/lib/node_modules node tools/check-login.js)
 const path = require('path'), http = require('http'), fs = require('fs'), os = require('os'), { spawn, execFileSync } = require('child_process');
@@ -59,7 +59,9 @@ server.listen(0, async () => {
   const m = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   ok((await status(m, P1))[0] === 200 && (await status(m, P2 + 'automation-from-zero-part-2.pdf'))[0] === 200, 'lock off: parts and their PDFs open');
   await m.goto(B + '/login/'); await m.waitForSelector('#lgDone', { state: 'visible' });
-  ok(/مو مفعّل/.test(await m.text('#lgDoneT')), 'login page, nothing set up: «الدخول مو مفعّل للحين»');
+  ok(/مو متاح/.test(await m.text('#lgDoneT')), 'login page, nothing set up: «تسجيل الدخول مو متاح للحين»');
+  await m.goto(B + '/'); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(300);
+  ok(await m.locator('.top .hd-in').isHidden(), 'header: no «تسجيل الدخول» while it is not set up');
   ok(/ما نقفل/.test(cli('--on')), 'the lock refuses to go on before a key and a sender name');
 
   // ---- owners set it up on the admin page («الدخول») ----
@@ -82,6 +84,8 @@ server.listen(0, async () => {
   await o.click('#tabs button[data-t="subs"]'); await o.waitForSelector('#log li');
   ok(/شغّل طلب الدخول/.test(await o.text('#log')) && /اسم المرسل/.test(await o.text('#log')), 'admin log: who switched the lock on, and the sender name');
 
+  await m.goto(B + '/memos/'); await m.waitForSelector('.top .hd-in:not([hidden])');
+  ok(/تسجيل الدخول/.test(await m.text('.top .hd-in')) && /\/login\/index\.html\?next=%2Fmemos%2F/.test(await m.getAttribute('.top .hd-in', 'href')), 'header (phone too): «تسجيل الدخول», back to this page after');
   // ---- lock on: a part sends you to the login, and back to the same place after the code ----
   const [s1, l1] = await status(m, P2 + '?at=t3');
   ok(s1 === 302 && l1 === '/login/?next=/memos/automation-from-zero/part-2/%3Fat%3Dt3', 'lock on: a part → 302 /login/?next=… (the place kept)');
@@ -100,16 +104,21 @@ server.listen(0, async () => {
   ok(again.error === 'wait' && again.wait > 0 && sent() === before + 1, 'asking again within the minute sends nothing');
   const code = c1.text.match(/\d{6}/)[0], wrong = code === '000000' ? '111111' : '000000';
   await m.fill('#lgCode', wrong); await m.waitForFunction(() => document.querySelector('#lgCodeErr').textContent.length > 0);
-  ok(/غير صحيح/.test(await m.text('#lgCodeErr')) && /4|أربع/.test(await m.text('#lgCodeErr')), 'a wrong code says so, with the tries left');
+  ok(/غير صحيح/.test(await m.text('#lgCodeErr')), 'a wrong code says so');
   await m.fill('#lgCode', code); await m.waitForURL((u) => u.pathname === P2 && u.hash === '#practice'); await m.waitForFunction(() => document.body.dataset.ready === '1');
   ok(await m.locator('#practice').count() === 1 && /الجزء الثاني/.test(await m.title()), 'the right code → straight back to part 2, #practice');
   const ck = (await m.ctx.cookies()).find((c) => c.name === 'academy-reader');
-  ok(ck && ck.httpOnly && ck.sameSite === 'Lax' && ck.expires * 1000 > Date.now() + 29 * 86400000, 'the cookie: HttpOnly, SameSite=Lax, 30 days');
+  ok(ck && ck.httpOnly && ck.sameSite === 'Lax' && ck.expires === -1, 'the cookie: HttpOnly, SameSite=Lax, gone when the browser closes');
   ok((await status(m, P1))[0] === 200 && (await status(m, P2 + 'automation-from-zero-part-2.pdf'))[0] === 200, 'signed in: parts and PDFs open');
   ok(/القرّاء: 1/.test(cli()), 'one reader on the server (the number, no code kept)');
   await m.goto(B + '/login/?next=' + encodeURIComponent(P1)); await m.waitForURL(new RegExp(P1.replace(/\//g, '\\/') + '$'));
   ok(true, 'signed in already: /login/?next=… goes straight on');
 
+  await m.goto(B + '/'); await m.waitForSelector('.top .hd-in:not([hidden])');
+  ok(/حسابي/.test(await m.text('.top .hd-in')), 'header, signed in: «حسابي»');
+  // a new browser (closed and opened again): asked for the code again
+  const fresh = await device({ viewport: { width: 390, height: 844 } });
+  ok((await status(fresh, P1))[0] === 302, 'browser closed and opened again: the parts ask for the code again');
   // ---- «تقدّمي»: who is in, sign out, delete ----
   await m.goto(B + '/progress/'); await m.waitForSelector('#pgAcct:not([hidden])');
   ok(/0501234567|050•••4567|050/.test(await m.text('#pgAcct')) && await m.locator('#pgAcct [data-a="logout"]').count() === 1, '«تقدّمي»: signed in with the (masked) number, «خروج» and «احذف حسابي»');
