@@ -50,7 +50,9 @@ password hashes: it is for the owners only.
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
-import argparse, csv, hashlib, hmac, io, json, os, re, secrets, sqlite3, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, csv, hashlib, hmac, io, json, os, re, secrets, smtplib, sqlite3, ssl, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+from email.message import EmailMessage
+from email.utils import formataddr
 from datetime import datetime, timedelta, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -81,7 +83,7 @@ LOG_PAGE = 50
 # the log's filter: each kind of action and the actions it holds
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
-             'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify')}
+             'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 # beside the app on the server (install.sh copies it); in the repository, from studio/guidelines
 GUIDELINES = next((f for f in (os.path.join(HERE, 'guidelines.json'), os.path.join(HERE, '..', '..', 'studio', 'guidelines', 'guidelines.json')) if os.path.exists(f)), os.path.join(HERE, 'guidelines.json'))
@@ -189,13 +191,15 @@ def db_open(path):
     con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     # the team: who can sign in, their one-time links (only a hash of the code is kept), and open sessions (hashed too)
     users_sql = '''CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('owner','member','writer','reviewer')),
-        pw TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT, display TEXT, last_login TEXT, disabled INTEGER NOT NULL DEFAULT 0, phone TEXT)'''
+        pw TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT, display TEXT, last_login TEXT, disabled INTEGER NOT NULL DEFAULT 0, phone TEXT, email TEXT)'''
     old = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
     if old and "'reviewer'" not in old[0]:        # a new role (or the columns after it): rebuild with the wider check, same rows
         cols = ','.join(r[1] for r in con.execute('PRAGMA table_info(users)'))
         con.executescript('BEGIN; ' + users_sql.replace('users (', 'users_new (', 1) + f'; INSERT INTO users_new ({cols}) SELECT {cols} FROM users; '
                           'DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT;')
     con.execute(users_sql)
+    if 'email' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:   # alerts by email (owner, 23 Dec)
+        con.execute('ALTER TABLE users ADD COLUMN email TEXT')
     # report comments between the writer and the reviewers, and what Claude spent (for the month's cap)
     con.execute('CREATE TABLE IF NOT EXISTS comments (sub TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS spend (at TEXT NOT NULL, user TEXT NOT NULL, cost REAL NOT NULL)')
@@ -368,20 +372,21 @@ def month_spent(con):
     return round(con.execute('SELECT COALESCE(SUM(cost),0) FROM spend WHERE at >= ?', (datetime.now(timezone.utc).strftime('%Y-%m-01'),)).fetchone()[0], 2)
 
 
-def notify(con, who, text, sms_key_file=None):
-    """an SMS to these team members (their own numbers, set on the admin page), in the background; only when the owners left
-    alerts on and Taqnyat is set up. A failed alert never stops the action it tells about."""
-    if setting(con, 'notify', 'on') != 'on':
+def notify(con, who, subject, text, smtp_file=None):
+    """an email to these team members (their own addresses, set on the admin page), in the background; only when the owners
+    left alerts on and a mailbox is set up on the server. A failed alert never stops the action it tells about."""
+    if setting(con, 'notify', 'on') != 'on' or not who:
         return
-    key, sender = load_sms_key(sms_key_file), sender_of(con)
-    if not (key and sender and who):
+    cfg = load_smtp(smtp_file)
+    if not cfg:
         return
-    phones = [p for (p,) in con.execute('SELECT phone FROM users WHERE name IN (' + ','.join('?' * len(who)) + ') AND phone IS NOT NULL AND disabled=0', list(who))]
+    to = [e for (e,) in con.execute('SELECT email FROM users WHERE name IN (' + ','.join('?' * len(who)) + ') AND email IS NOT NULL AND disabled=0', list(who))]
     db = con.execute('PRAGMA database_list').fetchone()[2]
+    body = text + f'\n\nافتح صفحة الإدارة: {SITE}/admin/\n\n— أكاديمية رمـز'
 
     def go():
-        for ph in phones:
-            ok, why = send_sms(key, sender, ph, text)
+        for e in to:
+            ok, why = send_mail(cfg, e, 'أكاديمية رمـز: ' + subject, body)
             if not ok:
                 c = db_open(db)
                 try:
@@ -414,8 +419,8 @@ def make_link(con, name, role, kind, by, display=None):
 
 def team(con):
     tidy(con)
-    users = [dict(zip(('name', 'role', 'created_at', 'created_by', 'display', 'last_login', 'disabled', 'phone'), r)) for r in
-             con.execute("SELECT name,role,created_at,created_by,display,last_login,disabled,phone FROM users ORDER BY role<>'owner', disabled, created_at")]
+    users = [dict(zip(('name', 'role', 'created_at', 'created_by', 'display', 'last_login', 'disabled', 'email'), r)) for r in
+             con.execute("SELECT name,role,created_at,created_by,display,last_login,disabled,email FROM users ORDER BY role<>'owner', disabled, created_at")]
     links = [dict(zip(('name', 'role', 'kind', 'created_at', 'created_by', 'expires_at', 'display'), r)) for r in
              con.execute('SELECT name,role,kind,created_at,created_by,expires_at,display FROM links ORDER BY created_at')]
     return users, links
@@ -457,6 +462,54 @@ def load_sms_key(path=None):
         except OSError:
             pass
     return None
+
+
+def load_smtp(path=None):
+    """the mailbox the alerts are sent from: JSON {host, port, user, password, from} (systemd credential «smtp», root-only file)"""
+    for p in filter(None, [path, os.path.join(os.environ['CREDENTIALS_DIRECTORY'], 'smtp') if os.environ.get('CREDENTIALS_DIRECTORY') else None]):
+        try:
+            c = json.load(open(p, encoding='utf-8'))
+            if c.get('host') and c.get('user') and c.get('password'):
+                c['port'] = int(c.get('port') or 587)
+                c['from'] = c.get('from') or c['user']
+                return c
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    return None
+
+
+def norm_email(raw):
+    v = str(raw or '').strip().lower()
+    return v if len(v) <= 120 and re.fullmatch(r"[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}", v) else None
+
+
+def send_mail(cfg, to, subject, text):
+    """→ (True, '') or (False, why). Tests set ACADEMY_MAIL_OUTBOX: the mail is written there (one JSON line), nothing is sent."""
+    outbox = os.environ.get('ACADEMY_MAIL_OUTBOX')
+    if outbox:
+        with open(outbox, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'to': to, 'from': cfg['from'], 'subject': subject, 'text': text}, ensure_ascii=False) + '\n')
+        return True, ''
+    m = EmailMessage()
+    m['From'] = formataddr(('أكاديمية رمـز', cfg['from']))
+    m['To'] = to
+    m['Subject'] = subject
+    m.set_content(text)
+    try:
+        ctx = ssl.create_default_context()
+        if cfg['port'] == 465:
+            srv = smtplib.SMTP_SSL(cfg['host'], 465, timeout=20, context=ctx)
+        else:
+            srv = smtplib.SMTP(cfg['host'], cfg['port'], timeout=20)
+            srv.starttls(context=ctx)
+        with srv:
+            srv.login(cfg['user'], cfg['password'])
+            srv.send_message(m)
+        return True, ''
+    except smtplib.SMTPAuthenticationError:
+        return False, 'اسم المستخدم أو كلمة سر البريد غلط'
+    except (OSError, smtplib.SMTPException) as e:
+        return False, f'ما قدرنا نرسل: {type(e).__name__}'
 
 
 def setting(con, key, default=''):
@@ -612,7 +665,7 @@ class Fails:
             self.d.setdefault((kind, key), []).append(time.monotonic())
 
 
-def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
+def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file=None):
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
     otp_ip, otp_phone = Limiter(OTP_IP), [Limiter(r) for r in OTP_PHONE]
     jobs, jobs_lock = {}, threading.Lock()
@@ -861,7 +914,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                     return self.reply(401, {'ok': False, 'error': 'login'})
                 if path == '/api/admin/me':
                     return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file)),
-                                            'phone': con.execute('SELECT phone FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
+                                            'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
                         return self.reply(403, {'ok': False, 'error': 'role'})
@@ -977,7 +1030,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                                             'sender': sender_of(con), 'guidelines': g, 'db_size': size, 'backups': backups(db_path), 'keep': BACKUP_KEEP,
                                             'spent': month_spent(con), 'cap': float(setting(con, 'claude_month_cap', '0') or 0),
                                             'notify': setting(con, 'notify', 'on') == 'on', 'notify_error': setting(con, 'notify_last_error'),
-                                            'phones': con.execute('SELECT COUNT(*) FROM users WHERE phone IS NOT NULL').fetchone()[0]})
+                                            'mail': bool(load_smtp(smtp_file)), 'mail_from': (load_smtp(smtp_file) or {}).get('from', ''),
+                                            'emails': con.execute('SELECT COUNT(*) FROM users WHERE email IS NOT NULL').fetchone()[0]})
                 if path == '/api/admin/backup':                      # download one copy (owners), logged
                     name = (urllib.parse.parse_qs(query).get('f') or [''])[0]
                     if name not in [b['name'] for b in backups(db_path)]:
@@ -1167,7 +1221,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 con.commit()
                 log(con, me['name'], 'content-check', title)
                 if me['role'] == 'writer':
-                    notify(con, reviewers(con), f'أكاديمية رمـز: تقرير جديد «{title}» من {names_of(con).get(me["name"], me["name"])}. {SITE}/admin/', sms_key_file)
+                    notify(con, reviewers(con), f'تقرير جديد «{title}»', f'رفع {names_of(con).get(me["name"], me["name"])} تقرير جديد: «{title}». يحتاج مراجعتك: تعتمده أو ترجّعه.', smtp_file)
                 return self.reply(200, {'ok': True, 'id': sid, 'status': status})
             sid = str(body.get('id') or '')[:32]
             r = con.execute('SELECT by,title,decisions FROM submissions WHERE id=?', (sid,)).fetchone()
@@ -1181,7 +1235,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 con.commit()
                 log(con, me['name'], 'content-' + st, r[1])
                 if r[0] != me['name']:
-                    notify(con, [r[0]], f'أكاديمية رمـز: تقريرك «{r[1]}» ' + ('اعتمد.' if st == 'approved' else 'رجع لك بملاحظات.') + f' {SITE}/admin/', sms_key_file)
+                    notify(con, [r[0]], ('اعتمد تقريرك' if st == 'approved' else 'رجع لك تقريرك') + f' «{r[1]}»',
+                           f'تقريرك «{r[1]}» ' + ('اعتمده ' if st == 'approved' else 'رجّعه لك بملاحظات ') + names_of(con).get(me['name'], me['name']) + '.', smtp_file)
                 return self.reply(200, {'ok': True, 'status': st})
             if act == 'content/comment':                             # a note on the report, between the writer and the reviewers
                 text = norm_text(body.get('text'), 1000)
@@ -1190,7 +1245,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 con.execute('INSERT INTO comments VALUES (?,?,?,?)', (sid, me['name'], now_s(), text))
                 con.commit()
                 to = reviewers(con, me['name']) if me['name'] == r[0] else [r[0]]
-                notify(con, to, f'أكاديمية رمـز: تعليق على «{r[1]}» من {names_of(con).get(me["name"], me["name"])}. {SITE}/admin/', sms_key_file)
+                notify(con, to, f'تعليق على «{r[1]}»', f'{names_of(con).get(me["name"], me["name"])} علّق على «{r[1]}»:\n\n{text}', smtp_file)
                 return self.reply(200, {'ok': True})
             if act == 'content/ignore':                              # set a finding aside, with the reason (reviewers); null brings it back
                 if me['role'] not in REVIEW_ROLES:
@@ -1276,14 +1331,14 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 return self.reply(401, {'ok': False, 'error': 'login'})
             if act.startswith('content/'):
                 return self.content_post(act, body, con, me)
-            if act == 'myphone':                                     # my own number, for the alerts
-                raw = str(body.get('phone') or '').strip()
-                ph = norm_phone(raw) if raw else None
-                if raw and not ph:
-                    return self.reply(400, {'ok': False, 'error': 'phone'})
-                con.execute('UPDATE users SET phone=? WHERE name=?', (ph, me['name']))
+            if act == 'myemail':                                     # my own address, for the alerts
+                raw = str(body.get('email') or '').strip()
+                em = norm_email(raw) if raw else None
+                if raw and not em:
+                    return self.reply(400, {'ok': False, 'error': 'email'})
+                con.execute('UPDATE users SET email=? WHERE name=?', (em, me['name']))
                 con.commit()
-                return self.reply(200, {'ok': True, 'phone': ph})
+                return self.reply(200, {'ok': True, 'email': em})
             if me['role'] in CONTENT_ONLY and act != 'password':      # writers and reviewers: their password, and the content section only
                 return self.reply(403, {'ok': False, 'error': 'role'})
             if act == 'remove':
@@ -1332,6 +1387,16 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 set_setting(con, 'claude_month_cap', str(cap))
                 log(con, me['name'], 'claude-cap', str(cap))
                 return self.reply(200, {'ok': True, 'cap': cap})
+            if act == 'mail/test':                                   # a test email to me
+                cfg = load_smtp(smtp_file)
+                to = con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]
+                if not cfg or not to:
+                    return self.reply(400, {'ok': False, 'error': 'no_mail' if not cfg else 'no_email'})
+                ok, why = send_mail(cfg, to, 'أكاديمية رمـز: إيميل تجربة', 'وصلك؟ يعني تنبيهات صفحة الإدارة توصل لبريدك.\n\n— أكاديمية رمـز')
+                if not ok:
+                    set_setting(con, 'notify_last_error', f'{now_s()} {why}')
+                log(con, me['name'], 'mail-test', 'ok' if ok else why)
+                return self.reply(200 if ok else 502, {'ok': ok, 'error': why, 'to': to})
             if act == 'notify':
                 on = body.get('on') is True
                 set_setting(con, 'notify', 'on' if on else 'off')
@@ -1421,12 +1486,12 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 end_sessions(con, name)
                 log(con, me['name'], 'signout', name)
                 return self.reply(200, {'ok': True})
-            if act == 'phone':
-                raw = str(body.get('phone') or '').strip()
-                ph = norm_phone(raw) if raw else None
-                if raw and not ph:
-                    return self.reply(400, {'ok': False, 'error': 'phone'})
-                con.execute('UPDATE users SET phone=? WHERE name=?', (ph, name))
+            if act == 'email':
+                raw = str(body.get('email') or '').strip()
+                em = norm_email(raw) if raw else None
+                if raw and not em:
+                    return self.reply(400, {'ok': False, 'error': 'email'})
+                con.execute('UPDATE users SET email=? WHERE name=?', (em, name))
                 con.commit()
                 return self.reply(200, {'ok': True})
             if act == 'reset':
@@ -1671,7 +1736,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="acts" id="cOwner" hidden style="margin-top:12px"><button class="btn" id="cApprove">اعتمد</button><button class="btn line" id="cReturn">رجّعه للكاتب</button><button class="btn line" id="cDel">احذف التقرير</button></div>
 <div class="cmp" id="cCmp" hidden></div>
 <div id="cGroups"></div><div id="cPassW" hidden><h3 class="grp">مطابق</h3><ul class="okl" id="cPass"></ul></div>
-<div class="coms"><h3 class="grp">التعليقات</h3><p class="sub">بين الكاتب والمراجعين على هذا التقرير. يوصلهم تنبيه برسالة لو أرقامهم مضافة.</p><div id="cComs"></div>
+<div class="coms"><h3 class="grp">التعليقات</h3><p class="sub">بين الكاتب والمراجعين على هذا التقرير. يوصلهم تنبيه بالإيميل لو بريدهم مضاف.</p><div id="cComs"></div>
 <form class="cform" id="cComF" novalidate><textarea id="cComT" maxlength="1000" placeholder="اكتب تعليقك" aria-label="تعليق"></textarea><button class="btn">أرسل</button></form></div></section>
 <h2 class="sec">التقارير</h2><p class="sub" id="cListS">كل فحص ينحفظ تقريره هنا، تحت مذكرته وجزئه.</p><div id="cList"></div>
 </div>
@@ -1718,8 +1783,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <h2 class="sec">صرف Claude</h2><p class="sub">كل فحص يصرف من رصيد حساب Console. حط حد للشهر: لما يوصله الصرف، يوقف أي فحص جديد لين الشهر الجاي (الخطوات اللي انفحصت قبل تبقى ببلاش).</p>
 <div class="sysr"><b>هالشهر</b><span id="spNow">—</span><small id="spNote"></small></div>
 <form class="xlrow" id="fCap2" novalidate><div class="search" style="margin:0"><input class="f" id="capIn" dir="ltr" inputmode="decimal" maxlength="8" placeholder="مثل 30" aria-label="حد الشهر بالدولار"></div><button class="btn">احفظ الحد</button></form>
-<h2 class="sec">التنبيهات برسالة</h2><p class="sub">رسالة على الجوال (تقنيات): للمراجعين لما يرفع كاتب مذكرة أو يعلّق، وللكاتب لما يعتمد تقريره أو يرجع له أو يجيه تعليق. كل شخص يحط رقمه من «الإعدادات»، والمالك يحطه لأي عضو من «الفريق».</p>
+<h2 class="sec">التنبيهات بالإيميل</h2><p class="sub">إيميل للمراجعين لما يرفع كاتب مذكرة أو يعلّق، وللكاتب لما يعتمد تقريره أو يرجع له أو يجيه تعليق. كل شخص يحط بريده من «الإعدادات»، والمالك يحطه لأي عضو من «الفريق».</p>
+<div class="sysr"><b id="mlS">بريد الإرسال</b><span id="mlB">—</span><small id="mlNote"></small></div>
 <div class="sysr"><b id="ntS">—</b><button class="btn line" id="ntBtn" type="button">—</button><small id="ntNote"></small></div>
+<div class="acts" style="margin-top:10px"><button class="btn line" id="mlTest" type="button">أرسل إيميل تجربة لي</button></div>
 <h2 class="sec">النسخ الاحتياطية</h2>
 <p class="sub">كل يوم تنحفظ نسخة من قائمة المسجّلين والتقارير وحسابات الفريق على الخادم، ونحتفظ بآخر <span id="bkKeep">14</span>. نزّل نسخة من وقت لوقت واحفظها عندك برّا الخادم: لو صار للخادم شي، هي اللي ترجّع كل شي. فيها أرقام المسجّلين: لا ترسلها لأحد.</p>
 <div class="acts" style="margin-top:12px"><button class="btn sig" id="bkNow">خذ نسخة الحين</button></div>
@@ -1740,8 +1807,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <label>كلمة السر الجديدة (12 حرف أو أكثر)<input class="f" id="pNew" type="password" autocomplete="new-password" dir="ltr"></label>
 <label>الجديدة مرة ثانية<input class="f" id="pNew2" type="password" autocomplete="new-password" dir="ltr"></label>
 <p class="err" id="pErr" role="alert"></p><button class="btn">احفظ</button></form></div>
-<div class="box"><h3>رقم جوالك للتنبيهات</h3><form id="fMyPh" novalidate><p class="sub" style="margin-top:-6px">توصلك رسالة لما يجيك تقرير جديد أو تعليق أو يتغيّر حال تقريرك. فاضي = بدون تنبيهات.</p>
-<input class="f" id="myPh" dir="ltr" inputmode="tel" maxlength="20" placeholder="05XXXXXXXX" aria-label="رقم جوالك"><p class="err" id="myPhE" role="alert"></p><button class="btn">احفظ</button></form></div>
+<div class="box"><h3>بريدك للتنبيهات</h3><form id="fMyEm" novalidate><p class="sub" style="margin-top:-6px">يوصلك إيميل لما يجيك تقرير جديد أو تعليق أو يتغيّر حال تقريرك. فاضي = بدون تنبيهات.</p>
+<input class="f" id="myEm" type="email" dir="ltr" maxlength="120" autocomplete="email" placeholder="name@example.com" aria-label="بريدك"><p class="err" id="myEmE" role="alert"></p><button class="btn">احفظ</button></form></div>
 <button class="btn wide" id="out">تسجيل الخروج</button>
 </aside>
 <script>
@@ -1769,7 +1836,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const post=async(a,b)=>{try{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});let j={};try{j=await r.json()}catch(_){}return Object.assign({status:r.status},j)}catch(_){return{status:0,error:'net'}}};
   const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain';if(v!=='vMain'){side(false);$('#tabs').hidden=true;document.body.classList.remove('nav-on')}};
   const side=(on)=>{$('#side').hidden=$('#scrim').hidden=!on;$('#gear').setAttribute('aria-expanded',String(on));if(on)$('#sideX').focus();else if(document.activeElement&&$('#side').contains(document.activeElement))$('#gear').focus()};
-  const ERR={wrong:'الاسم أو كلمة السر غلط.',disabled:'حسابك موقوف. كلّم المالك.',phone:'اكتب رقم جوال سعودي يبدأ بـ 05.',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
+  const ERR={wrong:'الاسم أو كلمة السر غلط.',disabled:'حسابك موقوف. كلّم المالك.',phone:'اكتب رقم جوال سعودي يبدأ بـ 05.',email:'اكتب بريد صحيح، مثل name@example.com.',no_mail:'بريد الإرسال ما انضاف على الخادم للحين.',no_email:'حط بريدك أول من «الإعدادات».',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
     password:'كلمة السر لازم 12 حرف أو أكثر، ومو نفس اسم المستخدم.',link:'الرابط انتهى أو انستخدم قبل. اطلب رابط جديد من المالك.',taken:'هذا الاسم موجود من قبل.',
     name:'اسم المستخدم 3–32 حرف إنجليزي أو رقم، بدون مسافات.',display:'اكتب اسم الشخص: من حرفين إلى 40 حرف، بدون أرقام أو رموز.',owners_full:'فيه مالكين اثنين — الجديد يكون عضو.',is_owner:'المالك ما يتغيّر من هنا.',login:'انتهى الدخول. ادخل مرة ثانية.'};
   const err=(j)=>ERR[j.error]||(j.status===429?ERR.locked:'صار خطأ. جرّب مرة ثانية.');
@@ -1794,13 +1861,13 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),'claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');if(m.display)NAMES[m.who]=m.display;
     $('#me').innerHTML=(m.display?esc(m.display)+' <span style="font-size:15px;color:rgba(242,239,232,.62)">'+esc(m.who)+'</span>':esc(m.who))+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
-    $('#myPh').value=m.phone?'0'+m.phone.slice(4):'';
+    $('#myEm').value=m.email||'';
     $('#navMe').innerHTML=esc(m.display||m.who)+'<small>'+ROLE[m.role]+(m.display?' · <bdi dir="ltr">'+esc(m.who)+'</bdi>':'')+'</small>';
     const mine=NAV[m.role]||[];if(!mine.includes(tab))tab=mine[0];
     const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
@@ -1850,10 +1917,14 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     $('#spNow').textContent=money(j.spent)+(j.cap?' من '+money(j.cap):'');$('#spNow').className=j.cap&&j.spent>=j.cap?'no2':'';
     $('#spNote').textContent=j.cap?(j.spent>=j.cap?'وصل الحد: الفحوصات الجديدة واقفة لين الشهر الجاي أو ترفع الحد.':'باقي '+money(j.cap-j.spent)+' لهالشهر.'):'ما فيه حد للحين.';$('#capIn').value=j.cap||'';
     $('#ntS').textContent=j.notify?'التنبيهات شغّالة':'التنبيهات موقفة';$('#ntBtn').textContent=j.notify?'أوقفها':'شغّلها';$('#ntBtn').dataset.on=j.notify?'0':'1';
-    $('#ntNote').innerHTML=(!j.sms||!j.sender?'تحتاج مفتاح تقنيات واسم مرسل أول، وبعدها توصل. ':'')+'أرقام مضافة: '+j.phones+(j.notify_error?' · آخر خطأ: '+esc(j.notify_error):'');
+    $('#mlB').className=j.mail?'ok2':'no2';$('#mlB').textContent=j.mail?'مربوط':'ناقص';
+    $('#mlNote').innerHTML=j.mail?'الإيميلات تطلع من <bdi dir="ltr">'+esc(j.mail_from)+'</bdi>':'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --smtp</bdi> (بريد الإرسال وكلمة سر التطبيقات). لين ينضاف، ما يطلع أي إيميل.';
+    $('#ntNote').innerHTML='بريد مضاف لـ '+j.emails+' من الفريق'+(j.notify_error?' · آخر خطأ: '+esc(j.notify_error):'');
     $('#bkList').innerHTML=j.backups.length?j.backups.map((b,i)=>'<div class="row"><div class="who"><b>'+esc(when(b.at))+'</b>'+(i?'':'<span class="tag">الأحدث</span>')+'<div class="meta"><span>'+size(b.size)+'</span><span class="ph" style="margin:0">'+esc(b.name)+'</span></div></div><div class="ra"><a class="btn" href="/api/admin/backup?f='+encodeURIComponent(b.name)+'">نزّلها</a></div></div>').join('')
       :'<p class="empty">ما فيه نسخة للحين. أول نسخة تنحفظ تلقائي خلال ساعة، أو اضغط «خذ نسخة الحين».</p>'};
   $('#fCap2').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('claude/cap',{cap:+($('#capIn').value||0)});toast(j.ok?(j.cap?'انحفظ الحد: '+money(j.cap)+' في الشهر.':'شلنا الحد.'):'اكتب رقم بالدولار، مثل 30.');loadSys()});
+  $('#mlTest').addEventListener('click',async()=>{$('#mlTest').disabled=true;const j=await post('mail/test');$('#mlTest').disabled=false;
+    toast(j.ok?'انرسل إيميل تجربة لـ '+j.to+'. شيّك بريدك (والرسائل غير المرغوبة).':(ERR[j.error]||'ما انرسل: '+(j.error||'خطأ')));loadSys()});
   $('#ntBtn').addEventListener('click',async()=>{const j=await post('notify',{on:$('#ntBtn').dataset.on==='1'});if(j.ok)loadSys()});
   $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
   $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
@@ -1912,9 +1983,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const nm=(x)=>(x.display?'<b class="dn">'+esc(x.display)+'</b> ':'')+'<span class="nm">'+esc(x.name)+'</span>';
     const ago=(x)=>x.last_login?'آخر دخول '+esc(when(x.last_login)):'ما دخل للحين';
     const u=j.users.map((x)=>'<div class="mrow'+(x.disabled?' wait':'')+'"><div>'+nm(x)+'<span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.disabled?'<span class="tag">موقوف</span>':'')+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
-      '<div class="meta"><span>'+ago(x)+'</span><span>· '+(x.created_by?'أضافه '+who(x.created_by)+' ':'انضاف ')+esc(when(x.created_at))+'</span>'+(x.phone?'<span>· التنبيهات على <bdi dir="ltr">'+esc('0'+x.phone.slice(4))+'</bdi></span>':'')+'</div></div>'+
+      '<div class="meta"><span>'+ago(x)+'</span><span>· '+(x.created_by?'أضافه '+who(x.created_by)+' ':'انضاف ')+esc(when(x.created_at))+'</span>'+(x.email?'<span>· التنبيهات على <bdi dir="ltr">'+esc(x.email)+'</bdi></span>':'')+'</div></div>'+
       (x.role!=='owner'?'<div class="ra">'+(x.disabled?'<button class="btn" data-a="enable" data-n="'+esc(x.name)+'">رجّع الحساب</button>':'<button class="btn quiet" data-a="disable" data-n="'+esc(x.name)+'">أوقف الحساب</button><button class="btn quiet" data-a="signout" data-n="'+esc(x.name)+'">طلّعه من كل الأجهزة</button>')+
-        '<button class="btn quiet" data-a="phone" data-n="'+esc(x.name)+'" data-p="'+esc(x.phone?'0'+x.phone.slice(4):'')+'">رقم التنبيهات</button><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
+        '<button class="btn quiet" data-a="email" data-n="'+esc(x.name)+'" data-p="'+esc(x.email||'')+'">بريد التنبيهات</button><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
     const l=j.links.map((x)=>'<div class="mrow wait"><div>'+nm(x)+'<span class="tag soft">'+(x.kind==='reset'?'رابط كلمة سر':'دعوة '+ROLE[x.role])+' بانتظار</span>'+
       '<div class="meta"><span>ينتهي '+esc(when(x.expires_at))+'</span></div></div><div class="ra"><button class="btn quiet" data-a="cancel" data-n="'+esc(x.name)+'">إلغاء</button></div></div>').join('');
     $('#tList').innerHTML=u+l;const room=j.owner_room,o=$('#rOwner input');o.disabled=!room;$('#rOwner').classList.toggle('off',!room);
@@ -1930,14 +2001,14 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(a==='reset'&&!await sure('رابط كلمة سر جديدة لـ«'+n+'»؟ كلمة سره الحالية تبقى لين يستخدم الرابط.','أنشئ الرابط'))return;
     if(a==='disable'&&!await sure('توقف حساب «'+(NAMES[n]||n)+'»؟ يطلع من كل الأجهزة وما يقدر يدخل لين ترجّعه. بياناته وتقاريره تبقى.','أوقف الحساب'))return;
     if(a==='signout'&&!await sure('تطلّع «'+(NAMES[n]||n)+'» من كل الأجهزة الحين؟ يقدر يدخل مرة ثانية بكلمة سره.','طلّعه'))return;
-    if(a==='phone'){const v=await sureIn('رقم جوال «'+(NAMES[n]||n)+'» للتنبيهات (فاضي = بدون تنبيهات):','احفظ','05XXXXXXXX',b.dataset.p);if(v===null)return;
-      const j=await post('phone',{name:n,phone:v});toast(j.ok?'انحفظ الرقم.':err(j));loadTeam();return}
+    if(a==='email'){const v=await sureIn('بريد «'+(NAMES[n]||n)+'» للتنبيهات (فاضي = بدون تنبيهات):','احفظ','name@example.com',b.dataset.p);if(v===null)return;
+      const j=await post('email',{name:n,email:v});toast(j.ok?'انحفظ البريد.':err(j));loadTeam();return}
     const j=await post(a,{name:n});if(j.ok&&j.link)showLink(j);else if(!j.ok)$('#iErr').textContent=err(j);loadTeam();load()});
   $('#nlCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#nlL').textContent);$('#nlCopy').textContent='انسخ ✓'}catch(_){const r=document.createRange();r.selectNodeContents($('#nlL'));const s=getSelection();s.removeAllRanges();s.addRange(r)}});
   $('#nlShare').addEventListener('click',()=>{navigator.share({text:'رابط دخولك لإدارة أكاديمية رمـز (لمرة وحدة، 24 ساعة):\n'+$('#nlL').textContent+'\nاسم المستخدم حقك يطلع في الصفحة: احفظه.'}).catch(()=>{})});
 
-  $('#fMyPh').addEventListener('submit',async(e)=>{e.preventDefault();$('#myPhE').textContent='';const j=await post('myphone',{phone:$('#myPh').value});
-    if(j.ok){toast(j.phone?'انحفظ رقمك للتنبيهات.':'شلنا رقمك: ما توصلك تنبيهات.')}else $('#myPhE').textContent=err(j)});
+  $('#fMyEm').addEventListener('submit',async(e)=>{e.preventDefault();$('#myEmE').textContent='';const j=await post('myemail',{email:$('#myEm').value});
+    if(j.ok){toast(j.email?'انحفظ بريدك للتنبيهات.':'شلنا بريدك: ما توصلك تنبيهات.')}else $('#myEmE').textContent=err(j)});
   // ---- my password ----
   $('#fPw').addEventListener('submit',async(e)=>{e.preventDefault();$('#pErr').textContent='';const c=$('#pCur').value,p=$('#pNew').value;
     if(p.length<12){$('#pErr').textContent=ERR.password;return}if(p!==$('#pNew2').value){$('#pErr').textContent='المرتين مو نفس الشي.';return}
@@ -2181,7 +2252,7 @@ ADMIN_HTML = ADMIN_HTML.replace('__CONTENT_JS__', CONTENT_JS)
 def cmd_serve(a):
     db_open(a.db).close()
     token = load_token(a.admin_token_file)
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file))
+    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file, getattr(a, 'smtp_file', None)))
     threading.Thread(target=backup_daily, args=(a.db,), daemon=True).start()       # a copy a day, the 14 newest kept
     con = db_open(a.db)
     gate, sender = setting(con, 'login_gate') == 'on', sender_of(con)
@@ -2304,6 +2375,7 @@ if __name__ == '__main__':
             s.add_argument('--admin-token-file')
             s.add_argument('--api-key-file')
             s.add_argument('--sms-key-file')
+            s.add_argument('--smtp-file')
         if name == 'remove':
             s.add_argument('--phone', required=True)
         if name in ('owner-link', 'remove-user'):

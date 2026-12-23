@@ -7,6 +7,7 @@
 #   bash deploy/subscribe/install.sh --remove-user NAME   # شيل دخول شخص، حتى المالك (مو آخر مالك)
 #   bash deploy/subscribe/install.sh --api-key            # مفتاح Claude لفحص المذكرات في «المحتوى» (يُكتب مخفي، ما يطلع على الشاشة)
 #   bash deploy/subscribe/install.sh --sms-key            # مفتاح تقنيات لرسائل رمز دخول القرّاء (مخفي). اسم المرسل والتجربة والقفل من صفحة الإدارة ← «الدخول»
+#   bash deploy/subscribe/install.sh --smtp               # بريد الإرسال لتنبيهات صفحة الإدارة بالإيميل (الخادم والبريد، وكلمة السر مخفية)
 #   bash deploy/subscribe/install.sh --remove             # إيقاف المستقبِل وشيله (البيانات تبقى في /var/lib/private/academy-subscribe)
 # الفريق نفسه (إضافة أعضاء، روابط كلمة سر جديدة، الشيل) من صفحة الإدارة: https://academy.ramz.net.sa/admin/ ← «الفريق».
 # What it adds (and nothing else):
@@ -15,6 +16,7 @@
 #   /opt/academy-subscribe/vendor/, guidelines.json  pdf.js (read PDFs in the browser) and the writing guidelines, for «المحتوى»
 #   /etc/academy-subscribe/anthropic-key             the Claude API key (root only; empty until --api-key)
 #   /etc/academy-subscribe/sms-key                   the Taqnyat key for readers' login codes (root only; empty until --sms-key)
+#   /etc/academy-subscribe/smtp                      the mailbox for the admin page's email alerts, JSON (root only; empty until --smtp)
 #   /etc/academy-subscribe/admin-token               a long random token (root only) that only Caddy and the receiver know
 #   /etc/caddy/academy-subscribe.caddy               /api/subscribe, /api/auth/* (readers' login), /admin/ with that token, and the
 #                                                    readers' lock on /memos/*/part-N (forward_auth; open until owners switch it on)
@@ -23,7 +25,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; NAME=academy.ramz.net.sa; PORT=8740
 CF=/etc/caddy/Caddyfile; SITE=/etc/caddy/academy.caddy; SNIP=/etc/caddy/academy-subscribe.caddy
-KEY=/etc/academy-subscribe/anthropic-key; SMSKEY=/etc/academy-subscribe/sms-key; GUIDE="$HERE/../../studio/guidelines/guidelines.json"
+KEY=/etc/academy-subscribe/anthropic-key; SMSKEY=/etc/academy-subscribe/sms-key; SMTP=/etc/academy-subscribe/smtp; GUIDE="$HERE/../../studio/guidelines/guidelines.json"
 APP=/opt/academy-subscribe/app.py; UNIT=/etc/systemd/system/academy-subscribe.service; TOKEN=/etc/academy-subscribe/admin-token
 DB=/var/lib/academy-subscribe/subscribers.db
 OLD_ADMINS=/etc/academy-subscribe/admins        # before: Caddy's own password box (one «user bcrypt-hash» per line)
@@ -97,7 +99,7 @@ if [ "${1:-}" = --remove ]; then
   if sudo grep -qF "import $SNIP" "$SITE"; then BK="$SITE.bak-subscribe-$(date +%Y%m%d-%H%M%S)"; sudo cp -a "$SITE" "$BK"
     T=$(mktemp); sudo grep -vF "import $SNIP" "$SITE" > "$T"; sudo install -m 644 "$T" "$SITE"; rm -f "$T"; reload_or_undo "$SITE" "$BK"; fi
   sudo systemctl disable --now academy-subscribe 2>/dev/null || true
-  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN" "$KEY" "$SMSKEY" "$OLD_ADMINS" /opt/academy-subscribe/guidelines.json; sudo rm -rf /opt/academy-subscribe/vendor
+  sudo rm -f "$UNIT" "$APP" "$SNIP" "$TOKEN" "$KEY" "$SMSKEY" "$SMTP" "$OLD_ADMINS" /opt/academy-subscribe/guidelines.json; sudo rm -rf /opt/academy-subscribe/vendor
   sudo rmdir /opt/academy-subscribe /etc/academy-subscribe 2>/dev/null || true; sudo systemctl daemon-reload
   echo "   انشالت. البيانات باقية في /var/lib/private/academy-subscribe/ (تنحذف يدويًا إذا تبي)."
   bash "$HERE/../check-ramz.sh"; exit 0
@@ -136,6 +138,29 @@ if [ "${1:-}" = --sms-key ]; then
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://api.taqnyat.sa/system/status || true)
   case "$code" in 200) echo "   الخادم يوصل لتقنيات (api.taqnyat.sa)." ;; *) echo "   تنبيه: الخادم ما وصل لـ api.taqnyat.sa (رد: ${code:-لا شيء}) — الرسائل ما بتنرسل لين يوصل." ;; esac
   echo "   تم. الباقي من صفحة الإدارة https://$NAME/admin/ ← «الدخول»: اسم المرسل، ثم «رسالة تجربة»، ثم «اطلب الدخول»."
+  bash "$HERE/../check-ramz.sh"; exit 0
+fi
+if [ "${1:-}" = --smtp ]; then
+  sudo test -f "$APP" || { echo "المستقبِل مو مركّب. شغّل أول: bash deploy/subscribe/install.sh"; exit 1; }
+  sudo grep -q 'smtp' "$UNIT" || { echo "الخدمة ما تعرف بريد الإرسال للحين. شغّل أول: bash deploy/subscribe/install.sh ثم أعد هذا الأمر."; exit 1; }
+  echo "بريد الإرسال لتنبيهات صفحة الإدارة. تحتاج: خادم البريد (SMTP)، والبريد، وكلمة سر (في Gmail أو Google Workspace: «كلمة مرور التطبيقات» App Password، مو كلمة سرك العادية)."
+  echo "   Gmail / Google Workspace: smtp.gmail.com و 587 · Outlook / Microsoft 365: smtp.office365.com و 587 · Zoho: smtp.zoho.com و 465"
+  if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi
+  read -r -p "   خادم البريد (مثل smtp.gmail.com): " h || h=""; h=$(printf %s "$h" | clean)
+  read -r -p "   المنفذ (587 أو 465) [587]: " pt || pt=""; pt=$(printf %s "$pt" | clean); pt=${pt:-587}
+  read -r -p "   البريد اللي يدخل ويرسل (مثل academy@ramz.net.sa): " u || u=""; u=$(printf %s "$u" | clean)
+  read -r -s -p "   كلمة السر (ما تطلع على الشاشة): " pw || pw=""; echo
+  [[ "$h" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] && [[ "$pt" =~ ^(25|465|587|2525)$ ]] && [[ "$u" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[A-Za-z]{2,}$ ]] && [ -n "$pw" ] \
+    || { echo "   ناقص أو غلط (الخادم، المنفذ، البريد، كلمة السر). ما تغيّر شي."; exit 1; }
+  ask "احفظ بريد الإرسال في $SMTP (root فقط) وأعد تشغيل خدمة academy-subscribe عشان تقراه (خدمتنا فقط)"
+  sudo install -d -m 700 /etc/academy-subscribe
+  H="$h" PT="$pt" U="$u" PW="$pw" python3 -c 'import json,os; print(json.dumps({"host":os.environ["H"],"port":int(os.environ["PT"]),"user":os.environ["U"],"password":os.environ["PW"],"from":os.environ["U"]}))' | sudo tee "$SMTP" >/dev/null
+  sudo chmod 600 "$SMTP"; unset pw
+  sudo systemctl restart academy-subscribe
+  ok=""; for _ in $(seq 1 10); do ok=$(curl -s --max-time 3 http://127.0.0.1:$PORT/api/health || true); [ "$ok" = '{"ok": true}' ] && break; sleep 1; done
+  [ "$ok" = '{"ok": true}' ] || { echo "   الخدمة ما ردّت. شوف: journalctl -u academy-subscribe -n 30"; exit 1; }
+  if timeout 8 bash -c "exec 3<>/dev/tcp/$h/$pt" 2>/dev/null; then echo "   الخادم يوصل لـ $h:$pt."; else echo "   تنبيه: الخادم ما وصل لـ $h:$pt — الإيميلات ما بتطلع لين يوصل."; fi
+  echo "   تم. جرّبه من صفحة الإدارة https://$NAME/admin/ ← «النظام» ← «أرسل إيميل تجربة لي» (حط بريدك أول من «الإعدادات»)."
   bash "$HERE/../check-ramz.sh"; exit 0
 fi
 case "${1:-}" in
@@ -188,6 +213,7 @@ sudo install -m 644 "$HERE/app.py" "$APP"; sudo install -m 644 "$HERE/academy-su
 sudo install -m 644 "$HERE"/vendor/* /opt/academy-subscribe/vendor/; sudo install -m 644 "$GUIDE" /opt/academy-subscribe/guidelines.json
 sudo test -f "$KEY" || { sudo install -d -m 700 /etc/academy-subscribe; sudo install -m 600 /dev/null "$KEY"; }   # empty: checks off until --api-key
 sudo test -f "$SMSKEY" || sudo install -m 600 /dev/null "$SMSKEY"                                                   # empty: no login codes until --sms-key
+sudo test -f "$SMTP" || sudo install -m 600 /dev/null "$SMTP"                                                       # empty: no email alerts until --smtp
 sudo systemctl daemon-reload; sudo systemctl enable academy-subscribe >/dev/null 2>&1; sudo systemctl restart academy-subscribe
 ok=""; for _ in $(seq 1 10); do ok=$(curl -s --max-time 3 http://127.0.0.1:$PORT/api/health || true); [ "$ok" = '{"ok": true}' ] && break; sleep 1; done
 [ "$ok" = '{"ok": true}' ] || { echo "   الخدمة ما ردّت. شوف: journalctl -u academy-subscribe -n 30"; exit 1; }
