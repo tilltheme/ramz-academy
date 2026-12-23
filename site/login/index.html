@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="تسجيل الدخول في أكاديمية رمـز برقم الجوال.">
-<link rel="stylesheet" href="../assets/site.css?v=cdc20f4c5d">
+<link rel="stylesheet" href="../assets/site.css?v=e7dce8daf1">
 </head>
 <!-- Readers' login: a Saudi mobile number, a 6-digit code by SMS (deploy/subscribe/app.py, /api/auth/*), then back to the
      page they wanted (?next=…). Nothing here is kept in the browser but the cookie the receiver sets. -->
@@ -29,51 +29,57 @@
   <header id="hdr"></header>
   <main id="main">
 
-  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">أكاديمية رمـز</a><span>/</span><b>تسجيل الدخول</b></nav>
-  <section class="su-page">
-    <div class="shape signup login" data-pocket="tr">
-      <div class="su-grid">
-        <div class="pocket su-pocket">
-          <h1 class="h2">تسجيل <span class="hl">الدخول</span></h1>
+  <!-- the login, redesigned (owner, 23 Dec: «أجمل، بصور»): the form on paper, and beside it the dark shape with the memo's cover -->
+  <section class="lgp">
+    <div class="lg-box">
+      <h1 class="lg-h">تسجيل <span class="hl">الدخول</span></h1>
+      <!-- 1: the number -->
+      <form class="su-form lg-form" id="fPhone" novalidate>
+        <div class="lg-field"><label for="lgPhone">رقم الجوال</label>
+          <div class="lg-in"><i data-ic="phone"></i><input id="lgPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr" maxlength="20" aria-describedby="lgPhoneErr"></div>
+          <p class="su-err" id="lgPhoneErr" role="alert"></p></div>
+        <button class="btn signal su-btn lg-btn" type="submit">أرسل الرمز<i data-ic="arrow"></i></button>
+        <p class="lg-note"><i data-ic="shield"></i><a href="../privacy/index.html">سياسة الخصوصية</a></p>
+      </form>
+      <!-- 2: the code -->
+      <form class="su-form lg-form" id="fCode" novalidate hidden>
+        <p class="lg-sent">أرسلنا الرمز إلى <bdi dir="ltr" id="lgTo"></bdi> <button type="button" class="lg-link" id="lgChange">غيّر الرقم</button></p>
+        <div class="lg-field"><label for="lgCode">الرمز</label>
+          <div class="lg-otp" id="lgOtp"><input id="lgCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" dir="ltr" maxlength="6" aria-describedby="lgCodeErr"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <p class="su-err" id="lgCodeErr" role="alert"></p></div>
+        <button class="btn signal su-btn lg-btn" type="submit">دخول<i data-ic="arrow"></i></button>
+        <p class="lg-note"><button type="button" class="lg-link" id="lgResend" disabled>أرسل الرمز مرة ثانية</button> <span id="lgWait"></span></p>
+      </form>
+      <!-- signed in already, or the login is not set up -->
+      <div class="su-done lg-done" id="lgDone" hidden tabindex="-1"><span class="gi"><i data-ic="check"></i></span><b id="lgDoneT"></b><p id="lgDoneP"></p>
+        <div class="lg-acts" id="lgActs"></div></div>
+      <p class="su-msg" id="lgMsg" role="status" aria-live="polite"></p>
+      <noscript><p class="lg-noscript">الدخول يحتاج JavaScript. فعّله في متصفحك وارجع لهذي الصفحة.</p></noscript>
+    </div>
+
+    <div class="lg-art shape" data-pocket="none">
+      <div class="lg-art-in on-dark">
+        <p class="lg-say">مذكرات تعلّمك <span class="hl">الأتمتة من الصفر</span></p>
+        <div class="lg-stage" aria-hidden="true">
+          <svg class="lg-flow" id="lgFlow" viewBox="0 0 560 210" preserveAspectRatio="xMidYMax meet"></svg>
+          <div class="lg-book"><span class="lg-sheet"></span><img src="../memos/automation-from-zero/cover.png" alt="" width="794" height="1123"></div>
         </div>
-        <div class="su-side on-dark">
-          <!-- 1: the number -->
-          <form class="su-form" id="fPhone" novalidate>
-            <div class="su-field"><label for="lgPhone">رقم الجوال</label>
-              <input id="lgPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX" dir="ltr" maxlength="20" aria-describedby="lgPhoneErr"><p class="su-err" id="lgPhoneErr" role="alert"></p></div>
-            <button class="btn signal su-btn" type="submit">أرسل الرمز<i data-ic="arrow"></i></button>
-            <p class="lg-note"><a href="../privacy/index.html">سياسة الخصوصية</a></p>
-          </form>
-          <!-- 2: the code -->
-          <form class="su-form" id="fCode" novalidate hidden>
-            <p class="lg-sent">أرسلنا الرمز إلى <bdi dir="ltr" id="lgTo"></bdi> <button type="button" class="lg-link" id="lgChange">غيّر الرقم</button></p>
-            <div class="su-field"><label for="lgCode">الرمز</label>
-              <input id="lgCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" placeholder="••••••" dir="ltr" maxlength="6" aria-describedby="lgCodeErr"><p class="su-err" id="lgCodeErr" role="alert"></p></div>
-            <button class="btn signal su-btn" type="submit">دخول<i data-ic="arrow"></i></button>
-            <p class="lg-note"><button type="button" class="lg-link" id="lgResend" disabled>أرسل الرمز مرة ثانية</button> <span id="lgWait"></span></p>
-          </form>
-          <!-- signed in already, or the login is not switched on -->
-          <div class="su-done" id="lgDone" hidden tabindex="-1"><span class="gi"><i data-ic="check"></i></span><b id="lgDoneT"></b><p id="lgDoneP"></p>
-            <div class="lg-acts" id="lgActs"></div></div>
-          <p class="su-msg" id="lgMsg" role="status" aria-live="polite"></p>
-        </div>
+        <ul class="lg-chips"><li><i data-ic="book"></i>مذكرات عملية</li><li><i data-ic="down"></i>كتاب وPDF</li><li><i data-ic="play"></i>تطبيق عملي</li></ul>
       </div>
     </div>
   </section>
-  <noscript><p class="lg-noscript">الدخول يحتاج JavaScript. فعّله في متصفحك وارجع لهذي الصفحة.</p></noscript>
 
   </main>
-  <footer id="ftr"></footer>
 </div>
 
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=49d1231006"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
-<script src="../assets/site.js?v=2182ceee17"></script>
+<script src="../assets/site.js?v=4457bb11d4"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'login');
-  Site.footer(document.getElementById('ftr'));
+  document.getElementById('lgFlow').innerHTML = RamzOrganic.flowArt(560, 210);
   const $ = (s) => document.querySelector(s);
   // where to go after: a path on this site only (never another site), plus the #part the reader was going to (e.g. #practice)
   const safe = (n) => (typeof n === 'string' && /^\/(?!\/)[^\\\s]*$/.test(n) ? n : '');
@@ -106,7 +112,7 @@
   const wait = (s) => { clearInterval(timer); const b = $('#lgResend'), w = $('#lgWait'); let left = s; b.disabled = true;
     const tick = () => { if (left <= 0) { clearInterval(timer); b.disabled = false; w.textContent = ''; return; } w.textContent = `بعد ${left} ثانية`; left--; };
     tick(); timer = setInterval(tick, 1000); };
-  const toCode = (s) => { fPhone.hidden = true; fCode.hidden = false; $('#lgTo').textContent = show05(phone); inCode.value = ''; err('lgCodeErr'); inCode.focus(); wait(s); webOtp(); };
+  const toCode = (s) => { fPhone.hidden = true; fCode.hidden = false; $('#lgTo').textContent = show05(phone); inCode.value = ''; err('lgCodeErr'); inCode.focus(); paint(); wait(s); webOtp(); };
   const send = async () => {
     msg.textContent = 'لحظة...';
     const j = await post('start', { phone });
@@ -138,12 +144,18 @@
     err('lgCodeErr', T[j.error] || (j.status === 0 ? 'تأكد من اتصالك بالإنترنت وجرّب مرة ثانية.' : 'صار خطأ. جرّب مرة ثانية.'));
     inCode.select();
   };
+  // the six boxes show what is typed in the (invisible) code field
+  const boxes = [...document.querySelectorAll('#lgOtp span')];
+  const paint = () => { const v = inCode.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 6), f = document.activeElement === inCode;
+    boxes.forEach((b, k) => { b.textContent = v[k] || ''; b.classList.toggle('on', f && k === Math.min(v.length, 5)); b.classList.toggle('full', !!v[k]); }); };
+  ['input', 'focus', 'blur', 'keyup', 'select'].forEach((e) => inCode.addEventListener(e, paint));
+  $('#lgOtp').addEventListener('click', () => inCode.focus());
   fCode.addEventListener('submit', (e) => { e.preventDefault(); verify(); });
   inCode.addEventListener('input', () => { if (inCode.value.replace(/\D/g, '').length === 6) verify(); });
   // Android: the code fills in by itself from the SMS (its last line is «@academy.ramz.net.sa #123456»)
   let ac = null;
   const webOtp = () => { if (!('OTPCredential' in window)) return; if (ac) ac.abort(); ac = new AbortController();
-    navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ac.signal }).then((o) => { if (o && o.code) { inCode.value = o.code; verify(); } }).catch(() => {}); };
+    navigator.credentials.get({ otp: { transport: ['sms'] }, signal: ac.signal }).then((o) => { if (o && o.code) { inCode.value = o.code; paint(); verify(); } }).catch(() => {}); };
   Site.ready();
 })();
 </script>

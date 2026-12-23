@@ -25,6 +25,7 @@ window.Site = (function () {
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
     send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', chart: '<path d="M4 20h16M7 16v-3M11 16V9M15 16v-5M19 16V5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.2h3"/>', lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.6"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
     shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
     stop: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7"/>',
