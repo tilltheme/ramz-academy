@@ -178,7 +178,7 @@
   const f = A[0];
   if (f) document.getElementById('heroFeature').innerHTML = Site.cover(f, `memos/${f.slug}/index.html`) +
     `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">إعداد ${f.author}</span></div>`;
-  const latest = () => { const l = document.getElementById('latestList'); l.innerHTML = A.slice(0, 3).map(Site.memoRow).join(''); Site.icons(l); };
+  const latest = () => { const l = document.getElementById('latestList'); l.innerHTML = A.slice(0, 3).map(Site.memoRow).join(''); Site.icons(l); l.querySelectorAll('.shape').forEach(Site.paint); };
   latest(); Site.pubMerge().then((c) => c && latest());
   Site.signup(document.getElementById('signupBox'));
   document.querySelectorAll('[data-part]').forEach((e) => { const p = (A[0] || { parts: [] }).parts.find((x) => x.n == e.dataset.part); e.hidden = !(p && Site.live(p)); });

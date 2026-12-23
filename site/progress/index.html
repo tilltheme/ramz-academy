@@ -269,7 +269,7 @@
   });
 
   await takeMove();
-  render(); Site.pubMerge().then((c) => c && render());
+  render(); Site.pubMerge().then((c) => { if (c) { render(); document.querySelectorAll('.shape').forEach(Site.paint); } });
   acct();
   Site.ready();
   // the link opened while «تقدّمي» is already open in this tab: only the #… changes, so take it from here

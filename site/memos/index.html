@@ -47,7 +47,7 @@
 <script>
   Site.header(document.getElementById('hdr'), 'memos');
   Site.footer(document.getElementById('ftr'));
-  const list = () => { const l = document.getElementById('list'); l.innerHTML = Site.C().memos.filter((m) => !m.external).map(Site.memoRow).join(''); Site.icons(l); };
+  const list = () => { const l = document.getElementById('list'); l.innerHTML = Site.C().memos.filter((m) => !m.external).map(Site.memoRow).join(''); Site.icons(l); l.querySelectorAll('.shape').forEach(Site.paint); };
   list(); Site.pubMerge().then((c) => c && list());
   Site.signup(document.getElementById('signupBox'), { pre: ['parts', 'memos'], title: ['يوصلك جديد ', 'المذكرات'],
     lead: 'سجّل اسمك وجوالك، ونرسل لك أول ما ينزل جزء جديد أو مذكرة جديدة.' });

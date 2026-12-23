@@ -100,7 +100,7 @@
     }
     showLearn(learnable[0]);
   } else document.getElementById('learn').remove();
-  Site.pubMerge().then((c) => { if (!c) return; const l = document.getElementById('partList'); l.innerHTML = a.parts.map((p) => Site.partRow(a, p)).join(''); Site.icons(l); });
+  Site.pubMerge().then((c) => { if (!c) return; const l = document.getElementById('partList'); l.innerHTML = a.parts.map((p) => Site.partRow(a, p)).join(''); Site.icons(l); l.querySelectorAll('.shape').forEach(Site.paint); });
   Site.ready();
 </script>
 </body>
