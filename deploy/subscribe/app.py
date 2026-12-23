@@ -1121,8 +1121,10 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     out = []
                     for memo, part, data, at in rows:
                         d = json.loads(data)
+                        topics = [x.get('title', '') for x in d.get('sections', []) if x.get('kind') == 'topic']
                         out.append({'memo': memo, 'part': part, 'partName': d.get('partName'), 'memoTitle': d.get('memoTitle'), 'pages': d.get('pages'),
-                                    'url': f'/memos/read/?m={memo}&p={part}', 'published_at': at})
+                                    'url': f'/memos/read/?m={memo}&p={part}', 'published_at': at,
+                                    'topics': topics, 'keys': d.get('keys', []), 'word': d.get('word', '')})
                     return self.reply(200, {'ok': True, 'parts': out}, [('Cache-Control', 'no-cache')])
                 memo = re.sub(r'[^a-z0-9-]', '', (q.get('m') or [''])[0])[:80]
                 try:
