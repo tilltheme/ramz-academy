@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك، ويوصلك خبرها أول ما تنزل.">
-<link rel="stylesheet" href="../assets/site.css?v=0d777b4f99">
+<link rel="stylesheet" href="../assets/site.css?v=9195b309a9">
 </head>
 <body data-root="../">
 <div class="wrap">
@@ -30,8 +30,16 @@
   <section class="page-head">
     <h1>الدورات <span class="hl">التدريبية</span></h1>
     <!-- no course open yet: «قريبًا» (as before); with courses (assets/courses.json, «live»), the list below and the login -->
-    <div id="crSoon"><p class="lead">الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك تحت، ويوصلك خبرها أول ما تنزل.</p>
-    <span class="soon-tag course-soon">قريبًا</span></div>
+    <div id="crSoon"><p class="lead">أربعة مسارات تدريبية قريبًا. سجّل تحت، ويوصلك خبرها أول ما تنزل.</p></div>
+  </section>
+  <!-- the four tracks, «قريبًا» (owner, 23 Dec). When a course opens (courses.json «live»), the list replaces them -->
+  <section id="crTracks" aria-label="المسارات">
+    <ul class="tracks">
+      <li class="track"><span class="tk-ic"><i data-ic="flow"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">01</b><h2>الأتمتة</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="ai"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">02</b><h2>الذكاء الاصطناعي</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="shield"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">03</b><h2>الأمن السيبراني</h2></li>
+      <li class="track"><span class="tk-ic"><i data-ic="pen"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">04</b><h2>تصميم المحتوى</h2></li>
+    </ul>
   </section>
   <section class="cr-list" id="crList" hidden></section>
   <section class="block" id="signup"><div id="signupBox"></div></section>
@@ -43,7 +51,7 @@
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=49d1231006"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
-<script src="../assets/site.js?v=ac16ef5937"></script>
+<script src="../assets/site.js?v=1415226e88"></script>
 <script>
   Site.header(document.getElementById('hdr'), 'courses');
   Site.footer(document.getElementById('ftr'));
@@ -51,7 +59,7 @@
     const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (list.length) {
-      $('#crSoon').hidden = true; $('#crList').hidden = false;
+      $('#crSoon').hidden = true; $('#crTracks').hidden = true; $('#crList').hidden = false;
       Site.loginBtn();
       $('#crList').innerHTML = list.map((c) => {
         const ss = c.sessions || [];
