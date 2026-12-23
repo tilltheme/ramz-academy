@@ -50,9 +50,7 @@ window.CATALOG = {
           pdf: 'memos/automation-from-zero/part-1/automation-from-zero-part-1.pdf'
         },
         {
-          // ready, not published yet (owner, 23 Dec: the login first, then part 2). To publish: delete «soon: true», put
-          // part-2/ back in sitemap.xml and drop its «noindex».
-          soon: true,
+          // published 23 Dec 2026 (owner: «انشر الجزء الثاني كامل»)
           n: 2, name: 'الجزء الثاني',
           chapters: ['من الفكرة إلى المخطط'],
           pages: 24,
