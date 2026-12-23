@@ -606,7 +606,8 @@ def send_wa(cfg, phone, params, path=''):
         هل أنت متحمس/ة تشوف جديد أكاديمية رمـز؟ ✨
         {{1}}   ← the memo, the part or the course
         {{2}}   ← one short line on what it is
-        [ اقرأ الآن ]  ← a «visit website» button: https://academy.ramz.net.sa/{{1}}, filled with the page's path
+        كل التفاصيل بانتظارك 👇   (Meta: a message can't end on a variable)
+        [ اكتشف الآن ]  ← a «visit website» button: https://academy.ramz.net.sa/{{1}}, filled with the page's path
     Tests set ACADEMY_WA_OUTBOX: written there, nothing sent."""
     outbox = os.environ.get('ACADEMY_WA_OUTBOX')
     if outbox:
@@ -2357,8 +2358,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     Object.assign(NAMES,j.names||{});$('#hLogW').hidden=!j.log.length;$('#log').innerHTML=j.log.map(logLi).join('')};
   // «الإعلانات»
   let LINES={};
-  const annPrev=()=>{const p=$('#annPrev');p.textContent='';p.append(document.createTextNode('هل أنت متحمس/ة تشوف جديد أكاديمية رمـز؟ ✨\n'+($('#annTitle').value.trim()||'…')+'\n'+($('#annLine').value.trim()||'')));
-    const b=document.createElement('span');b.className='wb';b.textContent='اقرأ الآن';p.append(b)};
+  const annPrev=()=>{const p=$('#annPrev');p.textContent='';p.append(document.createTextNode('هل أنت متحمس/ة تشوف جديد أكاديمية رمـز؟ ✨\n'+($('#annTitle').value.trim()||'…')+'\n'+($('#annLine').value.trim()||'')+'\nكل التفاصيل بانتظارك 👇'));
+    const b=document.createElement('span');b.className='wb';b.textContent='اكتشف الآن';p.append(b)};
   $('#annInt').addEventListener('change',()=>{if(!$('#annLine').dataset.touched)$('#annLine').value=LINES[$('#annInt').value]||'';annPrev()});
   $('#annTitle').addEventListener('input',annPrev);$('#annLine').addEventListener('input',()=>{$('#annLine').dataset.touched='1';annPrev()});
   let annNow=0,annTick=0;const ST_A={waiting:'بانتظار الإرسال',sending:'يرسل الحين',sent:'انرسل',cancelled:'انلغى',held:'متوقف'};
