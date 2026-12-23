@@ -355,8 +355,9 @@ def owner_count(con, besides=''):
             con.execute("SELECT COUNT(*) FROM links WHERE role='owner' AND kind='invite' AND name<>?", (besides,)).fetchone()[0])
 
 
-# the team's usernames come from the person's own name (owner, 23 Dec): «سارة العتيبي» → sara.alotaibi. Common names and
-# family names are spelled the way people in Saudi Arabia write them; anything else is spelled letter by letter.
+# the team's usernames come from the person's own name (owner, 23 Dec): 3 letters of the first name + 2 of the second, in
+# English («سارة العتيبي» → sarot). Common names and family names are spelled the way people in Saudi Arabia write them; anything
+# else is spelled letter by letter.
 NAME_EN = {
     'محمد': 'mohammed', 'احمد': 'ahmed', 'محمود': 'mahmoud', 'مصطفى': 'mustafa', 'عبدالله': 'abdullah', 'عبدالرحمن': 'abdulrahman',
     'عبدالعزيز': 'abdulaziz', 'عبدالمجيد': 'abdulmajeed', 'عبدالاله': 'abdulelah', 'عبدالملك': 'abdulmalik', 'عبدالكريم': 'abdulkarim',
@@ -423,13 +424,17 @@ def name_en(word):
 
 
 def username_for(con, display):
-    """«سارة العتيبي» → sara.alotaibi (first name and the last), then sara.alotaibi2… if taken"""
+    """the owner's rule (23 Dec): 3 letters of the first name and 2 of the second, in English: «سارة العتيبي» → sarot
+    (a family's «al» left out). One word → its first 5 letters. Taken → sarot2, sarot3…"""
     words = [x for x in (name_en(p) for p in (display or '').split()) if x]
     if not words:
-        base = 'member'
+        base = 'ramz'
+    elif len(words) == 1:
+        base = words[0][:5]
     else:
-        base = words[0] if len(words) == 1 else words[0] + '.' + words[-1]
-    base = re.sub(r'[^a-z0-9.]', '', base)[:28].strip('.') or 'member'
+        second = words[1][2:] if words[1].startswith('al') and len(words[1]) > 4 else words[1]
+        base = words[0][:3] + second[:2]
+    base = re.sub(r'[^a-z]', '', base)
     if len(base) < 3:
         base = (base + 'ramz')[:4]
     taken = {n for (n,) in con.execute('SELECT name FROM users UNION SELECT name FROM links')}
@@ -1838,7 +1843,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
 <label class="l">اسم الشخص<input class="f" id="iName" autocomplete="off" maxlength="40" placeholder="مثل: سارة العتيبي"></label>
-<p class="sub" style="margin-top:-4px" id="iPrev">الصفحة تصنع له اسم مستخدم من اسمه بالإنجليزي (مثل <bdi dir="ltr">sara.alotaibi</bdi>)، ويطلع له في رابط الدعوة. ما يقدر يدخل أحد إلا باسم مستخدم من هنا.</p>
+<p class="sub" style="margin-top:-4px" id="iPrev">الصفحة تصنع له اسم مستخدم من اسمه بالإنجليزي (3 حروف من الاسم الأول وحرفين من الثاني، مثل <bdi dir="ltr">sarot</bdi>)، ويطلع له في رابط الدعوة. ما يقدر يدخل أحد إلا باسم مستخدم من هنا.</p>
 <div class="roles" role="radiogroup" aria-label="الصلاحية">
 <label><input type="radio" name="role" value="member" checked><span>عضو<small>يشوف المسجّلين، يتواصل معهم، يحذف من يطلب «إيقاف»، ويحمّل Excel</small></span></label>
 <label><input type="radio" name="role" value="writer"><span>كاتب محتوى<small>يرفع مذكراته ويفحصها ويشوف تقاريرها بس. ما يشوف المسجّلين ولا الفريق</small></span></label>

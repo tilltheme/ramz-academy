@@ -1,7 +1,7 @@
 // أكاديمية رمـز — the admin page's team and content tools (phase 2, 23 Dec 2026): the real receiver (deploy/subscribe/app.py)
 // behind a small proxy that adds the admin token like Caddy does. Throwaway database; email alerts are written to a test outbox
 // (ACADEMY_MAIL_OUTBOX), nothing reaches a mail server or Claude.
-// Owner invites a writer and a reviewer by their names (the page picks khalid.alkatib, noura.almarajaa) → each joins → their emails for alerts →
+// Owner invites a writer and a reviewer by their names (the page picks khaka, nouma) → each joins → their emails for alerts →
 // the writer's report alerts the reviewers → the reviewer sets a finding aside with a reason, comments, approves (the writer
 // is alerted) → a second version compares with the first → the reviewer can't see the signup list or the team → the owner sees
 // last sign-ins, pauses and brings back an account, signs someone out everywhere → a monthly Claude cap stops new checks.
@@ -53,9 +53,9 @@ server.listen(0, async () => {
   await myEmail(o, 'owner@example.com');
   await o.click('#tabs button[data-t=team]'); await o.waitForSelector('#fInv');
   const invite = async (name, role) => { await o.fill('#iName', name); await o.check(`#fInv input[value=${role}]`); await o.click('#fInv .btn');
-    await o.waitForFunction((n) => document.querySelector('#nlT').textContent.includes(n), name); return [await o.text('#nlL'), (await o.text('#nlT')).match(/[a-z0-9.]+$/)[0]]; };
+    await o.waitForFunction((n) => document.querySelector('#nlT').textContent.includes(n), name); return [await o.text('#nlL'), (await o.text('#nlT')).match(/[a-z0-9]+$/)[0]]; };
   const [wLink, wUser] = await invite('خالد الكاتب', 'writer'), [rLink, rUser] = await invite('نورة المراجعة', 'reviewer');
-  ok(wUser === 'khalid.alkatib' && rUser === 'noura.almarajaa', 'usernames from the people\'s names: khalid.alkatib (writer), noura.almarajaa (reviewer)');
+  ok(wUser === 'khaka' && rUser === 'nouma', 'usernames from the names, 3 letters of the first + 2 of the second: khaka (writer), nouma (reviewer)');
   const w = await device(390), r = await device(1280);
   await join(w, wLink, 'Writer-Pass-2026!'); await join(r, rLink, 'Review-Pass-2026!');
   ok(await r.isHidden('#tabs') && await r.isVisible('#contentBox') && /مراجع محتوى/.test(await r.text('#me')), 'reviewer: «المحتوى» only, no menu');
@@ -89,16 +89,16 @@ server.listen(0, async () => {
   ok(/نورة المراجعة/.test(await w.text('#cComs .com b')) && await w.isHidden('#cApprove') && (await w.call('content/status', { id: s1.id, status: 'approved' })).status === 403, 'writer: sees the reviewer\'s comment by name; can\'t approve');
 
   // ---- the owner and the team ----
-  await o.click('#tabs button[data-t=home]'); await o.click('#tabs button[data-t=team]'); await o.waitForSelector('[data-a=disable][data-n="khalid.alkatib"]');
+  await o.click('#tabs button[data-t=home]'); await o.click('#tabs button[data-t=team]'); await o.waitForSelector('[data-a=disable][data-n="khaka"]');
   ok(/آخر دخول/.test(await o.text('#tList')) && /نورة المراجعة/.test(await o.text('#tList')) && /writer@example\.com/.test(await o.text('#tList')), 'team: each person\'s name, last sign-in and alert email');
-  await o.click('[data-a=disable][data-n="khalid.alkatib"]'); await o.click('#dlgOk'); await o.waitForSelector('[data-a=enable][data-n="khalid.alkatib"]');
+  await o.click('[data-a=disable][data-n="khaka"]'); await o.click('#dlgOk'); await o.waitForSelector('[data-a=enable][data-n="khaka"]');
   await w.reload(); await w.waitForSelector('#fLogin', { state: 'visible' });
-  await w.fill('#lName', 'khalid.alkatib'); await w.fill('#lPass', 'Writer-Pass-2026!'); await w.click('#fLogin .btn'); await w.waitForFunction(() => document.querySelector('#lErr').textContent.length > 0);
+  await w.fill('#lName', 'khaka'); await w.fill('#lPass', 'Writer-Pass-2026!'); await w.click('#fLogin .btn'); await w.waitForFunction(() => document.querySelector('#lErr').textContent.length > 0);
   ok(/موقوف/.test(await w.text('#lErr')), '«أوقف الحساب»: out at once, and the right password says «حسابك موقوف»');
-  await o.click('[data-a=enable][data-n="khalid.alkatib"]'); await o.waitForSelector('[data-a=disable][data-n="khalid.alkatib"]');
+  await o.click('[data-a=enable][data-n="khaka"]'); await o.waitForSelector('[data-a=disable][data-n="khaka"]');
   await w.click('#fLogin .btn'); await w.waitForSelector('#vMain', { state: 'visible' });
   ok(true, '«رجّع الحساب»: signs in again');
-  await o.click('[data-a=signout][data-n="noura.almarajaa"]'); await o.click('#dlgOk'); await o.waitForSelector('#toast, #tList');
+  await o.click('[data-a=signout][data-n="nouma"]'); await o.click('#dlgOk'); await o.waitForSelector('#toast, #tList');
   await new Promise((res) => setTimeout(res, 300)); await r.reload(); await r.waitForSelector('#fLogin', { state: 'visible' });
   ok(true, '«طلّعه من كل الأجهزة»: the reviewer is signed out');
 
@@ -106,7 +106,7 @@ server.listen(0, async () => {
   await o.click('#tabs button[data-t=sys]'); await o.waitForFunction(() => /مربوط/.test(document.querySelector('#mlB').textContent));
   const b3 = mails().length; await o.click('#mlTest'); await o.waitForSelector('#toast:not([hidden])'); await new Promise((res) => setTimeout(res, 300));
   ok(mails().slice(b3).length === 1 && mails().slice(b3)[0].to === 'owner@example.com' && /تجربة/.test(mails().slice(b3)[0].subject), '«النظام»: the mailbox is connected, and «أرسل إيميل تجربة لي» sends one to me'); await o.fill('#capIn', '1'); await o.click('#fCap2 .btn'); await o.waitForFunction(() => /\$1\.00/.test(document.querySelector('#spNow').textContent));
-  sql("INSERT INTO spend VALUES (datetime('now'),'khalid.alkatib',1.5)");
+  sql("INSERT INTO spend VALUES (datetime('now'),'khaka',1.5)");
   const capped = await w.call('content/ask', { context: 'x', prompt: 'y', images: [], effort: 'low' });
   await o.click('#tabs button[data-t=home]'); await o.click('#tabs button[data-t=sys]'); await o.waitForFunction(() => /وصل الحد/.test(document.querySelector('#spNote').textContent));
   ok(capped.status === 402 && capped.error === 'cap', 'a monthly cap of $1, $1.50 spent: a new Claude step is refused («cap»), and «النظام» says so');
