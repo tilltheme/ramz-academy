@@ -355,11 +355,88 @@ def owner_count(con, besides=''):
             con.execute("SELECT COUNT(*) FROM links WHERE role='owner' AND kind='invite' AND name<>?", (besides,)).fetchone()[0])
 
 
-def next_username(con):
-    """the team's usernames follow one rule (owner, 23 Dec): «ramz» and a number, chosen here, never typed by a person"""
-    nums = [int(m.group(1)) for (n,) in con.execute('SELECT name FROM users UNION SELECT name FROM links')
-            for m in [re.fullmatch(r'ramz(\d{1,6})', n or '')] if m]
-    return f'ramz{max(nums, default=0) + 1:03d}'
+# the team's usernames come from the person's own name (owner, 23 Dec): «سارة العتيبي» → sara.alotaibi. Common names and
+# family names are spelled the way people in Saudi Arabia write them; anything else is spelled letter by letter.
+NAME_EN = {
+    'محمد': 'mohammed', 'احمد': 'ahmed', 'محمود': 'mahmoud', 'مصطفى': 'mustafa', 'عبدالله': 'abdullah', 'عبدالرحمن': 'abdulrahman',
+    'عبدالعزيز': 'abdulaziz', 'عبدالمجيد': 'abdulmajeed', 'عبدالاله': 'abdulelah', 'عبدالملك': 'abdulmalik', 'عبدالكريم': 'abdulkarim',
+    'عبدالرحيم': 'abdulrahim', 'عبدالمحسن': 'abdulmohsen', 'عبدالهادي': 'abdulhadi', 'عبدالوهاب': 'abdulwahab', 'عبدالسلام': 'abdulsalam',
+    'خالد': 'khalid', 'فهد': 'fahad', 'فيصل': 'faisal', 'سلطان': 'sultan', 'سلمان': 'salman', 'سعود': 'saud', 'سعد': 'saad', 'سعيد': 'saeed',
+    'ناصر': 'nasser', 'منصور': 'mansour', 'تركي': 'turki', 'بندر': 'bandar', 'ماجد': 'majed', 'ياسر': 'yasser', 'حسن': 'hassan',
+    'حسين': 'hussain', 'علي': 'ali', 'عمر': 'omar', 'عثمان': 'othman', 'يوسف': 'yousef', 'ابراهيم': 'ibrahim', 'اسماعيل': 'ismail',
+    'مشاري': 'mishari', 'نايف': 'naif', 'بدر': 'badr', 'راشد': 'rashid', 'وليد': 'waleed', 'هشام': 'hisham', 'طلال': 'talal',
+    'زياد': 'ziyad', 'مهدي': 'mahdi', 'نواف': 'nawaf', 'متعب': 'mutaib', 'مشعل': 'mishal', 'عادل': 'adel', 'عماد': 'emad', 'حمد': 'hamad',
+    'حامد': 'hamed', 'صالح': 'saleh', 'رائد': 'raed', 'مازن': 'mazen', 'ريان': 'rayan', 'يزيد': 'yazeed', 'عبدالمحسن': 'abdulmohsen',
+    'انس': 'anas', 'اياد': 'eyad', 'مالك': 'malik', 'نادر': 'nader', 'باسل': 'basel', 'هاني': 'hani', 'رامي': 'rami', 'سامي': 'sami',
+    'سارة': 'sara', 'ساره': 'sara', 'نورة': 'noura', 'نوره': 'noura', 'نور': 'noor', 'ريم': 'reem', 'لمى': 'lama', 'هند': 'hind',
+    'مريم': 'maryam', 'فاطمة': 'fatimah', 'فاطمه': 'fatimah', 'عائشة': 'aisha', 'عايشة': 'aisha', 'خديجة': 'khadija', 'منيرة': 'munira',
+    'حصة': 'hessa', 'نوف': 'nouf', 'شهد': 'shahad', 'رغد': 'raghad', 'جود': 'joud', 'دانة': 'dana', 'دانه': 'dana', 'هيفاء': 'haifa',
+    'امل': 'amal', 'اسماء': 'asma', 'منى': 'mona', 'هيا': 'haya', 'العنود': 'alanoud', 'الجوهرة': 'aljohara', 'لطيفة': 'latifa',
+    'مها': 'maha', 'رهف': 'rahaf', 'غادة': 'ghada', 'وعد': 'waad', 'شوق': 'shouq', 'لين': 'leen', 'جنى': 'jana', 'ليان': 'layan',
+    'رنا': 'rana', 'سلمى': 'salma', 'ندى': 'nada', 'هدى': 'huda', 'بشاير': 'bashayer', 'مهجه': 'mahja', 'مهجة': 'mahja', 'ابتسام': 'ebtisam',
+    'العتيبي': 'alotaibi', 'القحطاني': 'alqahtani', 'الشهري': 'alshehri', 'الغامدي': 'alghamdi', 'الدوسري': 'aldosari', 'الحربي': 'alharbi',
+    'الزهراني': 'alzahrani', 'المطيري': 'almutairi', 'العنزي': 'alanazi', 'الشمري': 'alshammari', 'السبيعي': 'alsubaie', 'الصبحي': 'alsubhi',
+    'المالكي': 'almalki', 'الرشيدي': 'alrashidi', 'الجهني': 'aljohani', 'البلوي': 'albalawi', 'العمري': 'alomari', 'الشهراني': 'alshahrani',
+    'اليامي': 'alyami', 'الهاجري': 'alhajri', 'المري': 'almarri', 'الخالدي': 'alkhalidi', 'السهلي': 'alsahli', 'العسيري': 'alasiri',
+    'الأحمري': 'alahmari', 'الاحمري': 'alahmari', 'الفيفي': 'alfaifi', 'الثبيتي': 'althubaiti', 'السلمي': 'alsulami', 'المالك': 'almalik',
+    'العمر': 'alomar', 'الراشد': 'alrashed', 'السعود': 'alsaud', 'الشريف': 'alsharif', 'الحسن': 'alhassan', 'العلي': 'alali',
+    'الخليفة': 'alkhalifa', 'النعيمي': 'alnuaimi', 'الكعبي': 'alkaabi', 'البقمي': 'albuqami', 'الوادعي': 'alwadai', 'القرني': 'alqarni',
+    'الزهراني': 'alzahrani', 'العتيق': 'alateeq', 'الدخيل': 'aldakhil', 'الفهد': 'alfahad', 'المحمد': 'almohammed', 'الصالح': 'alsaleh',
+    'طارق': 'tariq', 'وجدان': 'wijdan', 'سلوى': 'salwa', 'بشرى': 'bushra', 'لولوة': 'lulwa', 'لولوه': 'lulwa', 'غدير': 'ghadeer', 'عبير': 'abeer', 'اريج': 'areej', 'عهود': 'ohoud',
+    'مشاعل': 'mashael', 'نجلاء': 'najla', 'بسمة': 'basma', 'وفاء': 'wafa', 'سمر': 'samar', 'اروى': 'arwa', 'روان': 'rawan', 'ريما': 'reema',
+    'كريم': 'karim', 'وائل': 'wael', 'جمال': 'jamal', 'كمال': 'kamal', 'طارق': 'tariq', 'عمار': 'ammar', 'معاذ': 'muath', 'اسامة': 'osama',
+    'حمزة': 'hamza', 'زيد': 'zaid', 'سيف': 'saif', 'غازي': 'ghazi', 'فارس': 'fares', 'مروان': 'marwan', 'رياض': 'riyadh', 'عزيز': 'aziz'}
+AR_EN = {'ا': 'a', 'أ': 'a', 'إ': 'e', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'th', 'ر': 'r',
+         'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l',
+         'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a', 'و': 'o', 'ي': 'i', 'ى': 'a', 'ء': '', 'ئ': 'e', 'ؤ': 'o'}
+
+
+def name_en(word):
+    """one Arabic or English word → lowercase Latin letters"""
+    w = re.sub(r'[\u064B-\u0652\u0640]', '', word)                       # no tashkeel, no kashida
+    if re.fullmatch(r'[A-Za-z\'-]+', w):
+        return re.sub(r'[^a-z]', '', w.lower())
+    key = re.sub('[أإآ]', 'ا', w)
+    if w in NAME_EN or key in NAME_EN:
+        return NAME_EN.get(w) or NAME_EN[key]
+    out, i = '', 0
+    if w.startswith('ال') and len(w) > 3:                               # the family «ال» → al
+        out, w = 'al', w[2:]
+    if w.startswith('عبد') and len(w) > 4:
+        return out + 'abdul' + name_en(w[3:]).removeprefix('al')
+    for k, ch in enumerate(w):
+        t = AR_EN.get(ch, '')
+        if ch == 'و' and (k == 0 or (k + 1 < len(w) and w[k + 1] in 'اوي')):
+            t = 'w'
+        if ch == 'ي' and (k == 0 or (k + 1 < len(w) and w[k + 1] in 'اوي')):
+            t = 'y'
+        out += t
+        # a short vowel between two consonants that Arabic leaves unwritten
+        nxt = AR_EN.get(w[k + 1], '') if k + 1 < len(w) else ''
+        if k == 0 and t and t[-1] not in 'aeiou' and nxt and nxt[0] not in 'aeiou' and ch not in 'وي':
+            out += 'a'
+    # a word that ends in two consonants gets the vowel Arabic leaves out: katb → katib, daghthr → daghthir
+    m = re.search(r'([^aeiou])((?:th|sh|kh|gh|dh|[^aeiou]))$', out)
+    if m and len(out) > 3 and not re.search(r'(th|sh|kh|gh|dh)$', out[:m.end(1)]) and m.group(1) not in 'wy':
+        out = out[:m.start(2)] + 'i' + out[m.start(2):]
+    return re.sub(r'(.)\1{2,}', r'\1\1', out)
+
+
+def username_for(con, display):
+    """«سارة العتيبي» → sara.alotaibi (first name and the last), then sara.alotaibi2… if taken"""
+    words = [x for x in (name_en(p) for p in (display or '').split()) if x]
+    if not words:
+        base = 'member'
+    else:
+        base = words[0] if len(words) == 1 else words[0] + '.' + words[-1]
+    base = re.sub(r'[^a-z0-9.]', '', base)[:28].strip('.') or 'member'
+    if len(base) < 3:
+        base = (base + 'ramz')[:4]
+    taken = {n for (n,) in con.execute('SELECT name FROM users UNION SELECT name FROM links')}
+    name, n = base, 2
+    while name in taken:
+        name, n = f'{base}{n}', n + 1
+    return name
 
 
 def norm_display(raw):
@@ -893,7 +970,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             if path in ('/api/auth/me', '/api/auth/check'):
                 return self.auth_get(path)
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
-                    '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup',
+                    '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
@@ -990,8 +1067,11 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                         out['log'] = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in
                                       con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 6')]
                     return self.reply(200, out)
-                if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup') and me['role'] != 'owner':
+                if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username') and me['role'] != 'owner':
                     return self.reply(403, {'ok': False, 'error': 'owner'})
+                if path == '/api/admin/username':                    # the username the page would pick for this name (live, while typing)
+                    d = norm_display((urllib.parse.parse_qs(query).get('d') or [''])[0])
+                    return self.reply(200, {'ok': True, 'name': username_for(con, d) if d else ''})
                 if path == '/api/admin/log':                         # «السجل»: 50 at a time, newest first, filtered
                     q = urllib.parse.parse_qs(query)
                     where, args = [], []
@@ -1457,7 +1537,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     return self.reply(400, {'ok': False, 'error': 'role'})
                 if role == 'owner' and owner_count(con) >= MAX_OWNERS:
                     return self.reply(409, {'ok': False, 'error': 'owners_full'})
-                name = next_username(con)
+                name = username_for(con, display)
                 link = make_link(con, name, role, 'invite', me['name'], display)
                 log(con, me['name'], 'invite', f'{name}:{role}')
                 return self.reply(200, {'ok': True, 'link': link, 'name': name, 'display': display, 'kind': 'invite'})
@@ -1758,7 +1838,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
 <label class="l">اسم الشخص<input class="f" id="iName" autocomplete="off" maxlength="40" placeholder="مثل: سارة العتيبي"></label>
-<p class="sub" style="margin-top:-4px">الصفحة تختار له اسم مستخدم بنفسها (مثل <bdi dir="ltr">ramz002</bdi>)، ويطلع له في رابط الدعوة. ما يقدر يدخل أحد إلا باسم مستخدم من هنا.</p>
+<p class="sub" style="margin-top:-4px" id="iPrev">الصفحة تصنع له اسم مستخدم من اسمه بالإنجليزي (مثل <bdi dir="ltr">sara.alotaibi</bdi>)، ويطلع له في رابط الدعوة. ما يقدر يدخل أحد إلا باسم مستخدم من هنا.</p>
 <div class="roles" role="radiogroup" aria-label="الصلاحية">
 <label><input type="radio" name="role" value="member" checked><span>عضو<small>يشوف المسجّلين، يتواصل معهم، يحذف من يطلب «إيقاف»، ويحمّل Excel</small></span></label>
 <label><input type="radio" name="role" value="writer"><span>كاتب محتوى<small>يرفع مذكراته ويفحصها ويشوف تقاريرها بس. ما يشوف المسجّلين ولا الفريق</small></span></label>
@@ -1992,10 +2072,15 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(!room){$('#rOwnerS').textContent='فيه مالكين اثنين — ما يتضاف ثالث.';if(o.checked)$('#fInv input[value=member]').checked=true}else $('#rOwnerS').textContent='ويضيف أعضاء ويشيلهم. المالكين اثنين بالكثير'};
   const showLink=(j)=>{$('#nl').hidden=false;$('#nlT').innerHTML=(j.kind==='reset'?'رابط كلمة سر جديدة لـ':'رابط الدعوة لـ')+'«'+(j.display?esc(j.display):'<bdi>'+esc(j.name)+'</bdi>')+'» · اسم المستخدم: <bdi dir="ltr">'+esc(j.name)+'</bdi>';$('#nlL').textContent=j.link;
     $('#nlShare').hidden=!navigator.share;$('#nlCopy').textContent='انسخ الرابط';$('#nl').scrollIntoView({block:'nearest',behavior:'smooth'})};
+  // the username, live while the owner types the name
+  let prevT=0;const prevDef=$('#iPrev').innerHTML;
+  $('#iName').addEventListener('input',()=>{clearTimeout(prevT);const d=$('#iName').value.trim();if(d.length<2){$('#iPrev').innerHTML=prevDef;return}
+    prevT=setTimeout(async()=>{try{const r=await fetch('/api/admin/username?d='+encodeURIComponent(d),{cache:'no-store'});const j=await r.json();
+      if(j.ok&&j.name&&$('#iName').value.trim()===d)$('#iPrev').innerHTML='اسم المستخدم بيكون: <b><bdi dir="ltr">'+esc(j.name)+'</bdi></b>';else if(j.ok&&!j.name)$('#iPrev').textContent=ERR.display}catch(_){}},250)});
   $('#fInv').addEventListener('submit',async(e)=>{e.preventDefault();$('#iErr').textContent='';$('#nl').hidden=true;
     const d=$('#iName').value.trim().replace(/\s+/g,' '),role=$('#fInv input[name=role]:checked').value;
     if(d.length<2||d.length>40||/[0-9٠-٩@#$%^&*()_+=<>/\\|{}\[\]"]/.test(d)){$('#iErr').textContent=ERR.display;return}
-    const j=await post('invite',{display:d,role});if(j.ok){$('#iName').value='';showLink(j);loadTeam();load()}else $('#iErr').textContent=err(j)});
+    const j=await post('invite',{display:d,role});if(j.ok){$('#iPrev').innerHTML=prevDef;$('#iName').value='';showLink(j);loadTeam();load()}else $('#iErr').textContent=err(j)});
   $('#tList').addEventListener('click',async(e)=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,n=b.dataset.n;
     if(a==='remove-user'&&!await sure('تشيل «'+n+'» من الفريق؟ ما يقدر يدخل بعدها.','شيله'))return;
     if(a==='reset'&&!await sure('رابط كلمة سر جديدة لـ«'+n+'»؟ كلمة سره الحالية تبقى لين يستخدم الرابط.','أنشئ الرابط'))return;
