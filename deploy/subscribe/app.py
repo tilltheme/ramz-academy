@@ -81,7 +81,7 @@ CONTENT_ONLY = ('writer', 'reviewer')                           # never the sign
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
 # the log's filter: each kind of action and the actions it holds
-LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish'),
+LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
              'announce': ('announce', 'announce-cancel')}
@@ -1110,10 +1110,58 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             except Exception:
                 return None
 
+        def pub_get(self, path):
+            """the site's reading page for parts published from the platform (site/memos/read/?m=…&p=…) reads these; only what is
+            published shows, never a draft"""
+            q = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            con = db_open(db_path)
+            try:
+                if path == '/api/pub/catalog':
+                    rows = con.execute("SELECT memo, part, data, published_at FROM pages WHERE status='published' ORDER BY memo, part").fetchall()
+                    out = []
+                    for memo, part, data, at in rows:
+                        d = json.loads(data)
+                        out.append({'memo': memo, 'part': part, 'partName': d.get('partName'), 'memoTitle': d.get('memoTitle'), 'pages': d.get('pages'),
+                                    'url': f'/memos/read/?m={memo}&p={part}', 'published_at': at})
+                    return self.reply(200, {'ok': True, 'parts': out}, [('Cache-Control', 'no-cache')])
+                memo = re.sub(r'[^a-z0-9-]', '', (q.get('m') or [''])[0])[:80]
+                try:
+                    part = int((q.get('p') or ['0'])[0])
+                except ValueError:
+                    part = 0
+                r = con.execute("SELECT sub, data FROM pages WHERE status='published' AND memo=? AND part=?", (memo, part)).fetchone()
+                if not r:
+                    return self.reply(404, {'ok': False})
+                sid, data = r
+                if path == '/api/pub/page':
+                    d = json.loads(data)
+                    d['img'] = f'/api/pub/img?m={memo}&p={part}&n='           # + the picture's name
+                    d['pdf'] = f'/api/pub/pdf?m={memo}&p={part}'
+                    return self.reply(200, {'ok': True, 'page': d}, [('Cache-Control', 'no-cache')])
+                if path == '/api/pub/img':
+                    n = (q.get('n') or [''])[0]
+                    if not re.fullmatch(r'[a-z0-9-]{1,40}\.jpg', n) or n not in data:
+                        return self.reply(404, {'ok': False})
+                    try:
+                        return self.send(200, open(os.path.join(files_dir(db_path, sid), n), 'rb').read(), 'image/jpeg', [('Cache-Control', 'public, max-age=86400')])
+                    except OSError:
+                        return self.reply(404, {'ok': False})
+                if path == '/api/pub/pdf':
+                    try:
+                        return self.send(200, open(os.path.join(files_dir(db_path, sid), 'source.pdf'), 'rb').read(), 'application/pdf',
+                                         [('Content-Disposition', f'attachment; filename="{memo}-part-{part}.pdf"')])
+                    except OSError:
+                        return self.reply(404, {'ok': False})
+                return self.reply(404, {'ok': False})
+            finally:
+                con.close()
+
         def do_GET(self):
             path = self.path.split('?')[0]
             if path == '/api/health':
                 return self.reply(200, {'ok': True})
+            if path.startswith('/api/pub/'):                        # parts published from the platform: open to everyone (Caddy: /api/pub/*)
+                return self.pub_get(path)
             if path in ('/api/auth/me', '/api/auth/check'):
                 return self.auth_get(path)
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
@@ -1492,6 +1540,9 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if me['role'] not in REVIEW_ROLES or st not in ('approved', 'returned'):
                     return self.reply(403, {'ok': False, 'error': 'owner'})
                 con.execute('UPDATE submissions SET status=?, reviewed_by=?, reviewed_at=? WHERE id=?', (st, me['name'], now_s(), sid))
+                if st == 'returned':                                 # approved by mistake: back to the writer → off the site, its news cancelled
+                    con.execute("UPDATE pages SET status='draft' WHERE sub=?", (sid,))
+                    con.execute("UPDATE announcements SET status='cancelled', done_at=? WHERE source=? AND status IN ('waiting','held')", (now_s(), 'platform:' + sid))
                 con.commit()
                 log(con, me['name'], 'content-' + st, r[1])
                 if r[0] != me['name']:
@@ -1537,6 +1588,34 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                             "ON CONFLICT(sub) DO UPDATE SET data=excluded.data, by=excluded.by, at=excluded.at", (sid, memo, part, pj, me['name'], now_s()))
                 con.commit()
                 log(con, me['name'], 'page-draft', r[1])
+                return self.reply(200, {'ok': True})
+            if act in ('content/publish', 'content/unpublish'):      # the reading page goes live on the site (owners), and its WhatsApp news an hour later
+                if me['role'] != 'owner':
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                pg = con.execute('SELECT memo, part, data, status FROM pages WHERE sub=?', (sid,)).fetchone()
+                if not pg:
+                    return self.reply(404, {'ok': False, 'error': 'no_page'})
+                if act == 'content/publish':
+                    st = con.execute('SELECT status FROM submissions WHERE id=?', (sid,)).fetchone()[0]
+                    if st != 'approved':
+                        return self.reply(409, {'ok': False, 'error': 'not_approved'})
+                    # one published version per part: an older one of the same part steps back to a draft
+                    con.execute("UPDATE pages SET status='draft' WHERE memo=? AND part=? AND status='published' AND sub<>?", (pg[0], pg[1], sid))
+                    con.execute("UPDATE pages SET status='published', published_at=?, published_by=? WHERE sub=?", (now_s(), me['name'], sid))
+                    con.commit()
+                    d = json.loads(pg[2])
+                    first = pg[1] == 1                                   # a memo's first part is a new memo
+                    aid = None
+                    if body.get('announce', True) is not False:
+                        aid = make_announcement(con, 'memos' if first else 'parts',
+                                                f"{d.get('partName', '')} من مذكرة «{d.get('memoTitle', '')}»" if not first else f"مذكرة «{d.get('memoTitle', '')}»",
+                                                f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', me['name'], 'platform:' + sid)
+                    log(con, me['name'], 'page-publish', r[1])
+                    return self.reply(200, {'ok': True, 'url': f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', 'announce': aid})
+                con.execute("UPDATE pages SET status='draft' WHERE sub=?", (sid,))
+                con.execute("UPDATE announcements SET status='cancelled', done_at=? WHERE source=? AND status IN ('waiting','held')", (now_s(), 'platform:' + sid))
+                con.commit()
+                log(con, me['name'], 'page-unpublish', r[1])
                 return self.reply(200, {'ok': True})
             if act == 'content/comment':                             # a note on the report, between the writer and the reviewers
                 text = norm_text(body.get('text'), 1000)
@@ -2092,6 +2171,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="acts" id="cOwner" hidden style="margin-top:12px"><button class="btn" id="cApprove">اعتمد</button><button class="btn line" id="cReturn">رجّعه للكاتب</button><button class="btn line" id="cDel">احذف التقرير</button></div>
 <div class="pgbox" id="pgBox" hidden><h3>صفحة القراءة في الموقع</h3><p class="sub" id="pgS"></p>
 <div class="acts"><button class="btn sig" type="button" id="pgMake">جهّز صفحة القراءة</button><button class="btn line" type="button" id="pgView" hidden>معاينة</button>
+<button class="btn" type="button" id="pgPub" hidden>انشر في الموقع</button><button class="btn line" type="button" id="pgUnpub" hidden>شيله من الموقع</button>
 <label class="btn line" id="pgUpW" hidden>ارفع الملف<input type="file" id="pgUp" accept="application/pdf" hidden></label></div>
 <div id="pgRun" hidden><div class="bar"><i id="pgBar"></i></div><p class="sub" id="pgRunT"></p></div><p class="err" id="pgE" role="alert"></p></div>
 <div class="cmp" id="cCmp" hidden></div>
@@ -2233,7 +2313,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
@@ -2661,7 +2741,9 @@ CONTENT_JS = r'''
   function pageState(s){const b=$('#pgBox');b.hidden=!(REV()&&s.status==='approved');if(b.hidden)return;$('#pgE').textContent='';$('#pgRun').hidden=true;
     const pg=s.page;$('#pgS').textContent=!s.has_pdf?'الملف ما انحفظ على الخادم (انفحص قبل هذي الميزة). ارفعه هنا مرة وحدة، وبعدها جهّز الصفحة.':
       pg?(pg.status==='published'?'منشورة في الموقع.':'جاهزة كمسودة ('+when(pg.at)+'). شوف المعاينة، ولو فيها شي جهّزها من جديد.'):'Claude يقرأ كل صفحة من الملف وينقل نصها حرفيًا، والمخططات تنقص صور من الملف. ياخذ دقايق، ويصرف تقريبًا مثل الفحص.';
-    $('#pgMake').hidden=!s.has_pdf;$('#pgMake').textContent=pg?'جهّزها من جديد':'جهّز صفحة القراءة';$('#pgView').hidden=!pg;$('#pgUpW').hidden=!!s.has_pdf}
+    $('#pgMake').hidden=!s.has_pdf;$('#pgMake').textContent=pg?'جهّزها من جديد':'جهّز صفحة القراءة';$('#pgView').hidden=!pg;$('#pgUpW').hidden=!!s.has_pdf;
+    $('#pgPub').hidden=!(pg&&pg.status!=='published'&&me.role==='owner');$('#pgUnpub').hidden=!(pg&&pg.status==='published'&&me.role==='owner');
+    if(pg&&pg.status==='published')$('#pgS').innerHTML='منشورة في الموقع: <a href="/memos/read/?m='+encodeURIComponent(s.memo)+'&p='+s.part+'" target="_blank" rel="noopener" style="text-decoration:underline"><bdi dir="ltr">/memos/read/?m='+esc(s.memo)+'&p='+s.part+'</bdi></a>'}
   $('#pgUp').addEventListener('change',async(e)=>{const f=e.target.files[0];if(!f||!cur)return;$('#pgE').textContent='نرفع…';
     if(await keepPdf(cur.id,f)){const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else $('#pgE').textContent='ما انرفع. تأكد إنه PDF وأصغر من 9 ميجا.'});
   const pagePrompt=(n,total,s,part)=>'المهمة: حوّل هذه الصفحة إلى بيانات «صفحة قراءة» في موقع أكاديمية رمـز. هي الصفحة '+n+' من '+total+' من '+partName(s.memo,s.part)+'.'+
@@ -2731,7 +2813,11 @@ CONTENT_JS = r'''
     if(!j.ok||!j.page)return;const b=$('#pvB');b.textContent='';b.append(renderPage(j.page,(n)=>'/api/admin/content/img?id='+encodeURIComponent(cur.id)+'&n='+encodeURIComponent(n)));
     $('#pvT').textContent='معاينة: '+partName(cur.memo,cur.part);$('#pv').hidden=false;$('#pv').scrollTop=0;$('#pvX').focus()}
   $('#pgMake').addEventListener('click',async()=>{if(cur&&cur.page&&!await sure('تجهّز صفحة القراءة من جديد؟ المسودة الحالية تتبدّل.','جهّزها'))return;makePage()});
-  $('#pgView').addEventListener('click',preview);$('#pvX').addEventListener('click',()=>{$('#pv').hidden=true});
+  $('#pgView').addEventListener('click',preview);
+  $('#pgPub').addEventListener('click',async()=>{if(!cur||!await sure('تنشر «'+partName(cur.memo,cur.part)+'» في موقع الأكاديمية؟ تطلع الصفحة على طول، ورسالة واتساب للمسجّلين بعد ساعة (تقدر تلغيها من «الإعلانات»).','انشر'))return;
+    const j=await post('content/publish',{id:cur.id});if(j.ok){toast('انتشرت. الرسالة تطلع بعد ساعة.');const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else $('#pgE').textContent=j.error==='not_approved'?'لازم التقرير يكون معتمد أول.':'ما انتشرت. جرّب مرة ثانية.'});
+  $('#pgUnpub').addEventListener('click',async()=>{if(!cur||!await sure('تشيل الصفحة من الموقع؟ ترجع مسودة، ورسالتها اللي ما طلعت تنلغي.','شيلها'))return;
+    const j=await post('content/unpublish',{id:cur.id});if(j.ok){toast('انشالت من الموقع.');const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}});$('#pvX').addEventListener('click',()=>{$('#pv').hidden=true});
   document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#pv').hidden)$('#pv').hidden=true});
   // the writing guidelines, to read (the same file the checks use)
   function guide(){const g=G;if(!g)return;const b=$('#gBody');b.textContent='';

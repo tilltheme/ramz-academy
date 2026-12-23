@@ -135,6 +135,21 @@ server.listen(0, async () => {
   ok(kept.ok && badPdf.status === 400 && pageBy.w.status === 403 && pageBy.r.ok && got.page && got.page.sections[0].key === 'ت' && got.has_pdf && got.status === 'draft',
     'the checked PDF is kept on the server (only a real PDF); a reviewer saves the reading page as a draft (a writer can\'t)');
 
+  // ---- stage 3: the owner publishes it → open on /api/pub/*, and its WhatsApp news waits an hour ----
+  const pub = (u) => new Promise((res) => http.get({ host: '127.0.0.1', port: API_PORT, path: u }, (x) => { let t = ''; x.on('data', (c) => t += c); x.on('end', () => res([x.statusCode, t])); }));
+  const notYet = await pub('/api/pub/page?m=automation-from-zero&p=2');
+  const rp = await r.call('content/publish', { id: s1.id }), op = await o.call('content/publish', { id: s1.id });
+  const [cs, cb] = await pub('/api/pub/catalog'), [ps, pb] = await pub('/api/pub/page?m=automation-from-zero&p=2'), [fs2] = await pub('/api/pub/pdf?m=automation-from-zero&p=2');
+  const anns = (await o.call('announce')).rows || [];
+  ok(notYet[0] === 404 && rp.status === 403 && op.ok && /\/memos\/read\/\?m=automation-from-zero&p=2/.test(op.url) && cs === 200 && JSON.parse(cb).parts.length === 1 && ps === 200 && JSON.parse(pb).page.sections[0].key === 'ت' && fs2 === 200
+    && anns.some((a) => a.source === 'platform:' + s1.id && a.status === 'waiting' && a.interest === 'parts'),
+    'stage 3: a draft is not public; the owner (not a reviewer) publishes → the site\'s data is open on /api/pub/*, and its WhatsApp news waits an hour');
+  await o.call('content/unpublish', { id: s1.id });
+  const after = await pub('/api/pub/page?m=automation-from-zero&p=2'), anns2 = (await o.call('announce')).rows || [];
+  ok(after[0] === 404 && anns2.some((a) => a.source === 'platform:' + s1.id && a.status === 'cancelled'), '«شيله من الموقع»: off the site again, and its message that had not gone out is cancelled');
+  await o.call('content/publish', { id: s1.id, announce: false }); await r.call('content/status', { id: s1.id, status: 'returned' });
+  ok((await pub('/api/pub/page?m=automation-from-zero&p=2'))[0] === 404, 'approved by mistake: sending it back to the writer takes it off the site too');
+
   // ---- «الإعلانات»: WhatsApp to the people who asked, an hour later, cancellable ----
   sql("INSERT INTO subscribers (phone,name,interests,consent_version,source,created_at,updated_at) VALUES ('+966500000011','ريم العلي','parts','1','/',datetime('now'),datetime('now')),('+966500000012','فهد','memos,parts','1','/',datetime('now'),datetime('now')),('+966500000013','لمى','courses','1','/',datetime('now'),datetime('now'))");
   await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /مربوط/.test(document.querySelector('#annWa').textContent));
@@ -153,7 +168,7 @@ server.listen(0, async () => {
   for (let k = 0; k < 40 && !(fs.existsSync(WAOUT) && fs.readFileSync(WAOUT, 'utf8').trim().split('\n').length >= 2); k++) await new Promise((res) => setTimeout(res, 250));
   await new Promise((res) => setTimeout(res, 2500));
   const wa = fs.existsSync(WAOUT) ? fs.readFileSync(WAOUT, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
-  ok(wa.length === 2 && wa.every((m) => ['+966500000011', '+966500000012'].includes(m.to) && m.template === 'academy_new' && /الجزء الثاني/.test(m.params[0]) && /جزء جديد/.test(m.params[1]) && m.button === 'memos/automation-from-zero/part-2/'),
+  ok(wa.filter((m) => /الجزء الثاني من مذكرة أتمتة/.test(m.params[0])).length === 2 && wa.every((m) => ['+966500000011', '+966500000012'].includes(m.to) && m.template === 'academy_new' && /الجزء الثاني/.test(m.params[0]) && /جزء جديد/.test(m.params[1]) && m.button === 'memos/automation-from-zero/part-2/'),
     'when the hour is up: WhatsApp to the two who asked for parts (not the courses one): the news, its short line, and «اقرأ الآن» to the page; the cancelled one never goes');
   await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /انرسل/.test(document.querySelector('#annList').textContent));
   ok(/وصل 2/.test(await o.text('#annList')), '«الإعلانات»: «انرسل · وصل 2»');

@@ -3,6 +3,10 @@
 # The form posts here; nothing else under /api is open.
 reverse_proxy /api/subscribe 127.0.0.1:8740
 reverse_proxy /api/health 127.0.0.1:8740
+# Parts published from the admin page's «المحتوى» (23 Dec 2026): the site's reading page (/memos/read/) reads them here. Published
+# only, never a draft.
+@academyPub path /api/pub/catalog /api/pub/page /api/pub/img /api/pub/pdf
+reverse_proxy @academyPub 127.0.0.1:8740
 # The admin page: each person signs in on the page itself (their own name and password, kept by the receiver).
 # Caddy adds the token the receiver checks, so the page answers only through the site, never around it.
 @academyAdmin path /admin /admin/* /api/admin/*
