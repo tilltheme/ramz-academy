@@ -50,7 +50,7 @@ password hashes: it is for the owners only.
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
-import argparse, csv, hashlib, hmac, io, json, os, re, secrets, smtplib, sqlite3, ssl, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, base64, csv, hashlib, hmac, io, json, os, re, secrets, smtplib, sqlite3, ssl, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from email.message import EmailMessage
 from email.utils import formataddr
 from datetime import datetime, timedelta, timezone
@@ -82,7 +82,7 @@ BACKUP_KEEP = 14                                                 # daily copies 
 LOG_PAGE = 50
 # the log's filter: each kind of action and the actions it holds
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete'),
-             'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
+             'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout', 'totp-on', 'totp-off'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 # beside the app on the server (install.sh copies it); in the repository, from studio/guidelines
@@ -93,7 +93,8 @@ API_VERSION = '2026-10-21'
 MODEL = 'claude-opus-5-5'
 ASK_RATE = (120, 3600)                                          # Claude calls per person per hour (a 24-page check ≈ 8)
 ASK_AT_ONCE = threading.Semaphore(4)                            # at most 4 calls in flight (~1.5 MB each): the service has little memory
-STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 'vendor/pdf.worker.min.js'}
+STATIC = {'/admin/pdf.min.js': 'vendor/pdf.min.js', '/admin/pdf.worker.min.js': 'vendor/pdf.worker.min.js', '/admin/qrcode.js': 'vendor/qrcode.js'}
+STARTED = time.time()
 STATUSES = ('needs_work', 'ai_ok', 'approved', 'returned')
 
 # readers' login: a code by SMS
@@ -198,8 +199,12 @@ def db_open(path):
         con.executescript('BEGIN; ' + users_sql.replace('users (', 'users_new (', 1) + f'; INSERT INTO users_new ({cols}) SELECT {cols} FROM users; '
                           'DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT;')
     con.execute(users_sql)
-    if 'email' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:   # alerts by email (owner, 23 Dec)
+    ucols = [r[1] for r in con.execute('PRAGMA table_info(users)')]
+    if 'email' not in ucols:                      # alerts by email (owner, 23 Dec)
         con.execute('ALTER TABLE users ADD COLUMN email TEXT')
+    for col, kind in (('totp', 'TEXT'), ('totp_on', 'INTEGER NOT NULL DEFAULT 0'), ('totp_last', 'INTEGER NOT NULL DEFAULT 0')):
+        if col not in ucols:                      # two-step sign-in with an authenticator app (phase 3, 23 Dec)
+            con.execute(f'ALTER TABLE users ADD COLUMN {col} {kind}')
     # report comments between the writer and the reviewers, and what Claude spent (for the month's cap)
     con.execute('CREATE TABLE IF NOT EXISTS comments (sub TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS spend (at TEXT NOT NULL, user TEXT NOT NULL, cost REAL NOT NULL)')
@@ -444,6 +449,23 @@ def username_for(con, display):
     return name
 
 
+def status():
+    """«حالة النظام»: the site version the server shows and when it changed, this page's own code, the service, the disk"""
+    root = os.environ.get('ACADEMY_ROOT', '/srv/academy')
+    out = {'started': datetime.fromtimestamp(STARTED, timezone.utc).strftime('%Y-%m-%d %H:%M:%S')}
+    try:
+        p = os.path.join(root, 'deployed-sha')
+        out['site'] = open(p).read().strip()[:7]
+        out['site_at'] = datetime.fromtimestamp(os.path.getmtime(p), timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+    except OSError:
+        out['site'] = ''
+    try:
+        out['app_at'] = datetime.fromtimestamp(os.path.getmtime(os.path.join(HERE, 'app.py')), timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+    except OSError:
+        pass
+    return out
+
+
 def norm_display(raw):
     """the person's name as people write it: Arabic or Latin letters and spaces, 2–40 characters"""
     v = re.sub(r'\s+', ' ', unicodedata.normalize('NFKC', str(raw or ''))).strip()
@@ -501,8 +523,8 @@ def make_link(con, name, role, kind, by, display=None):
 
 def team(con):
     tidy(con)
-    users = [dict(zip(('name', 'role', 'created_at', 'created_by', 'display', 'last_login', 'disabled', 'email'), r)) for r in
-             con.execute("SELECT name,role,created_at,created_by,display,last_login,disabled,email FROM users ORDER BY role<>'owner', disabled, created_at")]
+    users = [dict(zip(('name', 'role', 'created_at', 'created_by', 'display', 'last_login', 'disabled', 'email', 'totp'), r)) for r in
+             con.execute("SELECT name,role,created_at,created_by,display,last_login,disabled,email,totp_on FROM users ORDER BY role<>'owner', disabled, created_at")]
     links = [dict(zip(('name', 'role', 'kind', 'created_at', 'created_by', 'expires_at', 'display'), r)) for r in
              con.execute('SELECT name,role,kind,created_at,created_by,expires_at,display FROM links ORDER BY created_at')]
     return users, links
@@ -543,6 +565,26 @@ def load_sms_key(path=None):
                 return k
         except OSError:
             pass
+    return None
+
+
+# ---------------- two-step sign-in (TOTP, RFC 6238: Google/Microsoft Authenticator…) ----------------
+def totp_code(secret, counter):
+    key = base64.b32decode(secret + '=' * (-len(secret) % 8))
+    h = hmac.new(key, counter.to_bytes(8, 'big'), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return f'{(int.from_bytes(h[o:o + 4], "big") & 0x7fffffff) % 1000000:06d}'
+
+
+def totp_check(secret, code, last=0):
+    """→ the time step the code belongs to (now, or 30 seconds either side), or None; a step used before never works twice"""
+    code = re.sub(r'\D', '', str(code or ''))
+    if not secret or len(code) != 6:
+        return None
+    now = int(time.time() // 30)
+    for c in (now, now - 1, now + 1):
+        if c > (last or 0) and hmac.compare_digest(totp_code(secret, c), code):
+            return c
     return None
 
 
@@ -751,6 +793,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
     otp_ip, otp_phone = Limiter(OTP_IP), [Limiter(r) for r in OTP_PHONE]
     jobs, jobs_lock = {}, threading.Lock()
+    tickets, tickets_lock = {}, threading.Lock()                # password right, waiting for the app's code: ticket → (name, until)
     dummy = hash_pw(secrets.token_hex(8))          # a wrong name costs the same time as a wrong password
 
     class H(BaseHTTPRequestHandler):
@@ -996,7 +1039,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     return self.reply(401, {'ok': False, 'error': 'login'})
                 if path == '/api/admin/me':
                     return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file)),
-                                            'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
+                                            'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0],
+                                            'totp': bool(con.execute('SELECT totp_on FROM users WHERE name=?', (me['name'],)).fetchone()[0])})
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
                         return self.reply(403, {'ok': False, 'error': 'role'})
@@ -1068,6 +1112,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                                        'roles': dict(con.execute('SELECT role, COUNT(*) FROM users GROUP BY role').fetchall())}
                         b = backups(db_path)
                         out['backup'] = b[0] if b else None
+                        out['totp'] = {'me': bool(con.execute('SELECT totp_on FROM users WHERE name=?', (me['name'],)).fetchone()[0]),
+                                       'without': [n for (n,) in con.execute("SELECT name FROM users WHERE totp_on=0 AND disabled=0 AND role IN ('owner','reviewer')")]}
                         out['names'] = names_of(con)
                         out['log'] = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in
                                       con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 6')]
@@ -1116,7 +1162,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                                             'spent': month_spent(con), 'cap': float(setting(con, 'claude_month_cap', '0') or 0),
                                             'notify': setting(con, 'notify', 'on') == 'on', 'notify_error': setting(con, 'notify_last_error'),
                                             'mail': bool(load_smtp(smtp_file)), 'mail_from': (load_smtp(smtp_file) or {}).get('from', ''),
-                                            'emails': con.execute('SELECT COUNT(*) FROM users WHERE email IS NOT NULL').fetchone()[0]})
+                                            'emails': con.execute('SELECT COUNT(*) FROM users WHERE email IS NOT NULL').fetchone()[0], **status()})
                 if path == '/api/admin/backup':                      # download one copy (owners), logged
                     name = (urllib.parse.parse_qs(query).get('f') or [''])[0]
                     if name not in [b['name'] for b in backups(db_path)]:
@@ -1371,6 +1417,32 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     return self.reply(401, {'ok': False, 'error': 'wrong'})
                 if r[1]:                                             # the right password, but an owner paused the account
                     return self.reply(403, {'ok': False, 'error': 'disabled'})
+                if con.execute('SELECT totp_on FROM users WHERE name=?', (name,)).fetchone()[0]:
+                    t = secrets.token_urlsafe(24)                    # step two: the app's 6 digits within 5 minutes
+                    with tickets_lock:
+                        for k in [k for k, v in tickets.items() if v[1] < time.time()]:
+                            tickets.pop(k, None)
+                        tickets[t] = (name, time.time() + 300)
+                    return self.reply(200, {'ok': False, 'need': 'totp', 'ticket': t})
+                return self.reply(200, {'ok': True}, [self.start(con, name)])
+            if act == 'login/totp':
+                with tickets_lock:
+                    v = tickets.get(str(body.get('ticket') or ''))
+                if not v or v[1] < time.time():
+                    return self.reply(401, {'ok': False, 'error': 'ticket'})
+                name = v[0]
+                if fails.blocked('ip', ip) or fails.blocked('name', name):
+                    return self.reply(429, {'ok': False, 'error': 'locked'})
+                sec, last = con.execute('SELECT totp, totp_last FROM users WHERE name=?', (name,)).fetchone()
+                step = totp_check(sec, body.get('code'), last)
+                if step is None:
+                    fails.add('ip', ip)
+                    fails.add('name', name)
+                    return self.reply(401, {'ok': False, 'error': 'code'})
+                with tickets_lock:
+                    tickets.pop(str(body.get('ticket')), None)
+                con.execute('UPDATE users SET totp_last=? WHERE name=?', (step, name))
+                con.commit()
                 return self.reply(200, {'ok': True}, [self.start(con, name)])
             if act == 'logout':
                 t = self.session_token()
@@ -1401,8 +1473,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if kind == 'invite':
                     con.execute('INSERT INTO users (name,role,pw,created_at,created_by,display) VALUES (?,?,?,?,?,?)', (name, role, hash_pw(pw), now_s(), con.execute(
                         'SELECT created_by FROM links WHERE code_hash=?', (sha(code),)).fetchone()[0], display))
-                elif exists:
-                    con.execute('UPDATE users SET pw=? WHERE name=?', (hash_pw(pw), name))
+                elif exists:                                         # a new password (and, if the phone was lost, two-step off)
+                    con.execute('UPDATE users SET pw=?, totp=NULL, totp_on=0 WHERE name=?', (hash_pw(pw), name))
                 else:
                     return self.reply(404, {'ok': False, 'error': 'link'})
                 con.execute('DELETE FROM links WHERE code_hash=?', (sha(code),))
@@ -1416,6 +1488,29 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 return self.reply(401, {'ok': False, 'error': 'login'})
             if act.startswith('content/'):
                 return self.content_post(act, body, con, me)
+            if act in ('totp/start', 'totp/confirm', 'totp/off'):    # my own two-step sign-in
+                sec, on, last = con.execute('SELECT totp, totp_on, totp_last FROM users WHERE name=?', (me['name'],)).fetchone()
+                if act == 'totp/start':
+                    if on:
+                        return self.reply(409, {'ok': False, 'error': 'totp_on'})
+                    sec = base64.b32encode(secrets.token_bytes(20)).decode().rstrip('=')
+                    con.execute('UPDATE users SET totp=?, totp_on=0 WHERE name=?', (sec, me['name']))
+                    con.commit()
+                    label = urllib.parse.quote(f'أكاديمية رمـز:{me["name"]}')
+                    return self.reply(200, {'ok': True, 'secret': sec, 'uri': f'otpauth://totp/{label}?secret={sec}&issuer=' + urllib.parse.quote('أكاديمية رمـز') + '&digits=6&period=30'})
+                if fails.blocked('name', me['name']):
+                    return self.reply(429, {'ok': False, 'error': 'locked'})
+                step = totp_check(sec, body.get('code'), last)
+                if step is None:
+                    fails.add('name', me['name'])
+                    return self.reply(400, {'ok': False, 'error': 'code'})
+                if act == 'totp/confirm':
+                    con.execute('UPDATE users SET totp_on=1, totp_last=? WHERE name=?', (step, me['name']))
+                else:
+                    con.execute('UPDATE users SET totp=NULL, totp_on=0, totp_last=? WHERE name=?', (step, me['name']))
+                con.commit()
+                log(con, me['name'], 'totp-on' if act == 'totp/confirm' else 'totp-off')
+                return self.reply(200, {'ok': True})
             if act == 'myemail':                                     # my own address, for the alerts
                 raw = str(body.get('email') or '').strip()
                 em = norm_email(raw) if raw else None
@@ -1766,8 +1861,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
-<label>اسم المستخدم<input class="f" id="lName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="ramz001" required></label>
-<label>كلمة السر<input class="f" id="lPass" name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+<label id="lNameW">اسم المستخدم<input class="f" id="lName" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="sarot" required></label>
+<label id="lPassW">كلمة السر<input class="f" id="lPass" name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+<label id="lCodeW" hidden>الرمز من تطبيق التحقق (6 أرقام)<input class="f" id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" dir="ltr" placeholder="123456"></label>
 <p class="err" id="lErr" role="alert"></p>
 <button class="btn sig wide">دخول</button>
 <p class="hint">نسيت كلمة السر؟ اطلب من المالك رابط جديد. <button type="button" class="lnk" id="haveCode">معي رمز دعوة</button></p>
@@ -1793,6 +1889,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="hc" id="hContent" hidden><h3>المحتوى</h3><div class="big o" id="hCw">—</div><p>تقارير تنتظر قرارك: تعتمدها أو ترجّعها للكاتب.</p><p id="hCost"></p><button class="btn go" data-go="content">افتح المحتوى</button></div>
 <div class="hc" id="hTeam" hidden><h3>الفريق</h3><div class="big" id="hPeople">—</div><p id="hTeamP"></p><button class="btn line go" data-go="team">الفريق</button></div>
 <div class="hc" id="hBackup" hidden><h3>النسخة الاحتياطية</h3><p id="hBk"></p><button class="btn line go" data-go="sys">النظام</button></div>
+<div class="hc" id="hTf" hidden><h3>التحقق بخطوتين</h3><p id="hTfP"></p><button class="btn line" type="button" id="hTfGo">الإعدادات</button></div>
 </div>
 <div class="ints" id="hInts"></div>
 <div id="hLogW" hidden><h2 class="sec">آخر العمليات</h2><ul class="lg" id="log"></ul><button class="btn line" data-go="log" style="margin-top:12px">السجل كامل</button></div>
@@ -1886,6 +1983,11 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <aside class="side" id="side" hidden role="dialog" aria-modal="true" aria-labelledby="sideT">
 <div class="hd"><h2 id="sideT">الإعدادات</h2><button class="ic" id="sideX" aria-label="أغلق"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="who2"><small>داخل باسم</small><b id="me"></b></div>
+<div class="box" id="tfBox"><h3>التحقق بخطوتين</h3><p class="sub" style="margin-top:-6px" id="tfS"></p>
+<div id="tfSet" hidden><p class="sub">1. افتح تطبيق تحقق في جوالك (Google Authenticator أو Microsoft Authenticator) وامسح الرمز، أو اكتب المفتاح يدوي.</p>
+<div id="tfQr" style="background:#fff;border-radius:16px;padding:10px;width:max-content;max-width:100%;margin:10px 0"></div><code id="tfKey" style="display:block;direction:ltr;text-align:left;font-weight:800;font-size:14px;overflow-wrap:anywhere;background:#fff;border-radius:12px;padding:8px 12px"></code>
+<p class="sub" style="margin-top:10px">2. اكتب الرمز اللي يطلع في التطبيق:</p></div>
+<form id="fTf" novalidate><input class="f" id="tfCode" inputmode="numeric" maxlength="7" dir="ltr" placeholder="123456" aria-label="الرمز من التطبيق" hidden><p class="err" id="tfE" role="alert"></p><button class="btn" id="tfBtn">فعّله</button></form></div>
 <div class="box"><h3>غيّر كلمة سرك</h3><form id="fPw" novalidate>
 <input type="text" id="pUser" name="username" autocomplete="username" hidden>
 <label>كلمة السر الحالية<input class="f" id="pCur" type="password" autocomplete="current-password" dir="ltr"></label>
@@ -1921,7 +2023,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const post=async(a,b)=>{try{const r=await fetch('/api/admin/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});let j={};try{j=await r.json()}catch(_){}return Object.assign({status:r.status},j)}catch(_){return{status:0,error:'net'}}};
   const show=(v)=>{['vLogin','vJoin','vMain'].forEach((id)=>{$('#'+id).hidden=id!==v});$('#acts').hidden=v!=='vMain';if(v!=='vMain'){side(false);$('#tabs').hidden=true;document.body.classList.remove('nav-on')}};
   const side=(on)=>{$('#side').hidden=$('#scrim').hidden=!on;$('#gear').setAttribute('aria-expanded',String(on));if(on)$('#sideX').focus();else if(document.activeElement&&$('#side').contains(document.activeElement))$('#gear').focus()};
-  const ERR={wrong:'الاسم أو كلمة السر غلط.',disabled:'حسابك موقوف. كلّم المالك.',phone:'اكتب رقم جوال سعودي يبدأ بـ 05.',email:'اكتب بريد صحيح، مثل name@example.com.',no_mail:'بريد الإرسال ما انضاف على الخادم للحين.',no_email:'حط بريدك أول من «الإعدادات».',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
+  const ERR={wrong:'الاسم أو كلمة السر غلط.',totp_on:'التحقق بخطوتين شغّال من قبل.',disabled:'حسابك موقوف. كلّم المالك.',phone:'اكتب رقم جوال سعودي يبدأ بـ 05.',email:'اكتب بريد صحيح، مثل name@example.com.',no_mail:'بريد الإرسال ما انضاف على الخادم للحين.',no_email:'حط بريدك أول من «الإعدادات».',locked:'محاولات كثيرة. جرّب بعد ربع ساعة.',net:'ما قدرنا نوصل. تأكد من الإنترنت وجرّب مرة ثانية.',
     password:'كلمة السر لازم 12 حرف أو أكثر، ومو نفس اسم المستخدم.',link:'الرابط انتهى أو انستخدم قبل. اطلب رابط جديد من المالك.',taken:'هذا الاسم موجود من قبل.',
     name:'اسم المستخدم 3–32 حرف إنجليزي أو رقم، بدون مسافات.',display:'اكتب اسم الشخص: من حرفين إلى 40 حرف، بدون أرقام أو رموز.',owners_full:'فيه مالكين اثنين — الجديد يكون عضو.',is_owner:'المالك ما يتغيّر من هنا.',login:'انتهى الدخول. ادخل مرة ثانية.'};
   const err=(j)=>ERR[j.error]||(j.status===429?ERR.locked:'صار خطأ. جرّب مرة ثانية.');
@@ -1946,13 +2048,13 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),'claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','totp-on':()=>'شغّل التحقق بخطوتين','totp-off':()=>'أوقف التحقق بخطوتين','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),'claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');if(m.display)NAMES[m.who]=m.display;
     $('#me').innerHTML=(m.display?esc(m.display)+' <span style="font-size:15px;color:rgba(242,239,232,.62)">'+esc(m.who)+'</span>':esc(m.who))+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
-    $('#myEm').value=m.email||'';
+    $('#myEm').value=m.email||'';tfOn=!!m.totp;tfStage='';tfShow();
     $('#navMe').innerHTML=esc(m.display||m.who)+'<small>'+ROLE[m.role]+(m.display?' · <bdi dir="ltr">'+esc(m.who)+'</bdi>':'')+'</small>';
     const mine=NAV[m.role]||[];if(!mine.includes(tab))tab=mine[0];
     const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
@@ -1976,7 +2078,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const loadHome=async()=>{let j;try{const r=await fetch('/api/admin/overview',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
     const s=j.subs;$('#hTotal').textContent=s.total;$('#hSubsP').innerHTML='اليوم <b>'+s.today+'</b> · آخر 7 أيام <b>'+s.week+'</b> · بانتظار التواصل <b>'+s.waiting+'</b>';
     $('#hInts').innerHTML=Object.keys(s.labels).map((k)=>'<span>'+esc(s.labels[k])+'<b>'+(s.per[k]||0)+'</b></span>').join('');
-    const own=j.role==='owner';['#hContent','#hTeam','#hBackup','#hLogW'].forEach((x)=>{$(x).hidden=!own});if(!own)return;
+    const own=j.role==='owner';['#hContent','#hTeam','#hBackup','#hLogW','#hTf'].forEach((x)=>{$(x).hidden=!own});if(!own)return;
+    const tf=j.totp||{me:true,without:[]};$('#hTf').classList.toggle('warn',!tf.me);
+    $('#hTfP').innerHTML=(tf.me?'شغّال عندك.':'<b>مو شغّال عندك.</b> شغّله من الإعدادات.')+(tf.without.length?' بدونه: '+tf.without.map((n)=>who(n)).join('، '):'');
     $('#hCw').textContent=j.content.waiting;$('#hContent').classList.toggle('warn',j.content.waiting>0);
     $('#hCost').innerHTML='هالشهر: <b>'+j.content.month_checks+'</b> فحص، وصرف Claude <b>'+money(j.content.month_cost)+'</b>'+(j.content.cap?' من حد <b>'+money(j.content.cap)+'</b>':'');
     const rl=j.team.roles||{};$('#hPeople').textContent=j.team.people;
@@ -1997,7 +2101,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const row=(name,ok,note)=>'<div class="sysr"><b>'+name+'</b><span class="'+(ok?'ok2':'no2')+'">'+(ok?'مربوط':'ناقص')+'</span>'+(note?'<small>'+note+'</small>':'')+'</div>';
     $('#sysRows').innerHTML=row('مفتاح Claude (فحص المحتوى)',j.claude,j.claude?'':'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --api-key</bdi>')+
       row('مفتاح الرسائل (تقنيات)',j.sms,j.sms?(j.sender?'اسم المرسل: '+esc(j.sender):''):'من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --sms-key</bdi>')+
-      '<div class="sysr"><b>دليل كتابة المذكرات</b><span class="ok2">'+esc(j.guidelines||'—')+'</span></div><div class="sysr"><b>حجم البيانات</b><span>'+size(j.db_size)+'</span></div>';
+      '<div class="sysr"><b>دليل كتابة المذكرات</b><span class="ok2">'+esc(j.guidelines||'—')+'</span></div><div class="sysr"><b>حجم البيانات</b><span>'+size(j.db_size)+'</span></div>'+
+      '<div class="sysr"><b>نسخة الموقع المنشورة</b><span class="'+(j.site?'ok2':'no2')+'"><bdi dir="ltr">'+esc(j.site||'—')+'</bdi></span>'+(j.site_at?'<small>انتشرت '+esc(when(j.site_at))+' (الخادم يشيّك كل 5 دقايق)</small>':'')+'</div>'+
+      '<div class="sysr"><b>صفحة الإدارة</b><span class="ok2">شغّالة</span><small>'+(j.app_at?'آخر تحديث لكودها '+esc(when(j.app_at))+' · ':'')+'تشغّلت '+esc(when(j.started))+'</small></div>';
     $('#bkKeep').textContent=j.keep;
     $('#spNow').textContent=money(j.spent)+(j.cap?' من '+money(j.cap):'');$('#spNow').className=j.cap&&j.spent>=j.cap?'no2':'';
     $('#spNote').textContent=j.cap?(j.spent>=j.cap?'وصل الحد: الفحوصات الجديدة واقفة لين الشهر الجاي أو ترفع الحد.':'باقي '+money(j.cap-j.spent)+' لهالشهر.'):'ما فيه حد للحين.';$('#capIn').value=j.cap||'';
@@ -2008,6 +2114,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     $('#bkList').innerHTML=j.backups.length?j.backups.map((b,i)=>'<div class="row"><div class="who"><b>'+esc(when(b.at))+'</b>'+(i?'':'<span class="tag">الأحدث</span>')+'<div class="meta"><span>'+size(b.size)+'</span><span class="ph" style="margin:0">'+esc(b.name)+'</span></div></div><div class="ra"><a class="btn" href="/api/admin/backup?f='+encodeURIComponent(b.name)+'">نزّلها</a></div></div>').join('')
       :'<p class="empty">ما فيه نسخة للحين. أول نسخة تنحفظ تلقائي خلال ساعة، أو اضغط «خذ نسخة الحين».</p>'};
   $('#fCap2').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('claude/cap',{cap:+($('#capIn').value||0)});toast(j.ok?(j.cap?'انحفظ الحد: '+money(j.cap)+' في الشهر.':'شلنا الحد.'):'اكتب رقم بالدولار، مثل 30.');loadSys()});
+  $('#hTfGo').addEventListener('click',()=>side(true));
   $('#mlTest').addEventListener('click',async()=>{$('#mlTest').disabled=true;const j=await post('mail/test');$('#mlTest').disabled=false;
     toast(j.ok?'انرسل إيميل تجربة لـ '+j.to+'. شيّك بريدك (والرسائل غير المرغوبة).':(ERR[j.error]||'ما انرسل: '+(j.error||'خطأ')));loadSys()});
   $('#ntBtn').addEventListener('click',async()=>{const j=await post('notify',{on:$('#ntBtn').dataset.on==='1'});if(j.ok)loadSys()});
@@ -2026,9 +2133,13 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const j=await post('remove',{phone:b.dataset.p});toast(j.ok?'انحذف.':'ما قدرنا نحذفه. جرّب مرة ثانية.');load();});
 
   // ---- sign in / out ----
+  // two-step: the right password gives a ticket, then the authenticator app's 6 digits
+  let ticket='';const step2=(on)=>{$('#lNameW').hidden=$('#lPassW').hidden=on;$('#lCodeW').hidden=!on;if(on){$('#lCode').value='';$('#lCode').focus()}};
   $('#fLogin').addEventListener('submit',async(e)=>{e.preventDefault();$('#lErr').textContent='';
+    if(ticket){const j=await post('login/totp',{ticket,code:$('#lCode').value});if(j.ok){ticket='';step2(false);$('#lPass').value='';load()}
+      else if(j.error==='ticket'){ticket='';step2(false);$('#lErr').textContent='طال الوقت. ادخل مرة ثانية.'}else{$('#lErr').textContent=j.error==='code'?'الرمز غلط أو انتهى. اكتب الرمز اللي يطلع الحين في التطبيق.':err(j);$('#lCode').select()}return}
     const n=$('#lName').value.trim(),p=$('#lPass').value;if(!n||!p){$('#lErr').textContent='اكتب اسم المستخدم وكلمة السر.';return}
-    const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
+    const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else if(j.need==='totp'){ticket=j.ticket;step2(true)}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
   document.querySelectorAll('#tabs button[data-t]').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load();scrollTo(0,0)}));
   const signOut=async()=>{side(false);await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')};
   $('#navOut').addEventListener('click',async()=>{if(await sure('تسجّل خروج من صفحة الإدارة؟','تسجيل الخروج'))signOut()});
@@ -2067,7 +2178,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     j.users.forEach((x)=>{if(x.display)NAMES[x.name]=x.display});
     const nm=(x)=>(x.display?'<b class="dn">'+esc(x.display)+'</b> ':'')+'<span class="nm">'+esc(x.name)+'</span>';
     const ago=(x)=>x.last_login?'آخر دخول '+esc(when(x.last_login)):'ما دخل للحين';
-    const u=j.users.map((x)=>'<div class="mrow'+(x.disabled?' wait':'')+'"><div>'+nm(x)+'<span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.disabled?'<span class="tag">موقوف</span>':'')+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
+    const u=j.users.map((x)=>'<div class="mrow'+(x.disabled?' wait':'')+'"><div>'+nm(x)+'<span class="tag'+(x.role==='owner'?'':' soft')+'">'+ROLE[x.role]+'</span>'+(x.disabled?'<span class="tag">موقوف</span>':'')+(x.totp?'<span class="tag soft">بخطوتين ✓</span>':'')+(x.name===me.name?'<span class="tag soft">أنت</span>':'')+
       '<div class="meta"><span>'+ago(x)+'</span><span>· '+(x.created_by?'أضافه '+who(x.created_by)+' ':'انضاف ')+esc(when(x.created_at))+'</span>'+(x.email?'<span>· التنبيهات على <bdi dir="ltr">'+esc(x.email)+'</bdi></span>':'')+'</div></div>'+
       (x.role!=='owner'?'<div class="ra">'+(x.disabled?'<button class="btn" data-a="enable" data-n="'+esc(x.name)+'">رجّع الحساب</button>':'<button class="btn quiet" data-a="disable" data-n="'+esc(x.name)+'">أوقف الحساب</button><button class="btn quiet" data-a="signout" data-n="'+esc(x.name)+'">طلّعه من كل الأجهزة</button>')+
         '<button class="btn quiet" data-a="email" data-n="'+esc(x.name)+'" data-p="'+esc(x.email||'')+'">بريد التنبيهات</button><button class="btn quiet" data-a="reset" data-n="'+esc(x.name)+'">رابط كلمة سر جديدة</button><button class="btn del" data-a="remove-user" data-n="'+esc(x.name)+'">شيل</button></div>':'')+'</div>').join('');
@@ -2097,6 +2208,21 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   $('#nlCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#nlL').textContent);$('#nlCopy').textContent='انسخ ✓'}catch(_){const r=document.createRange();r.selectNodeContents($('#nlL'));const s=getSelection();s.removeAllRanges();s.addRange(r)}});
   $('#nlShare').addEventListener('click',()=>{navigator.share({text:'رابط دخولك لإدارة أكاديمية رمـز (لمرة وحدة، 24 ساعة):\n'+$('#nlL').textContent+'\nاسم المستخدم حقك يطلع في الصفحة: احفظه.'}).catch(()=>{})});
 
+  // ---- two-step sign-in ----
+  let tfOn=false,tfStage='';
+  const tfShow=()=>{$('#tfS').textContent=tfOn?'شغّال: بعد كلمة السر، يطلب الرمز من تطبيق التحقق في جوالك.':'مو شغّال. شغّله عشان لو انسرقت كلمة سرك، ما يقدر أحد يدخل بدون جوالك.'+(me&&me.role==='owner'?' (ننصح فيه للمالكين)':'');
+    $('#tfSet').hidden=tfStage!=='set';$('#tfCode').hidden=!(tfStage==='set'||tfStage==='off');$('#tfBtn').textContent=tfStage==='set'?'تأكيد':tfStage==='off'?'أوقفه':tfOn?'أوقفه…':'فعّله';$('#tfE').textContent=''};
+  $('#fTf').addEventListener('submit',async(e)=>{e.preventDefault();$('#tfE').textContent='';
+    if(!tfStage&&!tfOn){const j=await post('totp/start');if(!j.ok){$('#tfE').textContent=err(j);return}
+      tfStage='set';tfShow();$('#tfKey').textContent=j.secret.replace(/(.{4})/g,'$1 ').trim();
+      try{await new Promise((ok,no)=>{if(window.qrcode)return ok();const sc=document.createElement('script');sc.src='/admin/qrcode.js';sc.onload=ok;sc.onerror=no;document.head.append(sc)});
+        const q=qrcode(0,'M');q.addData(j.uri);q.make();$('#tfQr').innerHTML=q.createSvgTag(4,2)}catch(_){$('#tfQr').textContent=''}
+      $('#tfCode').focus();return}
+    if(!tfStage&&tfOn){tfStage='off';tfShow();$('#tfCode').value='';$('#tfCode').focus();return}
+    const j=await post(tfStage==='set'?'totp/confirm':'totp/off',{code:$('#tfCode').value});
+    if(j.ok){tfOn=tfStage==='set';tfStage='';$('#tfCode').value='';tfShow();toast(tfOn?'تم: التحقق بخطوتين شغّال.':'وقّفنا التحقق بخطوتين.');loadHomeIfOn()}
+    else $('#tfE').textContent=j.error==='code'?'الرمز غلط. اكتب الرمز اللي يطلع الحين في التطبيق.':err(j)});
+  const loadHomeIfOn=()=>{if(tab==='home')loadHome()};
   $('#fMyEm').addEventListener('submit',async(e)=>{e.preventDefault();$('#myEmE').textContent='';const j=await post('myemail',{email:$('#myEm').value});
     if(j.ok){toast(j.email?'انحفظ بريدك للتنبيهات.':'شلنا بريدك: ما توصلك تنبيهات.')}else $('#myEmE').textContent=err(j)});
   // ---- my password ----
