@@ -1334,6 +1334,9 @@ body.nav-on .wrap{padding-bottom:110px}
   #tabs.nav button:hover{background:rgba(242,239,232,.07);color:var(--paper)}
   #tabs.nav button[aria-selected=true]{background:var(--paper);color:var(--ink)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
   body.nav-on .top .brand{display:none}
+  body.nav-on .top{display:none}body.nav-on .ptrow{margin-top:4px}
+  .navf{display:grid;gap:4px;margin-top:auto;padding-top:16px;border-top:1px solid rgba(242,239,232,.14)}
+  .navme{padding:6px 14px 10px;font-size:15px;font-weight:800;color:var(--paper);line-height:1.5}.navme small{display:block;font-size:13px;color:rgba(242,239,232,.62)}
 }
 @media(max-width:980px){
   #tabs.nav{left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:2px}
@@ -1341,7 +1344,10 @@ body.nav-on .wrap{padding-bottom:110px}
   #tabs.nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #tabs.nav button[aria-selected=true]{color:var(--paper);background:var(--ink-3)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
 }
-h1.pt{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.3;margin-top:18px}
+h1.pt{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.3}
+.ptrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.ic.sm{width:42px;height:42px;flex:none}
+@media(max-width:980px){.navf{display:none!important}}
 /* overview */
 .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:18px}
 .hc{background:#fff;border-radius:26px;padding:18px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:8px;align-content:start}
@@ -1464,9 +1470,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 @media(max-width:700px){.auth{place-items:start center;min-height:0;padding-top:28px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.row,.mrow{grid-template-columns:minmax(0,1fr)}.ra{justify-content:flex-start}}
 </style></head><body><main class="wrap">
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
-<div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
+<div class="acts" id="acts" hidden><button class="ic" id="gear" title="حسابي" aria-label="حسابي: كلمة السر والخروج" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/></svg></button></div></div>
 
-<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button></nav>
+<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -1490,7 +1496,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 </form></section>
 
 <section id="vMain" hidden>
-<h1 class="pt" id="pageT"></h1>
+<div class="ptrow"><h1 class="pt" id="pageT"></h1><button class="ic sm" id="reload" title="تحديث" aria-label="تحديث"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button></div>
 <div id="homeBox" hidden>
 <div class="hgrid">
 <div class="hc dk" id="hSubs"><h3>المسجّلين</h3><div class="big" id="hTotal">—</div><p id="hSubsP"></p><button class="btn line go" data-go="subs" data-st="waiting" id="hWait">بانتظار التواصل</button></div>
@@ -1585,7 +1591,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <label>كلمة السر الجديدة (12 حرف أو أكثر)<input class="f" id="pNew" type="password" autocomplete="new-password" dir="ltr"></label>
 <label>الجديدة مرة ثانية<input class="f" id="pNew2" type="password" autocomplete="new-password" dir="ltr"></label>
 <p class="err" id="pErr" role="alert"></p><button class="btn">احفظ</button></form></div>
-<button class="btn wide" id="out">خروج</button>
+<button class="btn wide" id="out">تسجيل الخروج</button>
 </aside>
 <script>
 (function(){
@@ -1640,9 +1646,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     if(r.status===401){me=null;show('vLogin');return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');if(m.display)NAMES[m.who]=m.display;
     $('#me').innerHTML=(m.display?esc(m.display)+' <span style="font-size:15px;color:rgba(242,239,232,.62)">'+esc(m.who)+'</span>':esc(m.who))+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
+    $('#navMe').innerHTML=esc(m.display||m.who)+'<small>'+ROLE[m.role]+(m.display?' · <bdi dir="ltr">'+esc(m.who)+'</bdi>':'')+'</small>';
     const mine=NAV[m.role]||[];if(!mine.includes(tab))tab=mine[0];
     const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
-    document.querySelectorAll('#tabs button').forEach((b)=>{b.hidden=!mine.includes(b.dataset.t);b.setAttribute('aria-selected',String(b.dataset.t===tab));if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    document.querySelectorAll('#tabs button[data-t]').forEach((b)=>{b.hidden=!mine.includes(b.dataset.t);b.setAttribute('aria-selected',String(b.dataset.t===tab));if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
     Object.keys(BOX).forEach((k)=>{const e=$('#'+BOX[k]);if(e)e.hidden=k!==tab});$('#pageT').textContent=TITLE[tab]||'';$('#note').hidden=tab!=='subs';
     if(tab==='team'){loadTeam();return}
     if(tab==='content'){CP.open();return}
@@ -1693,7 +1700,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   document.addEventListener('click',(e)=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go,b.dataset.st)});
   $('#dlgOk').addEventListener('click',()=>dlgEnd(true));$('#dlgNo').addEventListener('click',()=>dlgEnd(false));$('#dlg').addEventListener('click',(e)=>{if(e.target===$('#dlg'))dlgEnd(false)});
   $('#reload').addEventListener('click',()=>{const b=$('#reload');b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');load()});
-  $('#gear').addEventListener('click',()=>side($('#side').hidden));$('#sideX').addEventListener('click',()=>side(false));$('#scrim').addEventListener('click',()=>side(false));
+  $('#gear').addEventListener('click',()=>side($('#side').hidden));$('#navSet').addEventListener('click',()=>side(true));$('#sideX').addEventListener('click',()=>side(false));$('#scrim').addEventListener('click',()=>side(false));
   document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){if(!$('#dlg').hidden)dlgEnd(false);else if(!$('#side').hidden)side(false)}});$('#xl').addEventListener('click',()=>setTimeout(load,1500));
   $('#list').addEventListener('click',async(e)=>{const c=e.target.closest('.ct');
     if(c){const on=c.dataset.on==='1',j=await post('contacted',{phone:c.dataset.p,on});if(j.ok){const r=rows.find((x)=>x.phone===c.dataset.p);if(r)r.contacted_at=on?new Date().toISOString().slice(0,19).replace('T',' '):null;draw()}else toast('ما انحفظ. جرّب مرة ثانية.');return}
@@ -1705,7 +1712,9 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   $('#fLogin').addEventListener('submit',async(e)=>{e.preventDefault();$('#lErr').textContent='';
     const n=$('#lName').value.trim(),p=$('#lPass').value;if(!n||!p){$('#lErr').textContent='اكتب اسم المستخدم وكلمة السر.';return}
     const j=await post('login',{name:n,password:p});if(j.ok){$('#lPass').value='';load()}else{$('#lErr').textContent=err(j);$('#lPass').select()}});
-  document.querySelectorAll('#tabs button').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load();scrollTo(0,0)}));
+  document.querySelectorAll('#tabs button[data-t]').forEach((b)=>b.addEventListener('click',()=>{tab=b.dataset.t;load();scrollTo(0,0)}));
+  const signOut=async()=>{side(false);await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')};
+  $('#navOut').addEventListener('click',async()=>{if(await sure('تسجّل خروج من صفحة الإدارة؟','تسجيل الخروج'))signOut()});
   $('#out').addEventListener('click',async()=>{side(false);await post('logout');me=null;rows=[];$('#list').innerHTML='';$('#lPass').value='';show('vLogin')});
 
   // ---- a one-time link: choose your password ----

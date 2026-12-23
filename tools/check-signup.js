@@ -63,7 +63,7 @@ server.listen(0, async () => {
   await p.fill('#jPass', 'short'); await p.click('#jBtn'); ok(/12 حرف/.test(await text('#jErr')), 'one-time link: a short password is refused');
   await p.fill('#jPass', 'Owner-Pass-2026!'); await p.fill('#jPass2', 'Owner-Pass-2026!'); await p.click('#jBtn'); await p.waitForSelector('#homeBox:not([hidden])');
   await p.waitForFunction(() => document.querySelector('#hTotal').textContent === '1');
-  ok(await p.locator('#tabs button:not([hidden])').count() === 6 && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its six sections');
+  ok(await p.locator('#tabs button[data-t]:not([hidden])').count() === 6 && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its six sections');
   await p.click('#tabs button[data-t=subs]'); await p.waitForSelector('.row');
   ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href="https://wa.me/966501234567"]').count() === 1, 'admin: the person, the number and a WhatsApp button');
   await p.click('.row .ct'); await p.waitForSelector('.row .ct.on');
@@ -98,7 +98,7 @@ server.listen(0, async () => {
   await q.goto(B + '/admin/#join=' + codeOf(inv)); await q.waitForSelector('#jPass', { state: 'visible' });
   ok(await q.inputValue('#jUser') === 'ramz001' && /سارة/.test(await q.textContent('#jTitle')), 'her link: «أهلًا سارة», and her username «ramz001» to keep');
   await q.fill('#jPass', 'Sara-Strong-123'); await q.fill('#jPass2', 'Sara-Strong-123'); await q.click('#jBtn'); await q.waitForSelector('#vMain', { state: 'visible' });
-  ok(/سارة العتيبي/.test(await q.textContent('#me')) && /ramz001/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')) && (await q.locator('#tabs button:not([hidden])').count()) === 2 && (await q.locator('#tabs button[data-t=team]:not([hidden])').count()) === 0, 'member: signed in with her own password; the menu has «الرئيسية» and «المسجّلين» only');
+  ok(/سارة العتيبي/.test(await q.textContent('#me')) && /ramz001/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')) && (await q.locator('#tabs button[data-t]:not([hidden])').count()) === 2 && (await q.locator('#tabs button[data-t=team]:not([hidden])').count()) === 0, 'member: signed in with her own password; the menu has «الرئيسية» and «المسجّلين» only');
   await q.click('#gear'); await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
   await q.fill('#lName', 'ramz001'); await q.fill('#lPass', 'Sara-Strong-123'); await q.click('#fLogin .btn'); await q.waitForSelector('#vMain', { state: 'visible' });
   ok(true, 'member: «خروج», then back in with her name and password');
