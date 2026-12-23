@@ -39,6 +39,13 @@ setting owners switch on the admin page («الدخول»), off until then. Kept
 signed in. Codes: 5 minutes, 5 tries, one a minute per number, a few an hour and a day per number, a daily cap for the
 whole site (the SMS balance). Wrong codes and addresses are counted in memory only.
 
+Courses («الدورات», 23 Dec 2026): the courses and their sessions are public, in the site's assets/courses.json (read from
+ACADEMY_SITE_DIR, /srv/academy/site). A person registers for a course (name, mobile, email), then pays; once paid, they sign in
+with the same mobile number (the readers' login) and «دوراتي» (/courses/my/) shows their courses with each session's live link
+and its recording, which owners add on the admin page («الدورات») and which never sit in the public files. No payment company
+yet: registrations stay «pending» and owners mark them paid by hand; ACADEMY_COURSES_TEST=1 (local checks only) turns on the
+example courses and a pretend payment page. Kept per registration: course, name, mobile, email, status, amount, times.
+
 Stored per person: name, phone (normalised, e.g. +966501234567), interests, the consent text version, the page they
 signed up on, and the time. No IP address is stored (it is only held in memory, briefly, to slow down abuse).
 """
@@ -93,6 +100,14 @@ SMS_ERRORS = {2: 'الرصيد صفر', 3: 'الرصيد ما يكفي', 6: 'خ�
               24: 'اسم المرسل منتهي', 101: 'الإرسال بالـAPI مقفل في حساب تقنيات', 102: 'عنوان الخادم مو مسموح في حساب تقنيات',
               103: 'الدولة مو مسموحة في حساب تقنيات', 104: 'تقنيات ترفض الإرسال عبر وسيط'}
 LOCKED_PATH = re.compile(r'/memos/[a-z0-9-]+/part-\d+(/.*)?')
+
+# courses: the public list is the site's own assets/courses.json; what only a paid person sees stays here
+SITE_DIR = os.environ.get('ACADEMY_SITE_DIR', '/srv/academy/site')
+COURSES_TEST = os.environ.get('ACADEMY_COURSES_TEST') == '1'   # local checks only: example courses + a pretend payment
+ENROLL_RATE = (6, 3600)                                         # registrations from one address in an hour
+EMAIL_RE = re.compile(r'[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}')
+LINK_RE = re.compile(r'https://[^\s<>"\'`]{4,490}')
+SLUG_RE = re.compile(r'[a-z0-9-]{2,60}')
 
 ARABIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
 
@@ -192,6 +207,12 @@ def db_open(path):
         expires_at TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0)''')
     con.execute('CREATE TABLE IF NOT EXISTS reader_sessions (token_hash TEXT PRIMARY KEY, phone TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+    # courses: one row per registration (the token that opens its own status page is hashed), and the private links per session
+    con.execute('''CREATE TABLE IF NOT EXISTS enrollments (id TEXT PRIMARY KEY, course TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
+        email TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending','paid')), amount INTEGER NOT NULL, token_hash TEXT NOT NULL,
+        pay_ref TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, paid_at TEXT, paid_by TEXT)''')
+    con.execute('''CREATE TABLE IF NOT EXISTS course_links (course TEXT NOT NULL, idx INTEGER NOT NULL, live TEXT NOT NULL DEFAULT '',
+        rec TEXT NOT NULL DEFAULT '', PRIMARY KEY (course, idx))''')
     con.commit()
     return con
 
@@ -365,6 +386,49 @@ class AskError(Exception):
     pass
 
 
+_courses = {'mtime': None, 'data': {}}
+
+
+def load_courses():
+    """the site's assets/courses.json (re-read when it changes); {} if it is missing or broken"""
+    p = os.path.join(SITE_DIR, 'assets', 'courses.json')
+    try:
+        m = os.path.getmtime(p)
+        if m != _courses['mtime']:
+            with open(p, encoding='utf-8') as f:
+                d = json.load(f)
+            _courses.update(mtime=m, data=d if isinstance(d, dict) else {})
+    except (OSError, ValueError):
+        _courses.update(mtime=None, data={})
+    return _courses['data']
+
+
+def find_course(slug, open_only=False):
+    """a course by its slug. Example courses, and every course while the list is not live, only in local checks"""
+    d = load_courses()
+    for c in d.get('courses') or []:
+        if isinstance(c, dict) and c.get('slug') == slug:
+            if not COURSES_TEST and (c.get('example') or (open_only and not d.get('live'))):
+                return None
+            if open_only and not c.get('open'):
+                return None
+            return c
+    return None
+
+
+def course_links(con, slug):
+    return {r[0]: {'live': r[1], 'rec': r[2]} for r in con.execute('SELECT idx, live, rec FROM course_links WHERE course=?', (slug,))}
+
+
+def course_view(con, c, private):
+    """a course for a page: its sessions, with the live link and recording only for a paid person (or the owners)"""
+    links = course_links(con, c['slug']) if private else {}
+    return {'slug': c['slug'], 'title': c.get('title', ''), 'where': c.get('where', ''), 'example': bool(c.get('example')),
+            'price': c.get('price'), 'seats': c.get('seats'),
+            'sessions': [dict({'title': x.get('title', ''), 'start': x.get('start', ''), 'minutes': x.get('minutes')},
+                              **(links.get(i, {'live': '', 'rec': ''}) if private else {})) for i, x in enumerate(c.get('sessions') or [])]}
+
+
 def ask_claude(key, context, prompt, images, effort='high'):
     """one check step: the rules (cached across the steps of one check), the page images, then the step's own instructions"""
     content = [{'type': 'text', 'text': context, 'cache_control': {'type': 'ephemeral'}}]
@@ -457,6 +521,7 @@ class Fails:
 def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
     limiter, fails, lock, asks = Limiter(), Fails(), threading.Lock(), Limiter(ASK_RATE)
     otp_ip, otp_phone = Limiter(OTP_IP), [Limiter(r) for r in OTP_PHONE]
+    enroll_ip = Limiter(ENROLL_RATE)
     jobs, jobs_lock = {}, threading.Lock()
     dummy = hash_pw(secrets.token_hex(8))          # a wrong name costs the same time as a wrong password
 
@@ -662,6 +727,104 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 return self.reply(200, {'ok': True}, [self.reader_cookie('', 0)])
             return self.reply(404, {'ok': False})
 
+        # ---- courses: register, the pretend payment (local checks), a registration's status, «دوراتي» ----
+        def qs(self):
+            return urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+
+        def enrollment(self, con):
+            q = self.qs()
+            eid, t = (q.get('e') or [''])[0][:40], (q.get('t') or [''])[0][:80]
+            if not eid or not t:
+                return None
+            r = con.execute('SELECT id, course, status, token_hash FROM enrollments WHERE id=?', (eid,)).fetchone()
+            return r if r and hmac.compare_digest(r[3], sha(t)) else None
+
+        def courses_get(self, path):
+            con = db_open(db_path)
+            try:
+                if path == '/api/courses/status':                    # the page after paying: paid yet?
+                    r = self.enrollment(con)
+                    if not r:
+                        return self.reply(404, {'ok': False})
+                    c = find_course(r[1]) or {}
+                    return self.reply(200, {'ok': True, 'status': r[2], 'course': c.get('title', '')})
+                if path == '/api/courses/mine':                      # «دوراتي»: signed in with the number they registered with
+                    phone = self.reader(con)
+                    if not phone:
+                        return self.reply(401, {'ok': False, 'error': 'login'})
+                    out = []
+                    for (slug,) in con.execute("SELECT DISTINCT course FROM enrollments WHERE phone=? AND status='paid' ORDER BY created_at", (phone,)).fetchall():
+                        c = find_course(slug)
+                        if c:
+                            out.append(course_view(con, c, True))
+                    return self.reply(200, {'ok': True, 'phone': mask(phone), 'courses': out})
+                if path == '/api/courses/pay/test' and COURSES_TEST:      # local checks only: a pretend card page
+                    r = self.enrollment(con)
+                    if not r:
+                        return self.reply(404, {'ok': False})
+                    q = self.qs()
+                    back = '/courses/done/?e=' + urllib.parse.quote(r[0]) + '&t=' + urllib.parse.quote(q['t'][0])
+                    if (q.get('go') or [''])[0] == '1':
+                        con.execute("UPDATE enrollments SET status='paid', pay_ref='test', paid_at=?, paid_by='test' WHERE id=?", (now_s(), r[0]))
+                        con.commit()
+                        return self.send(303, b'', 'text/plain', [('Location', back)])
+                    html = ('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>دفع تجريبي</title>'
+                            '<body style="font-family:sans-serif;padding:40px"><h1>دفع تجريبي</h1><p>هذي الصفحة للتجربة على الجهاز فقط.</p>'
+                            f'<a id="payNow" href="/api/courses/pay/test?e={urllib.parse.quote(r[0])}&t={urllib.parse.quote(q["t"][0])}&go=1">ادفع</a></body></html>')
+                    return self.send(200, html.encode(), 'text/html; charset=utf-8')
+                return self.reply(404, {'ok': False})
+            finally:
+                con.close()
+
+        def courses_post(self, act):
+            if act != 'register':
+                return self.reply(404, {'ok': False})
+            if not self.origin_ok(required=True):
+                return self.reply(403, {'ok': False, 'error': 'bad_request'})
+            body = self.body_json()
+            if body is None:
+                return self.reply(400, {'ok': False, 'error': 'bad_request'})
+            if body.get('website'):                                  # the field people never fill
+                return self.reply(200, {'ok': True, 'pay': 'off'})
+            c = find_course(str(body.get('course') or '')[:60], open_only=True)
+            if not c:
+                return self.reply(404, {'ok': False, 'error': 'course'})
+            name, phone = norm_name(body.get('name')), norm_phone(body.get('phone'))
+            email = str(body.get('email') or '').strip()[:254]
+            if not name:
+                return self.reply(400, {'ok': False, 'error': 'name'})
+            if not phone or not phone.startswith('+9665'):
+                return self.reply(400, {'ok': False, 'error': 'phone'})
+            if not EMAIL_RE.fullmatch(email):
+                return self.reply(400, {'ok': False, 'error': 'email'})
+            if body.get('consent') is not True:
+                return self.reply(400, {'ok': False, 'error': 'consent'})
+            if not enroll_ip.allow(self.ip()):
+                return self.reply(429, {'ok': False, 'error': 'too_many'})
+            try:
+                amount = int(c.get('price') or 0)
+            except (TypeError, ValueError):
+                amount = 0
+            with lock:
+                con = db_open(db_path)
+                try:
+                    if con.execute("SELECT 1 FROM enrollments WHERE course=? AND phone=? AND status='paid'", (c['slug'], phone)).fetchone():
+                        return self.reply(200, {'ok': True, 'already': True})          # registered and paid before: sign in
+                    seats = c.get('seats')
+                    if isinstance(seats, int) and con.execute("SELECT COUNT(*) FROM enrollments WHERE course=? AND status='paid'", (c['slug'],)).fetchone()[0] >= seats:
+                        return self.reply(409, {'ok': False, 'error': 'full'})
+                    con.execute("DELETE FROM enrollments WHERE course=? AND phone=? AND status='pending'", (c['slug'], phone))   # one open request each
+                    eid, t = secrets.token_urlsafe(9), secrets.token_urlsafe(24)
+                    con.execute('INSERT INTO enrollments (id, course, name, phone, email, status, amount, token_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                                (eid, c['slug'], name, phone, email.lower(), 'pending', amount, sha(t), now_s()))
+                    con.commit()
+                finally:
+                    con.close()
+            if COURSES_TEST:
+                return self.reply(200, {'ok': True, 'e': eid, 't': t, 'pay': 'test',
+                                        'url': '/api/courses/pay/test?e=' + urllib.parse.quote(eid) + '&t=' + urllib.parse.quote(t)})
+            return self.reply(200, {'ok': True, 'e': eid, 't': t, 'pay': 'off'})   # no payment company yet: the owners follow up
+
         def body_json(self, limit=MAX_BODY):
             if not self.headers.get('Content-Type', '').startswith('application/json'):
                 return None
@@ -680,7 +843,9 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 return self.reply(200, {'ok': True})
             if path in ('/api/auth/me', '/api/auth/check'):
                 return self.auth_get(path)
-            gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
+            if path.startswith('/api/courses/'):
+                return self.courses_get(path)
+            gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login', '/api/admin/courses',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
@@ -742,6 +907,18 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                                             'cap': int(setting(con, 'sms_day_cap', str(OTP_DAY)) or OTP_DAY), 'error': setting(con, 'sms_last_error'),
                                             'readers': con.execute('SELECT COUNT(*) FROM readers').fetchone()[0],
                                             'week': con.execute("SELECT COUNT(*) FROM readers WHERE created_at > datetime('now','-7 days')").fetchone()[0]})
+                if path == '/api/admin/courses':                       # courses (owners): who registered, and each session's links
+                    if me['role'] != 'owner':
+                        return self.reply(403, {'ok': False})
+                    out = []
+                    for c in load_courses().get('courses') or []:
+                        if not isinstance(c, dict) or not SLUG_RE.fullmatch(str(c.get('slug') or '')):
+                            continue
+                        v = course_view(con, c, True)
+                        v['rows'] = [dict(zip(('id', 'name', 'phone', 'email', 'status', 'amount', 'created_at', 'paid_at', 'paid_by'), r)) for r in con.execute(
+                            'SELECT id, name, phone, email, status, amount, created_at, paid_at, paid_by FROM enrollments WHERE course=? ORDER BY created_at DESC', (c['slug'],))]
+                        out.append(v)
+                    return self.reply(200, {'ok': True, 'live': bool(load_courses().get('live')), 'pay': 'test' if COURSES_TEST else 'off', 'courses': out})
                 if path == '/api/admin/team':
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
@@ -758,6 +935,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             path = self.path.split('?')[0]
             if path.startswith('/api/auth/'):
                 return self.auth_post(path[len('/api/auth/'):])
+            if path.startswith('/api/courses/'):
+                return self.courses_post(path[len('/api/courses/'):])
             if path.startswith('/api/admin/'):
                 if not self.admin_ok():
                     return self.reply(404, {'ok': False})
@@ -1043,6 +1222,37 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 set_setting(con, 'sms_day_cap', cap)
                 log(con, me['name'], 'login-cap', str(cap))
                 return self.reply(200, {'ok': True})
+            # ---- courses (owners): paid by hand (no payment company yet), delete a registration, each session's links ----
+            if act in ('courses/paid', 'courses/delete'):
+                eid = str(body.get('id') or '')[:40]
+                r = con.execute('SELECT course, phone, status FROM enrollments WHERE id=?', (eid,)).fetchone()
+                if not r:
+                    return self.reply(404, {'ok': False})
+                if act == 'courses/paid':
+                    con.execute("UPDATE enrollments SET status='paid', paid_at=?, paid_by=? WHERE id=?", (now_s(), me['name'], eid))
+                else:
+                    con.execute('DELETE FROM enrollments WHERE id=?', (eid,))
+                con.commit()
+                log(con, me['name'], 'course-' + act.split('/')[1], r[0] + ' ' + mask(r[1]))
+                return self.reply(200, {'ok': True})
+            if act == 'courses/links':
+                slug = str(body.get('course') or '')
+                c = next((x for x in load_courses().get('courses') or [] if isinstance(x, dict) and x.get('slug') == slug), None)
+                links = body.get('links')
+                if not c or not isinstance(links, list) or len(links) != len(c.get('sessions') or []):
+                    return self.reply(400, {'ok': False, 'error': 'course'})
+                clean = []
+                for x in links:
+                    x = x if isinstance(x, dict) else {}
+                    live, rec = str(x.get('live') or '').strip(), str(x.get('rec') or '').strip()
+                    if (live and not LINK_RE.fullmatch(live)) or (rec and not LINK_RE.fullmatch(rec)):
+                        return self.reply(400, {'ok': False, 'error': 'link'})
+                    clean.append((live, rec))
+                for i, (live, rec) in enumerate(clean):
+                    con.execute('INSERT INTO course_links VALUES (?,?,?,?) ON CONFLICT(course, idx) DO UPDATE SET live=excluded.live, rec=excluded.rec', (slug, i, live, rec))
+                con.commit()
+                log(con, me['name'], 'course-links', slug)
+                return self.reply(200, {'ok': True})
             if act == 'login/test':
                 phone, key, sender = norm_phone(body.get('phone')), load_sms_key(sms_key_file), sender_of(con)
                 if not phone or not phone.startswith('+9665'):
@@ -1183,6 +1393,7 @@ h2.sec{font-size:22px;font-weight:800;margin-top:40px}p.sub{font-size:15px;font-
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--signal)}
 .cup{margin-top:22px;background:var(--ink);color:var(--paper);border-radius:28px;padding:20px 18px;display:grid;gap:12px}
 .cup h2{font-size:22px;font-weight:800}.cup h2 .hl{color:var(--signal)}.cup p{font-size:14px;font-weight:600;color:rgba(242,239,232,.62)}
+.crs{margin-top:22px;border-top:2px solid var(--line);padding-top:18px}.crs h3{font-size:21px;font-weight:800}.crrows{display:grid;gap:8px;margin-top:12px}.crlinks{display:grid;gap:8px;margin-top:10px}.crl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;background:var(--sand);border-radius:16px;padding:10px 12px}.crl b{font-size:15px;font-weight:800}.crl small{display:block;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px}.crl input.f{min-height:46px;width:100%}.crlinks>.btn{justify-self:start}@media(max-width:700px){.crl{grid-template-columns:minmax(0,1fr)}}
 .lgset{display:grid;gap:10px;margin-top:20px}.lgrow{display:grid;grid-template-columns:230px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--sand);border-radius:18px;padding:12px 14px}.lgrow b{font-size:16px;font-weight:800}.lgrow .lgk{font-size:15px;font-weight:700;color:var(--muted)}.lgrow .lgk.ok{color:var(--ink)}.lgrow .btn[hidden]{display:none}@media(max-width:700px){.lgrow{grid-template-columns:minmax(0,1fr)}.lgrow .btn{justify-self:start}}
 .cup>*,.two>*{min-width:0}.cup select,.cup input.f{width:100%}
 .cup label.l{display:grid;gap:6px;font-size:14px;font-weight:800;color:rgba(242,239,232,.62)}.cup select,.cup input.f{min-height:48px;border-radius:16px;border:0;padding:10px 14px;font:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
@@ -1206,7 +1417,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="reload" title="تحديث" aria-label="تحديث"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button class="ic" id="gear" title="الإعدادات" aria-label="الإعدادات" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></div>
 
-<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button><button role="tab" data-t="login" aria-selected="false">الدخول</button></nav>
+<nav class="tabs" id="tabs" role="tablist" hidden><button role="tab" data-t="subs" aria-selected="true">المسجّلين</button><button role="tab" data-t="courses" aria-selected="false">الدورات</button><button role="tab" data-t="content" aria-selected="false">المحتوى</button><button role="tab" data-t="team" aria-selected="false">الفريق</button><button role="tab" data-t="login" aria-selected="false">الدخول</button></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -1266,6 +1477,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
 </div>
 <p class="err" id="lgErr" role="alert"></p><p class="sub" id="lgE"></p>
 </section>
+<section id="coursesBox" hidden><h2 class="sec" style="margin-top:26px">الدورات</h2><p class="sub" id="crS"></p>
+<p class="err" id="crErr" role="alert"></p><div id="crList"></div></section>
 <section id="team" hidden><h2 class="sec" style="margin-top:26px">الفريق</h2><p class="sub">مين يقدر يدخل هذي الصفحة. المالكين (اثنين بالكثير) بس يضيفون ويشيلون.</p>
 <div class="tlist" id="tList"></div>
 <form class="inv" id="fInv" novalidate><h3>أضف شخص</h3>
@@ -1327,7 +1540,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«<bdi>'+esc(n)+'</bdi>»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'course-paid':(d)=>'أكّد دفع: '+esc(d),'course-delete':(d)=>'حذف تسجيل دورة: '+esc(d),'course-links':(d)=>'حفظ روابط دورة: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),'owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');$('#tabs').hidden=true;return}
     let m;try{m=await r.json()}catch(_){return}me={name:m.who,role:m.role,ai:m.ai};show('vMain');
@@ -1337,6 +1550,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
     $('#subsBox').hidden=tab!=='subs';$('#contentBox').hidden=tab!=='content';$('#note').hidden=tab!=='subs';$('#logw').hidden=true;
     $('#team').hidden=!(m.role==='owner'&&tab==='team');if(m.role==='owner'&&tab==='team'){loadTeam();return}
     $('#loginBox').hidden=!(m.role==='owner'&&tab==='login');if(m.role==='owner'&&tab==='login'){loadLogin();return}
+    $('#coursesBox').hidden=!(m.role==='owner'&&tab==='courses');if(m.role==='owner'&&tab==='courses'){loadCourses();return}
     if(tab==='content'){CP.open();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
@@ -1374,6 +1588,26 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}ul.okl{list-style:none;dis
   $('#toLogin').addEventListener('click',()=>{code='';show('vLogin');$('#lName').focus()});
 
   // ---- the team (owners) ----
+  // ---- courses (owners): who registered, paid by hand, the sessions' links ----
+  const sdate=(s)=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})};
+  const crSay=(t)=>{$('#crErr').textContent=t||''};
+  const loadCourses=async()=>{let j;try{const r=await fetch('/api/admin/courses',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
+    $('#crS').textContent=(j.live?'الدورات ظاهرة في الموقع. ':'الدورات مو ظاهرة في الموقع للحين. ')+(j.pay==='test'?'الدفع تجريبي (على الجهاز فقط).':'ما فيه شركة دفع للحين: اللي يسجّل يبقى «بانتظار الدفع»، ولما يدفع اضغط «تم الدفع».');
+    $('#crList').innerHTML=j.courses.length?j.courses.map((c)=>{const paid=c.rows.filter((r)=>r.status==='paid').length,pend=c.rows.length-paid;
+      return '<div class="crs"><h3>'+esc(c.title)+(c.example?' <span class="tag soft">مثال</span>':'')+'</h3><p class="sub">'+paid+' دفع'+(c.seats?' من '+c.seats+' مقعد':'')+' · '+pend+' بانتظار الدفع</p>'+
+      '<div class="crrows">'+(c.rows.length?c.rows.map((r)=>'<div class="row"><div class="who"><b>'+esc(r.name)+'</b><span class="ph">'+esc(r.phone)+'</span><span class="tag'+(r.status==='paid'?'':' soft')+'">'+(r.status==='paid'?'دفع':'بانتظار الدفع')+'</span>'+
+        '<div class="meta"><span dir="ltr">'+esc(r.email)+'</span><span>'+esc(when(r.created_at))+'</span>'+(r.status==='paid'&&r.paid_by?'<span>· أكّد الدفع: '+esc(r.paid_by)+'</span>':'')+'</div></div>'+
+        '<div class="ra"><a class="btn" href="https://wa.me/'+esc(r.phone.replace('+',''))+'" target="_blank" rel="noopener">'+wa+'واتساب</a>'+(r.status==='paid'?'':'<button class="btn sig crPaid" data-id="'+esc(r.id)+'" data-n="'+esc(r.name)+'">تم الدفع</button>')+
+        '<button class="btn del crDel" data-id="'+esc(r.id)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>').join(''):'<p class="empty">ما سجّل أحد للحين.</p>')+'</div>'+
+      '<h3 class="grp">روابط الجلسات</h3><p class="sub">تظهر للي دفع بس، في «دوراتي» بعد ما يدخل برقم جواله.</p><form class="crlinks" data-c="'+esc(c.slug)+'" novalidate>'+
+      c.sessions.map((x,i)=>'<div class="crl"><b>'+(i+1)+'. '+esc(x.title)+'<small>'+esc(sdate(x.start))+'</small></b><input class="f" dir="ltr" name="live" value="'+esc(x.live||'')+'" placeholder="رابط البث" aria-label="رابط بث الجلسة '+(i+1)+'"><input class="f" dir="ltr" name="rec" value="'+esc(x.rec||'')+'" placeholder="رابط التسجيل" aria-label="رابط تسجيل الجلسة '+(i+1)+'"></div>').join('')+
+      '<button class="btn line">احفظ الروابط</button></form></div>';}).join(''):'<p class="empty">ما فيه دورات في ملف الدورات.</p>';};
+  $('#crList').addEventListener('click',async(e)=>{const b=e.target.closest('.crPaid,.crDel');if(!b)return;crSay();
+    const paid=b.classList.contains('crPaid');if(!confirm(paid?'تأكّد إن «'+b.dataset.n+'» دفع؟ بعدها يقدر يدخل ويشوف الدورة.':'تحذف تسجيل «'+b.dataset.n+'» نهائيًا؟'))return;
+    const j=await post(paid?'courses/paid':'courses/delete',{id:b.dataset.id});crSay(j.ok?'':'ما تم. جرّب مرة ثانية.');loadCourses()});
+  $('#crList').addEventListener('submit',async(e)=>{const f=e.target.closest('.crlinks');if(!f)return;e.preventDefault();crSay();
+    const links=[...f.querySelectorAll('.crl')].map((d)=>({live:d.querySelector('[name=live]').value.trim(),rec:d.querySelector('[name=rec]').value.trim()}));
+    const j=await post('courses/links',{course:f.dataset.c,links});crSay(j.ok?'انحفظت الروابط.':j.error==='link'?'كل رابط لازم يبدأ بـ https://':'ما انحفظت. جرّب مرة ثانية.');if(j.ok)loadCourses()});
   const loadLogin=async()=>{let j;try{const r=await fetch('/api/admin/login',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
     $('#lgR').textContent=j.readers;$('#lgW').textContent=j.week;$('#lgT').textContent=j.today+' / '+j.cap;$('#lgG').textContent=j.gate?'مطلوب':'مو مطلوب';
     const k=$('#lgK');k.textContent=j.key?'مربوط':'ناقص: في Workbench شغّل bash deploy/subscribe/install.sh --sms-key';k.classList.toggle('ok',j.key);

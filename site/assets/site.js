@@ -25,6 +25,7 @@ window.Site = (function () {
     bookmark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
     send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', chart: '<path d="M4 20h16M7 16v-3M11 16V9M15 16v-5M19 16V5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.2c2.2.3 3.8 1.9 4.3 4.8"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.2h3"/>', lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.6"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
     shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -47,15 +48,25 @@ window.Site = (function () {
       ${back && active !== 'progress' ? `<a class="btn ink" href="${R}progress/index.html" style="font-size:15px;padding:11px 18px 12px">تقدّمي<i data-ic="chart"></i></a>`
         : l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
     if (back && active !== 'progress') Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
-    if (active !== 'login' && C().login !== false) {   // readers' login: «تسجيل الدخول», or «حسابي» once signed in (catalog «login» off → none)
-      const a = document.createElement('a'); a.className = 'btn line hd-in'; a.hidden = true; el.querySelector('.brand').after(a);
-      fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-        if (!m || !m.ok) return;
-        a.href = m.in ? R + 'progress/index.html' : R + 'login/index.html?next=' + encodeURIComponent(location.pathname + location.search);
-        a.textContent = m.in ? 'حسابي' : 'تسجيل الدخول'; a.hidden = false;
-      }).catch(() => {});
-    }
   };
+  // readers' login lives in the courses only (owner, 23 Dec): «تسجيل الدخول» in the header, or «دوراتي» once signed in
+  const loginBtn = (el) => {
+    const R = root(), hd = el || $('.top'); if (!hd || $('.hd-in', hd)) return;
+    const a = document.createElement('a'); a.className = 'btn line hd-in'; a.hidden = true; $('.brand', hd).after(a);
+    fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+      if (!m || !m.ok) return;
+      a.href = m.in ? R + 'courses/my/index.html' : R + 'login/index.html?next=' + encodeURIComponent('/courses/my/');
+      a.textContent = m.in ? 'دوراتي' : 'تسجيل الدخول'; a.hidden = false;
+    }).catch(() => {});
+  };
+  // ---------- courses: the public list (assets/courses.json); «?preview» shows example courses and a list not live yet ----------
+  const courses = async () => {
+    let d = {}; try { const r = await fetch(root() + 'assets/courses.json', { cache: 'no-cache' }); if (r.ok) d = await r.json(); } catch (_) {}
+    const preview = /[?&]preview(=|&|$)/.test(location.search);
+    return { cur: d.currency || 'ر.س', preview, list: (d.courses || []).filter((c) => c && c.slug && (preview || (d.live && !c.example))) };
+  };
+  const when = (s, o) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('ar-SA-u-ca-gregory-nu-latn', Object.assign({ timeZone: 'Asia/Riyadh' }, o)); };
+  const day = (s) => when(s, { weekday: 'long', day: 'numeric', month: 'long' }), hour = (s) => when(s, { hour: 'numeric', minute: '2-digit' });
   const footer = (el) => {
     const R = root();
     const L = C().links || {}, follow = [['social', 'منصات التواصل الاجتماعي'], ['community', 'مجتمعاتنا'], ['ramzNews', 'رمـز أتمتة الأعمال']].filter(([k]) => L[k]).map(([k, t]) => `<a href="${L[k]}" target="_blank" rel="noopener">${t}</a>`).join('');
@@ -255,5 +266,5 @@ window.Site = (function () {
     const imgs = $$('img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
     Promise.all([document.fonts.ready, ...imgs]).then(() => { const go = () => $$('.shape').forEach(paint); go(); new ResizeObserver(go).observe(document.body); document.body.dataset.ready = '1'; });
   };
-  return { $, $$, C, root, mark, pad, pub, live, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
+  return { $, $$, C, root, mark, pad, pub, live, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready, loginBtn, courses, day, hour };
 })();

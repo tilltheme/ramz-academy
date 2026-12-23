@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="تسجيل الدخول في أكاديمية رمـز برقم الجوال.">
-<link rel="stylesheet" href="../assets/site.css?v=e7dce8daf1">
+<link rel="stylesheet" href="../assets/site.css?v=ecf74cba96">
 </head>
 <!-- Readers' login: a Saudi mobile number, a 6-digit code by SMS (deploy/subscribe/app.py, /api/auth/*), then back to the
      page they wanted (?next=…). Nothing here is kept in the browser but the cookie the receiver sets. -->
@@ -29,7 +29,8 @@
   <header id="hdr"></header>
   <main id="main">
 
-  <!-- the login, redesigned (owner, 23 Dec: «أجمل، بصور»): the form on paper, and beside it the dark shape with the memo's cover -->
+  <!-- the login, redesigned (owner, 23 Dec: «أجمل، بصور»): the form on paper, and beside it the dark shape. It is the courses' login
+       (owner, 23 Dec: the memos stay open; a person who paid for a course signs in to follow it, «دوراتي») -->
   <section class="lgp">
     <div class="lg-box">
       <h1 class="lg-h">تسجيل <span class="hl">الدخول</span></h1>
@@ -59,12 +60,11 @@
 
     <div class="lg-art shape" data-pocket="none">
       <div class="lg-art-in on-dark">
-        <p class="lg-say">مذكرات تعلّمك <span class="hl">الأتمتة من الصفر</span></p>
+        <p class="lg-say">تابع دورتك <span class="hl">من مكان واحد</span></p>
         <div class="lg-stage" aria-hidden="true">
           <svg class="lg-flow" id="lgFlow" viewBox="0 0 560 210" preserveAspectRatio="xMidYMax meet"></svg>
-          <div class="lg-book"><span class="lg-sheet"></span><img src="../memos/automation-from-zero/cover.png" alt="" width="794" height="1123"></div>
         </div>
-        <ul class="lg-chips"><li><i data-ic="book"></i>مذكرات عملية</li><li><i data-ic="down"></i>كتاب وPDF</li><li><i data-ic="play"></i>تطبيق عملي</li></ul>
+        <ul class="lg-chips"><li><i data-ic="play"></i>الجلسات المباشرة</li><li><i data-ic="down"></i>تسجيلاتها</li><li><i data-ic="phone"></i>برقم جوالك</li></ul>
       </div>
     </div>
   </section>
@@ -75,7 +75,7 @@
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=49d1231006"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
-<script src="../assets/site.js?v=4457bb11d4"></script>
+<script src="../assets/site.js?v=ac16ef5937"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'login');
@@ -83,7 +83,7 @@
   const $ = (s) => document.querySelector(s);
   // where to go after: a path on this site only (never another site), plus the #part the reader was going to (e.g. #practice)
   const safe = (n) => (typeof n === 'string' && /^\/(?!\/)[^\\\s]*$/.test(n) ? n : '');
-  const next = (safe(new URLSearchParams(location.search).get('next')) || '/memos/') + (/^#[\w-]{1,40}$/.test(location.hash) ? location.hash : '');
+  const next = (safe(new URLSearchParams(location.search).get('next')) || '/courses/my/') + (/^#[\w-]{1,40}$/.test(location.hash) ? location.hash : '');
   const go = () => location.replace(next);
   const fPhone = $('#fPhone'), fCode = $('#fCode'), inPhone = $('#lgPhone'), inCode = $('#lgCode'), msg = $('#lgMsg');
   const err = (id, t) => { const p = $('#' + id); p.textContent = t || ''; const i = document.querySelector(`[aria-describedby="${id}"]`); if (i) i.setAttribute('aria-invalid', t ? 'true' : 'false'); };
@@ -102,9 +102,9 @@
   try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); if (r.ok) me = await r.json(); } catch (_) {}
   if (me && me.in) {
     if (new URLSearchParams(location.search).get('next')) return go();
-    done('أنت داخل', '', `<a class="btn signal" href="${next}">كمّل<i data-ic="arrow"></i></a><a class="btn line-d" href="../progress/index.html">حسابي</a>`);
+    done('أنت داخل', '', `<a class="btn signal" href="${next}">كمّل<i data-ic="arrow"></i></a><a class="btn line" href="../courses/my/index.html">دوراتي</a>`);
   } else if (!me) {
-    done('تسجيل الدخول مو متاح للحين', '', `<a class="btn signal" href="../memos/index.html">المذكرات<i data-ic="arrow"></i></a>`);
+    done('تسجيل الدخول مو متاح للحين', '', `<a class="btn signal" href="../courses/index.html">الدورات<i data-ic="arrow"></i></a>`);
   } else inPhone.focus();
 
   // 1: send the code

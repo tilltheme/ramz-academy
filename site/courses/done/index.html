@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تم تسجيلك بالدورة — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="تم تسجيلك بالدورة — أكاديمية رمـز">
+<meta property="og:description" content="تم تسجيلك في دورة من دورات أكاديمية رمـز.">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/courses/done/">
+<link rel="canonical" href="https://academy.ramz.net.sa/courses/done/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="تم تسجيلك في دورة من دورات أكاديمية رمـز.">
+<link rel="stylesheet" href="../../assets/site.css?v=ecf74cba96">
+</head>
+<body data-root="../../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+
+  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../index.html">أكاديمية رمـز</a><span>/</span><a href="../index.html">الدورات</a><span>/</span><b>التسجيل</b></nav>
+  <!-- after paying: the payment page sends the person here (?e=<registration>&t=<its token>) -->
+  <ol class="cr-steps" aria-label="خطوات التسجيل"><li class="ok"><b>1</b>بياناتك</li><li class="ok"><b>2</b>الدفع</li><li class="on" aria-current="step"><b>3</b>تم</li></ol>
+  <section class="reg-done" id="dBox" tabindex="-1"><p>لحظة...</p></section>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../../assets/organic.js?v=ed30a86558"></script>
+<script src="../../assets/catalog.js?v=49d1231006"></script>
+<script src="../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../assets/site.js?v=ac16ef5937"></script>
+<script>
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  Site.header(document.getElementById('hdr'), 'courses');
+  Site.footer(document.getElementById('ftr'));
+  Site.loginBtn();
+  (async () => {
+    const q = new URLSearchParams(location.search), box = document.getElementById('dBox');
+    let j = null;
+    try { const r = await fetch('/api/courses/status?e=' + encodeURIComponent(q.get('e') || '') + '&t=' + encodeURIComponent(q.get('t') || ''), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (_) {}
+    const login = '../../login/index.html?next=' + encodeURIComponent('/courses/my/');
+    if (j && j.status === 'paid') {
+      box.innerHTML = `<span class="gi"><i data-ic="check"></i></span><h1>تم تسجيلك <span class="hl">بالدورة</span></h1>${j.course ? `<p>${esc(j.course)}</p>` : ''}
+        <a class="btn signal" href="${login}">تسجيل الدخول لمتابعة الدورة<i data-ic="arrow"></i></a>`;
+    } else if (j) {
+      document.querySelectorAll('.cr-steps li')[1].className = 'on'; document.querySelectorAll('.cr-steps li')[2].className = '';
+      box.innerHTML = `<span class="gi wait"><i data-ic="clock"></i></span><h1>بانتظار الدفع</h1>${j.course ? `<p>${esc(j.course)}</p>` : ''}<p>لما يكتمل الدفع، يتأكد تسجيلك.</p>
+        <a class="btn ink" href="../index.html">الدورات<i data-ic="arrow"></i></a>`;
+    } else {
+      box.innerHTML = `<span class="gi wait"><i data-ic="clock"></i></span><h1>ما لقينا هذا التسجيل</h1><a class="btn ink" href="../index.html">الدورات<i data-ic="arrow"></i></a>`;
+    }
+    Site.icons(box); Site.ready();
+  })();
+</script>
+</body>
+</html>
