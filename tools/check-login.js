@@ -74,19 +74,18 @@ server.listen(0, async () => {
   const link = execFileSync('python3', ['-I', APP, 'owner-link', '--db', DB, '--name', 'mahdi']).toString().trim();
   await o.goto(B + '/admin/#join=' + link.split('#join=')[1]); await o.waitForSelector('#jPass', { state: 'visible' });
   await o.fill('#jPass', 'Owner-Pass-2026!'); await o.fill('#jPass2', 'Owner-Pass-2026!'); await o.click('#jBtn'); await o.waitForSelector('#tabs:not([hidden])');
-  await o.click('#tabs button[data-t="login"]'); await o.waitForSelector('#loginBox:not([hidden])');
-  await o.waitForFunction(() => /ناقص/.test(document.querySelector('#lgK').textContent));
-  ok(await o.isDisabled('#lgOn') && /مو مطلوب/.test(await o.text('#lgG')), 'admin «الدخول»: key missing → «شغّل» disabled, lock off');
+  // the «الدخول» tab left the admin page (owner, 23 Dec): the owners' settings stay on the server, reached here through its API
+  ok((await o.locator('#tabs button[data-t="login"]').count()) === 0, 'admin: no «الدخول» tab');
+  const api = (a, body) => o.evaluate(async ([a, body]) => { const r = await fetch('/api/admin/' + a, { method: a.includes('/') ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: a.includes('/') ? JSON.stringify(body || {}) : undefined }); return Object.assign({ status: r.status }, await r.json().catch(() => ({}))) }, [a, body]);
+  let st = await api('login');
+  ok(!st.key && !st.gate && (await api('login/gate', { on: true })).ok !== true, 'admin API: key missing → the lock stays off');
   fs.writeFileSync(KEYF, 'test-taqnyat-bearer-0123456789');
-  await o.fill('#lgS', 'bad sender!'); await o.click('#fSender .btn'); await o.waitForFunction(() => document.querySelector('#lgErr').textContent.length > 0);
-  ok(/2–11/.test(await o.text('#lgErr')), 'admin: a sender name that Taqnyat would not take is refused');
-  await o.fill('#lgS', 'RamzAcademy'); await o.click('#fSender .btn'); await o.waitForFunction(() => /انحفظ/.test(document.querySelector('#lgErr').textContent));
-  await o.fill('#lgP', '0559998887'); await o.click('#fTest .btn'); await o.waitForFunction(() => /انرسلت/.test(document.querySelector('#lgErr').textContent));
+  ok((await api('login/sender', { sender: 'bad sender!' })).ok !== true, 'admin: a sender name that Taqnyat would not take is refused');
+  ok((await api('login/sender', { sender: 'RamzAcademy' })).ok === true, 'admin: the sender name is saved');
+  await api('login/test', { phone: '0559998887' });
   ok(lastCode() && lastCode().to === '+966559998887' && /تجربة/.test(lastCode().text) && lastCode().sender === 'RamzAcademy', 'admin: «رسالة تجربة» goes out with the sender name');
-  await o.waitForFunction(() => !document.querySelector('#lgOn').disabled && /مربوط/.test(document.querySelector('#lgK').textContent));
-  o.once('dialog', (d) => d.accept()); await o.click('#lgOn'); await o.waitForFunction(() => /^مطلوب/.test(document.querySelector('#lgG').textContent));
-  ok(true, 'admin: «شغّل» → the login is required');
-  await o.click('#tabs button[data-t="subs"]'); await o.waitForSelector('#log li');
+  ok((await api('login/gate', { on: true })).ok === true && (await api('login')).gate === true, 'admin: «شغّل» → the login is required');
+  await o.click('#tabs button[data-t="subs"]'); await o.waitForFunction(() => /شغّل طلب الدخول/.test((document.querySelector('#log') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   ok(/شغّل طلب الدخول/.test(await o.text('#log')) && /اسم المرسل/.test(await o.text('#log')), 'admin log: who switched the lock on, and the sender name');
 
   if (LOGIN_ON) {
