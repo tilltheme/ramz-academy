@@ -132,6 +132,8 @@ server.listen(0, async () => {
   ok(/\(2 مسجّل\)/.test(await o.text('#annInt')), '«الإعلانات»: WhatsApp connected, and how many each kind reaches (parts: 2)');
   const announce = async (title) => { await o.fill('#annTitle', title); await o.fill('#annUrl', 'https://academy.ramz.net.sa/memos/automation-from-zero/part-2/');
     await o.click('#fAnn .btn'); await o.click('#dlgOk'); await o.waitForFunction((t) => document.querySelector('#annList').textContent.includes(t), title); };
+  await o.fill('#annTitle', 'تجربة'); await o.waitForFunction(() => /متحمس\/ة/.test(document.querySelector('#annPrev').textContent) && /تجربة/.test(document.querySelector('#annPrev').textContent) && /اقرأ الآن/.test(document.querySelector('#annPrev').textContent));
+  ok(/جزء جديد/.test(await o.inputValue('#annLine')), 'the form shows the message as it arrives (the owner\'s wording, the news, its line, «اقرأ الآن»)');
   await announce('إعلان بالغلط'); await announce('الجزء الثاني من مذكرة أتمتة الأعمال من الصفر');
   ok(/يطلع بعد 59:|يطلع بعد 60:|يطلع بعد 1:00:/.test(await o.text('#annList')) || /يطلع بعد/.test(await o.text('#annList')), 'a new announcement waits an hour, with a countdown');
   await o.locator('.ann', { hasText: 'إعلان بالغلط' }).locator('[data-ann=cancel]').click(); await o.click('#dlgOk');
@@ -142,8 +144,8 @@ server.listen(0, async () => {
   for (let k = 0; k < 40 && !(fs.existsSync(WAOUT) && fs.readFileSync(WAOUT, 'utf8').trim().split('\n').length >= 2); k++) await new Promise((res) => setTimeout(res, 250));
   await new Promise((res) => setTimeout(res, 2500));
   const wa = fs.existsSync(WAOUT) ? fs.readFileSync(WAOUT, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
-  ok(wa.length === 2 && wa.every((m) => ['+966500000011', '+966500000012'].includes(m.to) && m.template === 'academy_new' && /الجزء الثاني/.test(m.params[1]) && /part-2/.test(m.params[2])) && wa.some((m) => m.params[0] === 'ريم'),
-    'when the hour is up: WhatsApp to the two who asked for parts (not the courses one), with the first name, the news and the link; the cancelled one never goes');
+  ok(wa.length === 2 && wa.every((m) => ['+966500000011', '+966500000012'].includes(m.to) && m.template === 'academy_new' && /الجزء الثاني/.test(m.params[0]) && /جزء جديد/.test(m.params[1]) && m.button === 'memos/automation-from-zero/part-2/'),
+    'when the hour is up: WhatsApp to the two who asked for parts (not the courses one): the news, its short line, and «اقرأ الآن» to the page; the cancelled one never goes');
   await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /انرسل/.test(document.querySelector('#annList').textContent));
   ok(/وصل 2/.test(await o.text('#annList')), '«الإعلانات»: «انرسل · وصل 2»');
 

@@ -209,6 +209,8 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, interest TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL,
         by TEXT NOT NULL, at TEXT NOT NULL, send_at TEXT NOT NULL, status TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0,
         failed INTEGER NOT NULL DEFAULT 0, done_at TEXT, error TEXT, source TEXT)''')
+    if 'line' not in [r[1] for r in con.execute('PRAGMA table_info(announcements)')]:   # the short line under the title
+        con.execute('ALTER TABLE announcements ADD COLUMN line TEXT')
     con.execute('CREATE TABLE IF NOT EXISTS announce_sent (ann TEXT NOT NULL, phone TEXT NOT NULL, at TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (ann, phone))')
     # Claude's answers, kept 14 days: the same step of the same file asked again (a retry after a stop) is answered from
     # here, at no cost
@@ -573,6 +575,9 @@ def load_sms_key(path=None):
 # ---------------- WhatsApp (Meta Cloud API) for «الإعلانات» ----------------
 WA_API = os.environ.get('ACADEMY_WA_URL', 'https://graph.facebook.com/v21.0')
 ANNOUNCE_DELAY = 60                                             # minutes between making an announcement and sending it
+# the line under the title, by kind of news (the owner, 23 Dec: «كلمتين عامة تشرح سواء كانت للدورات او لقراءة المذكرات»)
+ANNOUNCE_LINE = {'parts': 'جزء جديد يكمّل رحلتك في المذكرة: اقرأه وطبّقه على شغلك.', 'memos': 'مذكرة جديدة تتعلّم منها خطوة بخطوة، من الفكرة إلى التطبيق.',
+                 'courses': 'دورة تدريبية جديدة: تعلّم وطبّق مع فريق أكاديمية رمـز.'}
 
 
 def load_wa(path=None):
@@ -588,17 +593,23 @@ def load_wa(path=None):
     return None
 
 
-def send_wa(cfg, phone, params):
-    """one template message → (True, '') or (False, why). The template (approved by Meta) takes {{1}} the name, {{2}} what is new,
-    {{3}} the link. Tests set ACADEMY_WA_OUTBOX: written there, nothing sent."""
+def send_wa(cfg, phone, params, path=''):
+    """one template message → (True, '') or (False, why). The template (approved by Meta, the owner's wording, 23 Dec):
+        هل أنت متحمس/ة تشوف جديد أكاديمية رمـز؟ ✨
+        {{1}}   ← the memo, the part or the course
+        {{2}}   ← one short line on what it is
+        [ اقرأ الآن ]  ← a «visit website» button: https://academy.ramz.net.sa/{{1}}, filled with the page's path
+    Tests set ACADEMY_WA_OUTBOX: written there, nothing sent."""
     outbox = os.environ.get('ACADEMY_WA_OUTBOX')
     if outbox:
         with open(outbox, 'a', encoding='utf-8') as f:
-            f.write(json.dumps({'to': phone, 'template': cfg['template'], 'params': params}, ensure_ascii=False) + '\n')
+            f.write(json.dumps({'to': phone, 'template': cfg['template'], 'params': params, 'button': path}, ensure_ascii=False) + '\n')
         return True, ''
+    comps = [{'type': 'body', 'parameters': [{'type': 'text', 'text': str(x)[:200]} for x in params]}]
+    if path:
+        comps.append({'type': 'button', 'sub_type': 'url', 'index': '0', 'parameters': [{'type': 'text', 'text': path[:200]}]})
     body = {'messaging_product': 'whatsapp', 'to': phone.lstrip('+'), 'type': 'template',
-            'template': {'name': cfg['template'], 'language': {'code': cfg['lang']},
-                         'components': [{'type': 'body', 'parameters': [{'type': 'text', 'text': str(x)[:200]} for x in params]}]}}
+            'template': {'name': cfg['template'], 'language': {'code': cfg['lang']}, 'components': comps}}
     req = urllib.request.Request(f"{WA_API}/{cfg['phone_id']}/messages", data=json.dumps(body, ensure_ascii=False).encode(), method='POST',
                                  headers={'Authorization': 'Bearer ' + cfg['token'], 'Content-Type': 'application/json'})
     try:
@@ -621,8 +632,8 @@ def announce_due(db_path, wa_file=None):
     """send every announcement whose hour has passed; each person once (a restart picks up where it stopped)"""
     con = db_open(db_path)
     try:
-        due = con.execute("SELECT id, interest, title, url FROM announcements WHERE status='waiting' AND send_at <= ?", (now_s(),)).fetchall()
-        for aid, interest, title, url in due:
+        due = con.execute("SELECT id, interest, title, url, line FROM announcements WHERE status='waiting' AND send_at <= ?", (now_s(),)).fetchall()
+        for aid, interest, title, url, line in due:
             cfg = load_wa(wa_file)
             if not cfg:
                 con.execute("UPDATE announcements SET status='held', error=? WHERE id=?", ('واتساب ما انربط على الخادم للحين', aid))
@@ -630,13 +641,14 @@ def announce_due(db_path, wa_file=None):
                 continue
             con.execute("UPDATE announcements SET status='sending' WHERE id=?", (aid,))
             con.commit()
+            path = url[len(SITE) + 1:] if url.startswith(SITE + '/') else ''
             people = con.execute("SELECT phone, name FROM subscribers WHERE ','||interests||',' LIKE ? AND phone NOT IN (SELECT phone FROM announce_sent WHERE ann=?)",
                                  (f'%,{interest},%', aid)).fetchall()
             last = ''
             for phone, name in people:
                 if con.execute('SELECT status FROM announcements WHERE id=?', (aid,)).fetchone()[0] == 'cancelled':
                     break
-                ok, why = send_wa(cfg, phone, [name.split(' ')[0], title, url])
+                ok, why = send_wa(cfg, phone, [title, line or ANNOUNCE_LINE.get(interest, '')], path)
                 con.execute('INSERT OR REPLACE INTO announce_sent VALUES (?,?,?,?)', (aid, phone, now_s(), 1 if ok else 0))
                 con.execute(f"UPDATE announcements SET {'sent=sent+1' if ok else 'failed=failed+1'} WHERE id=?", (aid,))
                 con.commit()
@@ -659,10 +671,10 @@ def announce_worker(db_path, wa_file=None):
         time.sleep(int(os.environ.get('ACADEMY_ANNOUNCE_EVERY') or 30))     # tests check faster
 
 
-def make_announcement(con, interest, title, url, by, source='', delay=ANNOUNCE_DELAY):
+def make_announcement(con, interest, title, url, by, source='', delay=ANNOUNCE_DELAY, line=None):
     aid = secrets.token_hex(6)
-    con.execute('INSERT INTO announcements (id,interest,title,url,by,at,send_at,status,source) VALUES (?,?,?,?,?,?,?,?,?)',
-                (aid, interest, title, url, by, now_s(), now_s(timedelta(minutes=delay)), 'waiting', source))
+    con.execute('INSERT INTO announcements (id,interest,title,url,by,at,send_at,status,source,line) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                (aid, interest, title, url, by, now_s(), now_s(timedelta(minutes=delay)), 'waiting', source, line or ANNOUNCE_LINE.get(interest)))
     con.commit()
     log(con, by, 'announce', title)
     return aid
@@ -1200,10 +1212,10 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if path in ('/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce') and me['role'] != 'owner':
                     return self.reply(403, {'ok': False, 'error': 'owner'})
                 if path == '/api/admin/announce':                    # «الإعلانات»: the list, and who each kind of news reaches
-                    cols = ('id', 'interest', 'title', 'url', 'by', 'at', 'send_at', 'status', 'sent', 'failed', 'done_at', 'error', 'source')
+                    cols = ('id', 'interest', 'title', 'url', 'by', 'at', 'send_at', 'status', 'sent', 'failed', 'done_at', 'error', 'source', 'line')
                     rows = [dict(zip(cols, r)) for r in con.execute(f'SELECT {",".join(cols)} FROM announcements ORDER BY at DESC LIMIT 50')]
                     reach = {k: con.execute("SELECT COUNT(*) FROM subscribers WHERE ','||interests||',' LIKE ?", (f'%,{k},%',)).fetchone()[0] for k in INTERESTS}
-                    return self.reply(200, {'ok': True, 'rows': rows, 'reach': reach, 'labels': INTERESTS, 'wa': bool(load_wa(wa_file)),
+                    return self.reply(200, {'ok': True, 'rows': rows, 'reach': reach, 'labels': INTERESTS, 'wa': bool(load_wa(wa_file)), 'lines': ANNOUNCE_LINE,
                                             'delay': ANNOUNCE_DELAY, 'now': now_s(), 'names': names_of(con)})
                 if path == '/api/admin/username':                    # the username the page would pick for this name (live, while typing)
                     d = norm_display((urllib.parse.parse_qs(query).get('d') or [''])[0])
@@ -1601,7 +1613,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 url = str(body.get('url') or '').strip()[:300]
                 if not (interest and title and re.fullmatch(re.escape(SITE) + r'/[^\s<>"]*', url)):
                     return self.reply(400, {'ok': False, 'error': 'announce'})
-                aid = make_announcement(con, interest, title, url, me['name'], 'manual')
+                aid = make_announcement(con, interest, title, url, me['name'], 'manual', line=norm_text(body.get('line'), 160))
                 return self.reply(200, {'ok': True, 'id': aid})
             if act in ('announce/cancel', 'announce/hold', 'announce/resume'):
                 aid = str(body.get('id') or '')[:20]
@@ -1909,6 +1921,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 .ann{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1px var(--line);margin-top:8px}
 .ann.wait{box-shadow:inset 0 0 0 2px var(--signal)}.ann b{font-size:17px;font-weight:800}.ann .cd{font-weight:900;color:var(--signal);direction:ltr;display:inline-block}
 .annf{margin-top:14px;background:var(--sand);border-radius:24px;padding:16px;display:grid;gap:10px}.annf label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.wa{max-width:360px;background:#fff;border-radius:4px 18px 18px 18px;padding:12px 14px 6px;box-shadow:0 1px 2px rgba(20,20,19,.12);font-size:15px;line-height:1.8;white-space:pre-wrap}
+.wa .wb{display:block;text-align:center;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-weight:800;color:#1a73c9}
 .annf select{min-height:48px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:8px 12px;font:inherit;font-size:16px}
 @media(max-width:700px){.ann{grid-template-columns:minmax(0,1fr)}}
 .gbtn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;background:var(--sand);border-radius:22px;padding:14px 16px;border:0;width:100%;cursor:pointer;text-align:right;font:inherit}
@@ -2032,8 +2046,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div id="annList"></div>
 <form class="annf" id="fAnn" novalidate><h3 style="font-size:17px;font-weight:800">إعلان بيدك</h3><p class="sub" style="margin-top:-6px">لشي انتشر برّا المنصة (مثل جزء أو دورة نشرناها من الموقع).</p>
 <label>لمين؟<select id="annInt"></select></label>
-<label>وش الجديد؟ (يطلع في الرسالة)<input class="f" id="annTitle" maxlength="120" placeholder="مثل: الجزء الثاني من مذكرة أتمتة الأعمال من الصفر"></label>
+<label>وش الجديد؟ (اسم المذكرة أو الجزء أو الدورة)<input class="f" id="annTitle" maxlength="120" placeholder="مثل: الجزء الثاني من مذكرة «أتمتة الأعمال من الصفر»"></label>
+<label>سطر قصير تحته<input class="f" id="annLine" maxlength="160"></label>
 <label>الرابط<input class="f" id="annUrl" dir="ltr" maxlength="300" value="https://academy.ramz.net.sa/"></label>
+<div><div class="sub" style="font-weight:800;margin-bottom:6px">كذا توصل الرسالة:</div><div class="wa" id="annPrev"></div></div>
 <p class="err" id="annE" role="alert"></p><button class="btn sig">أنشئ الإعلان (يطلع بعد ساعة)</button></form>
 </section>
 <section id="logBox" hidden><p class="sub">كل عملية في هذي الصفحة: مين سوّاها ومتى. الأرقام تنكتب مخفية.</p>
@@ -2166,6 +2182,11 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
       $('#hAnnL').innerHTML=an.map((a)=>'<p><b>'+esc(a.title)+'</b> · '+(a.status==='waiting'?'بعد <span class="cd" data-cd="'+esc(a.send_at)+'">'+mmss(tdiff(a.send_at))+'</span>':ST_A[a.status])+' <button class="btn del" style="min-height:34px;padding:4px 12px 6px;font-size:13px" data-ann="cancel" data-id="'+esc(a.id)+'">إلغاء</button></p>').join('');annTimers()}
     Object.assign(NAMES,j.names||{});$('#hLogW').hidden=!j.log.length;$('#log').innerHTML=j.log.map(logLi).join('')};
   // «الإعلانات»
+  let LINES={};
+  const annPrev=()=>{const p=$('#annPrev');p.textContent='';p.append(document.createTextNode('هل أنت متحمس/ة تشوف جديد أكاديمية رمـز؟ ✨\n'+($('#annTitle').value.trim()||'…')+'\n'+($('#annLine').value.trim()||'')));
+    const b=document.createElement('span');b.className='wb';b.textContent='اقرأ الآن';p.append(b)};
+  $('#annInt').addEventListener('change',()=>{if(!$('#annLine').dataset.touched)$('#annLine').value=LINES[$('#annInt').value]||'';annPrev()});
+  $('#annTitle').addEventListener('input',annPrev);$('#annLine').addEventListener('input',()=>{$('#annLine').dataset.touched='1';annPrev()});
   let annNow=0,annTick=0;const ST_A={waiting:'بانتظار الإرسال',sending:'يرسل الحين',sent:'انرسل',cancelled:'انلغى',held:'متوقف'};
   const tdiff=(at)=>Math.max(0,Math.round((t(at).getTime()-annNow)/1000));const mmss=(x)=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
   const annTimers=()=>{clearInterval(annTick);annTick=setInterval(()=>{annNow+=1000;document.querySelectorAll('[data-cd]').forEach((e)=>{const x=tdiff(e.dataset.cd);e.textContent=x?mmss(x):'الحين'})},1000)};
@@ -2178,6 +2199,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     annNow=t(j.now).getTime();Object.assign(NAMES,j.names||{});$('#annDelay').textContent=j.delay===60?'ساعة':j.delay+' دقيقة';
     $('#annWa').className=j.wa?'ok2':'no2';$('#annWa').textContent=j.wa?'مربوط':'ناقص';$('#annWaN').innerHTML=j.wa?'':'لين ينربط، الإعلانات تتوقف عند وقتها وتنتظرك. من Workbench: <bdi dir="ltr">bash deploy/subscribe/install.sh --whatsapp</bdi>';
     const sel=$('#annInt'),cur=sel.value;sel.length=0;Object.keys(j.labels).forEach((k)=>sel.append(new Option(j.labels[k]+' ('+j.reach[k]+' مسجّل)',k)));if(cur)sel.value=cur;
+    LINES=j.lines||{};if(!$('#annLine').dataset.touched)$('#annLine').value=LINES[sel.value]||'';annPrev();
     $('#annList').innerHTML=j.rows.length?j.rows.map((a)=>annRow(a,j.labels)).join(''):'<p class="empty">ما فيه إعلانات للحين.</p>';annTimers()};
   document.addEventListener('click',async(e)=>{const b=e.target.closest('[data-ann]');if(!b)return;
     if(b.dataset.ann==='cancel'&&!await sure('تلغي إرسال هذا الإعلان؟ اللي ما وصلتهم الرسالة ما بتوصلهم.','إلغاء الإرسال'))return;
@@ -2185,7 +2207,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   $('#fAnn').addEventListener('submit',async(e)=>{e.preventDefault();$('#annE').textContent='';const title=$('#annTitle').value.trim(),url=$('#annUrl').value.trim();
     if(!title){$('#annE').textContent='اكتب وش الجديد.';return}if(!/^https:\/\/academy\.ramz\.net\.sa\//.test(url)){$('#annE').textContent='الرابط لازم يكون من موقع الأكاديمية (https://academy.ramz.net.sa/...).';return}
     const n=$('#annInt').selectedOptions[0].textContent;if(!await sure('تنشئ إعلان «'+title+'» لـ'+n+'؟ يطلع بعد ساعة، وتقدر تلغيه قبلها.','أنشئ الإعلان'))return;
-    const j=await post('announce/new',{interest:$('#annInt').value,title,url});if(j.ok){$('#annTitle').value='';toast('انحفظ: يطلع بعد ساعة.');loadAnn()}else $('#annE').textContent='تأكد من الخانات.'});
+    const j=await post('announce/new',{interest:$('#annInt').value,title,url,line:$('#annLine').value.trim()});if(j.ok){$('#annTitle').value='';delete $('#annLine').dataset.touched;toast('انحفظ: يطلع بعد ساعة.');loadAnn()}else $('#annE').textContent='تأكد من الخانات.'});
   // «السجل»
   let logLast=0;
   const loadLog=async(more)=>{const qs=new URLSearchParams({user:$('#logUser').value,kind:$('#logKind').value,days:$('#logDays').value});if(more&&logLast)qs.set('before',logLast);
