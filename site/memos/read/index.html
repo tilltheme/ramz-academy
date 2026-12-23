@@ -59,9 +59,12 @@
   if (!memo) { memo = { slug: page.memo, title: page.memoTitle || '', titleHl: '', author: 'فريق أكاديمية رمـز', parts: [], external: true }; (C.memos = C.memos || []).push(memo); }
   let part = memo.parts.find((p) => p.n === N);
   if (!part) { part = { n: N }; memo.parts.push(part); memo.parts.sort((a, b) => a.n - b.n); }
-  const keys = Array.isArray(page.keys) && page.keys.length === topics.length ? page.keys : null;
+  // the letters: one per topic when the platform read it (a topic may have none); the word opens the practice only when all are there
+  const raw = Array.isArray(page.keys) ? page.keys : [], letter = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  const KEYS = topics.map((s, i) => letter(raw[i]) || letter(s.key) || '•'), anyKey = KEYS.some((k) => k !== '•');
+  const keys = KEYS.every((k) => k !== '•') && letter(page.word) ? KEYS : null;
   Object.assign(part, { pub: true, soon: false, name: page.partName || part.name || `الجزء ${N}`, read: `memos/read/index.html?m=${M}&p=${N}`, pdf: (page.pdf || '').replace(/^\//, ''),
-    pages: page.pages || part.pages, topics: topics.map((s) => s.title), keys: keys || topics.map(() => '•'),
+    pages: page.pages || part.pages, topics: topics.map((s) => s.title), keys: KEYS,
     store: part.store || { done: `done:${M}:${N}`, open: `open:${M}:${N}` } });
   delete part.book;
 
@@ -100,7 +103,7 @@
     if (s.kind === 'practice') return `<div class="topic practice" id="practice">
         <div class="topic-head"><span class="chip">التطبيق العملي</span></div><h2>${esc(s.title || 'التطبيق العملي')}</h2>
         <div class="practice-lock"><span class="gi"><i data-ic="lock"></i></span><b>ينفتح لك لما تخلص المواضيع</b>
-          <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ»${keys ? ' ويطلع لك حرفه' : ''}. هذي المواضيع وين وصلت فيها:</p>
+          <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ»${anyKey ? ' ويطلع لك حرفه' : ''}. هذي المواضيع وين وصلت فيها:</p>
           <ul class="gate-left" id="gateLeft"></ul>
           <form class="gate-code" id="gateCode" novalidate${keys ? '' : ' hidden'}>
             <label for="gateWord">قرأت من الـPDF؟ اكتب كلمة المفاتيح (حرف في أسفل آخر صفحة من كل موضوع):</label>
@@ -164,7 +167,7 @@
         <div class="gate-note" id="gateNote"${practice ? '' : ' hidden'}>
           <span class="gi"><i data-ic="lock"></i></span>
           <div class="gt"><b>في نهاية الجزء: تطبيق عملي</b>
-            <p class="g-locked">كل موضوع تخلصه${keys ? ' يعطيك حرف' : ''}، ولما تخلص المواضيع ينفتح لك التطبيق العملي: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
+            <p class="g-locked">كل موضوع تخلصه${anyKey ? ' يعطيك حرف' : ''}، ولما تخلص المواضيع ينفتح لك التطبيق العملي: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
             <p class="g-open">خلّصت المواضيع، والتطبيق العملي صار مفتوح لك.</p>
             <a class="btn signal g-open" href="#practice">افتح التطبيق العملي<i data-ic="arrow"></i></a></div>
           <span class="gate-count"><b class="p-count">0 من ${topics.length}</b> مواضيع</span>

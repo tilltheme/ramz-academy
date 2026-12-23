@@ -6,18 +6,24 @@
 // Usage: npm run check-pub-read   (or: NODE_PATH=/opt/node22/lib/node_modules node tools/check-pub-read.js)
 const path = require('path'), http = require('http'), fs = require('fs');
 const { chromium } = require('playwright');
-const DIST = path.resolve(__dirname, '..', 'site'), PAGE = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8'));
+const DIST = path.resolve(__dirname, '..', 'site'), PAGE = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-page-check.json'), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf' };
 // a tiny grey JPEG (8×8)
 const JPG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAIAAgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AL+AD//Z', 'base64');
 const M = PAGE.memo, N = PAGE.part;
+// the platform's own example (the shape its real pages have, tools/fixtures/pub-page-example.json) as part 4; part 5: one topic
+// without its letter and no word; part 6: no practical at all
+const REAL = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8'));
+const VARIANT = { 3: PAGE, 4: { ...REAL, part: 4 },
+  5: { ...PAGE, part: 5, word: '', keys: ['ت', null, 'غ', 'ي', 'ل'], sections: PAGE.sections.map((x) => (x.n === 2 ? { ...x, key: null } : x)) },
+  6: { ...PAGE, part: 6, sections: PAGE.sections.filter((x) => x.kind !== 'practice') } };
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname;
   const json = (code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
   if (p === '/api/pub/catalog') return json(200, { ok: true, parts: [{ memo: M, part: N, partName: PAGE.partName, memoTitle: PAGE.memoTitle, pages: PAGE.pages, url: `/memos/read/?m=${M}&p=${N}`, published_at: '2026-12-23 18:00:00',
     topics: PAGE.sections.filter((s) => s.kind === 'topic').map((s) => s.title), keys: PAGE.keys, word: PAGE.word }] });
-  if (p === '/api/pub/page') return u.searchParams.get('m') === M && +u.searchParams.get('p') === N
-    ? json(200, { ok: true, page: { ...PAGE, img: `/api/pub/img?m=${M}&p=${N}&n=`, pdf: `/api/pub/pdf?m=${M}&p=${N}` } }) : json(404, { ok: false });
+  if (p === '/api/pub/page') { const v = u.searchParams.get('m') === M && VARIANT[+u.searchParams.get('p')], n = +u.searchParams.get('p');
+    return v ? json(200, { ok: true, page: { ...v, img: `/api/pub/img?m=${M}&p=${n}&n=`, pdf: `/api/pub/pdf?m=${M}&p=${n}` } }) : json(404, { ok: false }); }
   if (p === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(JPG); }
   if (p === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
   if (p === '/api/auth/me') return json(200, { ok: true, in: false, gate: false, ready: true });
@@ -82,6 +88,20 @@ server.listen(0, async () => {
   await d.goto(B + '/progress/'); await ready(d);
   await d.waitForFunction((n) => document.querySelectorAll('.pg-part').length >= n, 3);
   ok(/الجزء الثالث/.test(await d.text('#pgPartList')) && /5 من 5|100/.test(await d.text('#pgPartList .pg-part:nth-of-type(3), #pgPartList')), '«تقدّمي»: part 3 with its topics finished');
+
+  // ---- the platform's own example: every section kind, its pictures by name (p5-2.jpg) ----
+  await d.goto(B + `/memos/read/?m=${M}&p=4`); await ready(d);
+  const RT = REAL.sections.filter((x) => x.kind === 'topic'), figs = REAL.sections.flatMap((x) => x.blocks || []).filter((x) => x.t === 'fig' && x.src).length;
+  ok(await d.locator('.article .topic[data-topic]').count() === RT.length && await d.locator('.pub-fig img').count() === figs && await d.locator('#gateCode:not([hidden])').count() === 1,
+    `the platform's example: ${RT.length} topics, ${figs} pictures, the word box (${REAL.word})`);
+  // a topic without its letter, no word: the practice opens by the topics only, no word box
+  await d.goto(B + `/memos/read/?m=${M}&p=5`); await ready(d);
+  ok(await d.locator('#gateCode[hidden]').count() === 1 && await d.locator('#gateNote:not([hidden])').count() === 1, 'a letter missing, no word: no word box, the lock stays (opens by the topics)');
+  for (let i = 1; i <= T.length; i++) await d.click(`.done-btn[data-id="t${i}"]`);
+  ok(!(await d.evaluate(() => document.querySelector('#practice').classList.contains('locked'))) && (await d.locator('.tkey.on .kc').allTextContents()).join('') === 'ت•غيل', '…and opens once the topics are finished; the missing letter shows as «•»');
+  // no practical: no lock, no «التطبيق العملي» in the list
+  await d.goto(B + `/memos/read/?m=${M}&p=6`); await ready(d);
+  ok(await d.locator('#gateNote[hidden]').count() === 1 && await d.locator('#tocGate[hidden]').count() === 1 && await d.locator('#practice[hidden]').count() === 1, 'no practical in the part: no lock and no «التطبيق العملي» in the topics list');
 
   // ---- not published ----
   await d.goto(B + `/memos/read/?m=${M}&p=9`); await ready(d);

@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
   // the readers' login, set up but not signed in: /login/ shows its form, «تقدّمي» its «ادخل برقم جوالك»
   // a part published from the admin platform (the example in tools/fixtures), for /memos/read/
   if (/^\/api\/pub\/(page|catalog|img|pdf)$/.test(req.url.split('?')[0])) {
-    const fx = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8')), w = req.url.split('?')[0];
+    const fx = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'pub-page-check.json'), 'utf8')), w = req.url.split('?')[0];
     if (w === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAIAAgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AL+AD//Z', 'base64')); }
     if (w === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
     res.writeHead(200, { 'content-type': 'application/json' });
