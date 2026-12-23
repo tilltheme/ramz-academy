@@ -19,6 +19,8 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
+const CAT = (() => { const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(DIST, 'assets', 'catalog.js'), 'utf8'), { window: c }); return c.CATALOG; })();
+const SOON = CAT.memos[0].parts.filter((p) => !(p.read && !p.soon)).length, P2LIVE = CAT.memos[0].parts.some((p) => p.n === 2 && p.read && !p.soon);
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 fs.writeFileSync(path.join(TMPD, 'token'), TOKEN);
 const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token')], { stdio: 'ignore' });
@@ -109,9 +111,9 @@ server.listen(0, async () => {
   await open('/memos/'); ok(await p.isVisible('#signup .su-form') && await ticked() === 'parts,memos' && /المذكرات/.test(await text('#signup h2')), 'memos page: its own form, parts + new memos ticked');
   await open('/courses/'); ok(await ticked() === 'courses' && /قريبًا/.test(await text('.page-head')) && await p.locator('.nav a.cur[href$="courses/index.html"]').count() === 1, 'courses page: «قريبًا», only «الدورات التدريبية» ticked, «الدورات» in the menu');
   await open('/courses/?i=parts'); ok(await ticked() === 'parts', 'a ?i= link still picks the ticks');
-  await open('/memos/automation-from-zero/'); ok(await p.locator('.prow.off a[href$="subscribe/index.html?i=parts"]').count() === 1, 'memo page: «نبّهني» on the coming part (part 3)');
-  await open('/memos/automation-from-zero/part-1/'); ok(await p.locator('.next-notify[href$="part-2/index.html"]').count() === 1, 'end of part 1: «اقرأ الجزء الثاني»');
-  await open('/memos/automation-from-zero/part-2/'); ok(await p.locator('.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, 'end of part 2: «نبّهني أول ما ينزل» (part 3)');
+  await open('/memos/automation-from-zero/'); ok(await p.locator('.prow.off a[href$="subscribe/index.html?i=parts"]').count() === SOON, `memo page: «نبّهني» on the ${SOON} coming part(s)`);
+  await open('/memos/automation-from-zero/part-1/'); ok(await p.locator(P2LIVE ? '.next-notify[href$="part-2/index.html"]' : '.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, P2LIVE ? 'end of part 1: «اقرأ الجزء الثاني»' : 'end of part 1: «نبّهني» (part 2 held back)');
+  if (P2LIVE) { await open('/memos/automation-from-zero/part-2/'); ok(await p.locator('.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, 'end of part 2: «نبّهني أول ما ينزل» (part 3)'); }
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); api.kill();
   fs.rmSync(TMPD, { recursive: true, force: true });

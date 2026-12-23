@@ -13,6 +13,11 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
+// what is published (catalog.js: a reading page and not «soon»): the numbers below follow it
+const CAT = (() => { const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(DIST, 'assets', 'catalog.js'), 'utf8'), { window: c }); return c.CATALOG; })();
+const LIVE = CAT.memos[0].parts.filter((p) => p.read && !p.soon), P2LIVE = LIVE.some((p) => p.n === 2);
+const NT = LIVE.reduce((a, p) => a + (p.topics || []).length, 0), NG = LIVE.filter((p) => p.store).length;
+const PRAC = (n) => (NG === 1 ? (n ? /مفتوح/ : /مقفل/) : new RegExp(`${n} من ${NG}`));
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 process.on('uncaughtException', (e) => { console.error(e); process.exit(1); });
 
@@ -34,9 +39,9 @@ server.listen(0, async () => {
   const a = await device({ viewport: { width: 1280, height: 900 } });
   await a.open(PG);
   ok(/ما بدأت/.test(await a.text('#pgNow')) && (await a.locator('#pgNow a[href*="part-1/index.html"]').count()) === 1, 'empty: «ما بدأت» and a button to the first part');
-  ok(/0 من 10/.test(await a.text('#pgStats')) && /0 من 2/.test(await a.text('#pgStats')), 'empty: 0 of 10 topics (two parts), neither practice open');
+  ok(new RegExp(`0 من ${NT}`).test(await a.text('#pgStats')) && PRAC(0).test(await a.text('#pgStats')), `empty: 0 of ${NT} topics, no practice open`);
   ok(await a.isDisabled('#pgMoveBtns [data-a="copy"]') && await a.isDisabled('#pgClear'), 'empty: nothing to carry or wipe');
-  ok(await a.locator('.pg-empty').isVisible() && (await a.locator('.prow.off').count()) === 1 && (await a.locator('.pg-part').count()) === 2, 'empty: no highlights yet; parts 1 and 2 as cards, part 3 «قريبًا»');
+  ok(await a.locator('.pg-empty').isVisible() && (await a.locator('.prow.off').count()) === 3 - LIVE.length && (await a.locator('.pg-part').count()) === LIVE.length, `empty: no highlights yet; ${LIVE.length} part(s) as cards, the rest «قريبًا»`);
   await a.open('/');
   ok(/ابدأ القراءة/.test(await a.text('.top .nav .btn')) && (await a.locator('.rz-banner').count()) === 0, 'home, new reader: «ابدأ القراءة», no banner');
 
@@ -47,7 +52,7 @@ server.listen(0, async () => {
   await a.evaluate(() => { const t = document.querySelector('#t1 p').textContent.trim(); Highlights.addTo('automation-from-zero:1', [[t.slice(0, 40), '', t.slice(40, 60), 'o', 'ملاحظتي على السطر']]); });
   await a.open(PG);
   ok(/مكونات سير العمل/.test(await a.text('#pgNow')) && (await a.locator('#pgNow a[href*="?at=t3"]').count()) === 1, 'place: «مكونات سير العمل», «كمّل القراءة» opens there');
-  ok(/3 من 10/.test(await a.text('#pgStats')) && /0 من 2/.test(await a.text('#pgStats')), 'numbers: 3 of 10, no practice open yet');
+  ok(new RegExp(`3 من ${NT}`).test(await a.text('#pgStats')) && PRAC(0).test(await a.text('#pgStats')), `numbers: 3 of ${NT}, no practice open yet`);
   ok((await a.locator('.pg-topics li.on').count()) === 3 && (await a.$$eval('.pg-topics .key', (k) => k.map((e) => e.textContent).join(''))) === 'انط', 'topics: three ticked, letters ا ن ط');
   ok((await a.$$eval('.pg-word span.on', (k) => k.map((e) => e.textContent).join(''))) === 'انط' && /مقفل/.test(await a.text('.pg-gate')), 'the word so far, practice still locked');
   ok(/60%/.test(await a.text('.pg-pct')) && (await a.getAttribute('.pg-bar', 'aria-valuenow')) === '3', 'bar: 60%, read out as 3');
@@ -66,7 +71,7 @@ server.listen(0, async () => {
   await m.goto(link1); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(250);
   ok(/وصلك من جهازك الثاني/.test(await m.text('#pgNotice')) && /3 مواضيع/.test(await m.text('#pgNotice')) && /تظليلة/.test(await m.text('#pgNotice')), 'phone: «وصلك…» names the place, 3 topics, a highlight');
   ok(!/#move=/.test(m.url()), 'phone: the link is wiped from the address bar');
-  ok(/4 من 10/.test(await m.text('#pgStats')) && /مكونات سير العمل/.test(await m.text('#pgNow')), 'phone: merged with what was there: 4 of 10, and the place');
+  ok(new RegExp(`4 من ${NT}`).test(await m.text('#pgStats')) && /مكونات سير العمل/.test(await m.text('#pgNow')), 'phone: merged with what was there: 4 topics, and the place');
   ok((await m.locator('.pg-q').count()) === 1, 'phone: the highlight came with its note');
   await m.goto(link1); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(250);
   ok(/موجود هنا من قبل/.test(await m.text('#pgNotice')) && (await m.locator('.pg-q').count()) === 1, 'phone: the same link twice adds nothing');
@@ -80,11 +85,12 @@ server.listen(0, async () => {
   const link2 = await a.moveLink();
   const c = await device({ viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
   await c.goto(B + '/'); await c.goto(link2); await c.waitForFunction(() => document.body.dataset.ready === '1'); await c.waitForTimeout(250);
-  ok(/فتح التطبيق العملي/.test(await c.text('#pgNotice')) && /1 من 2/.test(await c.text('#pgStats')), 'third device: the practice arrives open');
+  ok(/فتح التطبيق العملي/.test(await c.text('#pgNotice')) && PRAC(1).test(await c.text('#pgStats')), 'third device: the practice arrives open');
   await c.open(READ);
   ok(!(await c.evaluate(() => document.querySelector('#practice').classList.contains('locked'))), 'third device: the reading page opens the practice');
 
-  // ---- part 2: its own topics, letters and lock, apart from part 1 ----
+  // ---- part 2: its own topics, letters and lock, apart from part 1 (once it is published) ----
+  if (P2LIVE) {
   const READ2 = '/memos/automation-from-zero/part-2/';
   await a.open(READ2); await a.finish(['t1', 't2']);
   ok((await a.$$eval('.tkey.on .kc', (k) => k.map((e) => e.textContent).join(''))) === 'تص' && /2 من 5/.test(await a.text('.p-count')), 'part 2 page: two topics give «تص»');
@@ -100,6 +106,7 @@ server.listen(0, async () => {
   ok(!(await c.evaluate(() => document.querySelector('#practice').classList.contains('locked'))) && (await c.evaluate(() => localStorage.getItem('ramz-academy:practiceOpen:automation-from-zero:2'))) === 'true', 'part 2 opened under its own name; part 1 stays as it was');
   await c.open(PG);
   ok(/2 من 2/.test(await c.text('#pgStats')), 'progress: both practices open on the third device');
+  } else console.log('--   part 2 is held back (catalog «soon»): its checks wait');
 
   // ---- links that must do nothing ----
   await c.open(PG); const before = await c.keys();
@@ -114,7 +121,7 @@ server.listen(0, async () => {
   // ---- start over ----
   await m.open(PG); await m.click('#pgClear'); await m.waitForTimeout(250);
   const left = await m.keys();
-  ok(/مسحنا/.test(await m.text('#pgNotice')) && /0 من 10/.test(await m.text('#pgStats')) && /ما بدأت/.test(await m.text('#pgNow')), '«امسح تقدّمي»: back to empty');
+  ok(/مسحنا/.test(await m.text('#pgNotice')) && new RegExp(`0 من ${NT}`).test(await m.text('#pgStats')) && /ما بدأت/.test(await m.text('#pgNow')), '«امسح تقدّمي»: back to empty');
   ok(!left.some((k) => /:(resume|done|practiceOpen)$|:hl:/.test(k)), `«امسح تقدّمي»: nothing of the reading left (${left.join(', ') || 'no keys'})`);
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

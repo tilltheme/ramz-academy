@@ -90,10 +90,10 @@
 </div>
 
 <script src="../assets/organic.js?v=ed30a86558"></script>
-<script src="../assets/catalog.js?v=b31f884bd9"></script>
+<script src="../assets/catalog.js?v=9576820137"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
 <script src="../assets/highlights.js?v=6da637884c"></script>
-<script src="../assets/site.js?v=e1135bdc0a"></script>
+<script src="../assets/site.js?v=ae2067c200"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'progress');
@@ -176,7 +176,7 @@
     // each part
     $('#pgPartList').innerHTML = memos.map((m) => `
       <h3 class="pg-memo">مذكرة «${m.title} <span class="hl">${m.titleHl}</span>»</h3>
-      ${m.parts.map((p) => p.read ? partCard(m, p) : Site.partRow(m, p)).join('')}`).join('');
+      ${m.parts.map((p) => Site.live(p) ? partCard(m, p) : Site.partRow(m, p)).join('')}`).join('');
     // highlights, newest first
     const hl = P.flatMap((x) => Highlights.stored(x.hk).map((h) => ({ ...h, x }))).sort((a, b) => (b.t || 0) - (a.t || 0));
     $('#pgHl').innerHTML = hl.length ? `<div class="pg-hl">${hl.slice(0, 6).map((h) => `

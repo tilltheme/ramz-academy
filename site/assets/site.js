@@ -35,7 +35,8 @@ window.Site = (function () {
   const icons = (r = document) => $$('i[data-ic]', r).forEach((i) => { i.outerHTML = icon(i.dataset.ic, i.closest('.ic') ? 24 : i.closest('.byline') ? 16 : 20); });
 
   // ---------- header and footer ----------
-  const pub = (a) => a.parts.filter((p) => p.read);
+  const live = (p) => !!(p.read && !p.soon);                   // published: it has a reading page and is not held back («soon»)
+  const pub = (a) => a.parts.filter(live);
   const firstPart = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[0]; };   // «ابدأ القراءة» starts at the first part
   const header = (el, active) => {
     const R = root(), l = firstPart(), back = !!(window.Resume && Resume.get()), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
@@ -170,7 +171,7 @@ window.Site = (function () {
   };
   const partRow = (a, p) => {
     const R = root(), before = a.parts.slice(0, a.parts.indexOf(p)).reduce((n, q) => n + (q.chapters ? q.chapters.length : 0), 0);   // chapters run on across the parts
-    if (!p.read) return `<div class="prow off"><div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
+    if (!live(p)) return `<div class="prow off"><div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
       <div class="pinfo"><b>${p.name}</b></div><div class="pact"><span class="soon-tag">قريبًا</span><a class="btn line" href="${R}subscribe/index.html?i=parts">نبّهني<i data-ic="bell"></i></a></div></div>`;
     return `<div class="prow">
       <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
@@ -253,5 +254,5 @@ window.Site = (function () {
     const imgs = $$('img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
     Promise.all([document.fonts.ready, ...imgs]).then(() => { const go = () => $$('.shape').forEach(paint); go(); new ResizeObserver(go).observe(document.body); document.body.dataset.ready = '1'; });
   };
-  return { $, $$, C, root, mark, pad, pub, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
+  return { $, $$, C, root, mark, pad, pub, live, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready };
 })();

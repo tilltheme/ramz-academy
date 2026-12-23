@@ -110,9 +110,9 @@ window.Reader = (function () {
     // the part's estimated time, and the memo's parts
     if (PART.minutes && $('.hero-pocket .hero-meta')) $('.hero-pocket .hero-meta').insertAdjacentHTML('beforeend', `<span>${Site.minsWord(PART.minutes)} قراءة + ${Site.minsWord(PART.practiceMinutes)} تطبيق</span>`);
     if ($('#chapters')) $('#chapters').innerHTML = MEMO.parts.map((p) => {
-      const st = p === PART ? 'في هذا الجزء' : p.read ? '' : 'قريبًا', name = `${p.name}${p.chapters ? ': ' + p.chapters.join(' · ') : ''}`;
+      const st = p === PART ? 'في هذا الجزء' : Site.live(p) ? '' : 'قريبًا', name = `${p.name}${p.chapters ? ': ' + p.chapters.join(' · ') : ''}`;
       const inner = `<span class="num">${pad(p.n)}</span><span class="n">${name}</span><span class="st">${st}</span>`;
-      return p !== PART && p.read ? `<li class="ch"><a href="${ROOT + p.read}">${inner}</a></li>` : `<li class="ch${p === PART ? ' open' : ''}">${inner}</li>`;
+      return p !== PART && Site.live(p) ? `<li class="ch"><a href="${ROOT + p.read}">${inner}</a></li>` : `<li class="ch${p === PART ? ' open' : ''}">${inner}</li>`;
     }).join('');
     $$('.ch.open').forEach((c) => c.addEventListener('click', () => { location.hash = '#' + cfg.chapter; }));
 

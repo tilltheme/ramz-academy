@@ -153,7 +153,7 @@
         <details><summary>أقدر أكمّل من جهاز ثاني؟</summary>
           <p>إيه. من صفحة <a href="progress/index.html">«تقدّمي»</a> انسخ رابط تقدّمك أو أرسله لنفسك، وافتحه من الجهاز الثاني: ينقل مكانك والمواضيع اللي خلّصتها وتظليلك وملاحظاتك، ويندمج مع اللي هناك.</p></details>
         <details><summary>وش «التطبيق العملي»؟ وليش مقفل؟</summary>
-          <p>في آخر الجزء الأول تطبيق تبني فيه أتمتة بنفسك في تطبيق «الاختصارات» على الآيفون. ينفتح لما تعلّم المواضيع الخمسة «منتهية»: القفل تشجيع تخلّص القراءة أول، مو حماية. وإذا تقرأ الكتاب أو الـPDF، في آخر كل موضوع حرف؛ اجمع الحروف واكتب الكلمة في بطاقة القفل. وفي آخر <a href="memos/automation-from-zero/part-2/index.html">الجزء الثاني</a> تطبيق ثاني تصمّم فيه سير عمل لمهمة من حياتك على الورق، وينفتح بالطريقة نفسها.</p></details>
+          <p>في آخر الجزء الأول تطبيق تبني فيه أتمتة بنفسك في تطبيق «الاختصارات» على الآيفون. ينفتح لما تعلّم المواضيع الخمسة «منتهية»: القفل تشجيع تخلّص القراءة أول، مو حماية. وإذا تقرأ الكتاب أو الـPDF، في آخر كل موضوع حرف؛ اجمع الحروف واكتب الكلمة في بطاقة القفل.<span data-part="2" hidden> وفي آخر <a href="memos/automation-from-zero/part-2/index.html">الجزء الثاني</a> تطبيق ثاني تصمّم فيه سير عمل لمهمة من حياتك على الورق، وينفتح بالطريقة نفسها.</span></p></details>
         <details><summary>كيف أعرف إذا نزل جزء جديد أو دورة؟</summary>
           <p>سجّل في <a href="#signup">رسائل الأكاديمية</a> باسمك ورقم جوالك، واختر اللي يهمّك: أجزاء المذكرات القادمة، أو المذكرات الجديدة، أو <a href="courses/index.html">الدورات التدريبية</a> (قريبًا)، ونبلّغك أول ما ينزل.</p></details>
         <details><summary>وش تسوون ببياناتي؟ وكيف أوقف الرسائل؟</summary>
@@ -167,9 +167,9 @@
 </div>
 
 <script src="assets/organic.js?v=ed30a86558"></script>
-<script src="assets/catalog.js?v=b31f884bd9"></script>
+<script src="assets/catalog.js?v=9576820137"></script>
 <script src="assets/resume.js?v=8cfd962967"></script>
-<script src="assets/site.js?v=e1135bdc0a"></script>
+<script src="assets/site.js?v=ae2067c200"></script>
 <script>
   const A = Site.C().memos;
   Site.header(document.getElementById('hdr'), 'home');
@@ -180,6 +180,7 @@
     `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">إعداد ${f.author}</span></div>`;
   document.getElementById('latestList').innerHTML = A.slice(0, 3).map(Site.memoRow).join('');
   Site.signup(document.getElementById('signupBox'));
+  document.querySelectorAll('[data-part]').forEach((e) => { const p = (A[0] || { parts: [] }).parts.find((x) => x.n == e.dataset.part); e.hidden = !(p && Site.live(p)); });
   fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {
     if (m && m.gate) document.querySelectorAll('[data-gate]').forEach((p) => { p.hidden = p.dataset.gate !== 'on'; });
   }).catch(() => {});
