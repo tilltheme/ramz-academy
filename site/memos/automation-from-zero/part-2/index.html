@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أتمتة الأعمال من الصفر · الجزء الثاني — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="description" content="الجزء الثاني من مذكرة «أتمتة الأعمال من الصفر»: من الفكرة إلى مخطط واضح خطوة بخطوة، مع مشروع سارة «بيت المعمول».">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="أتمتة الأعمال من الصفر · الجزء الثاني — أكاديمية رمـز">
+<meta property="og:description" content="الجزء الثاني من مذكرة «أتمتة الأعمال من الصفر»: من الفكرة إلى مخطط واضح خطوة بخطوة، مع مشروع سارة «بيت المعمول».">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:url" content="https://academy.ramz.net.sa/memos/automation-from-zero/part-2/">
+<link rel="canonical" href="https://academy.ramz.net.sa/memos/automation-from-zero/part-2/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="فريق أكاديمية رمـز">
+<link rel="stylesheet" href="../../../assets/site.css?v=6e6dfbd7b3">
+</head>
+<!-- Part 2 of the memo, read on the site. The words follow the PDF (source: tools/part-2/build.py): a change there is a change here too. -->
+<body data-root="../../../">
+<div class="wrap">
+
+  <!-- ================= header ================= -->
+  <header class="top">
+    <a class="brand" href="../../../index.html" id="top">
+      <span class="mark"><img src="../../../assets/brand/ramz-mark-orange.png" alt="رمـز"></span>
+      <span class="ar">أكاديمية رمـز</span>
+    </a>
+    <nav class="nav" aria-label="القائمة الرئيسية">
+      <a href="../../index.html">المذكرات</a>
+      <a href="../index.html">عن المذكرة</a>
+      <a href="#before">قبل أن نبدأ</a>
+      <a href="#map">خريطة التعلّم</a>
+      <a href="#ch2">الفصل الثاني</a>
+      <a href="automation-from-zero-part-2.pdf" download>PDF</a>
+      <span class="prog-pill"><svg class="ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8.5" fill="none" stroke="rgba(242,239,232,.2)" stroke-width="3"/><circle class="ring-fill" cx="11" cy="11" r="8.5" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 60" transform="rotate(-90 11 11)"/></svg>تقدّمك <b class="p-count">0 من 5</b></span>
+    </nav>
+  </header>
+
+  <main id="main">
+  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../../index.html">أكاديمية رمـز</a><span>/</span><a href="../../index.html">المذكرات</a><span>/</span><a href="../index.html">أتمتة الأعمال من الصفر</a><span>/</span><b>الجزء الثاني</b></nav>
+
+  <!-- ================= hero ================= -->
+  <section class="shape hero" data-pocket="tr">
+    <div class="hero-grid">
+      <div class="pocket hero-pocket">
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip"><i data-ic="book"></i>الدليل العملي</span><span class="badge" style="font-size:16px;padding:9px 16px 11px"><b>02</b>الجزء الثاني</span></div>
+        <h1><span>أتمتة الأعمال</span><span class="hl">من الصفر</span></h1>
+        <p class="lead">من الفكرة إلى <b>مخطط واضح</b><br>خطوة بخطوة</p>
+        <div class="byline" style="margin-top:16px"><i data-ic="pen"></i>إعداد <b>فريق أكاديمية رمـز</b></div>
+        <div class="hero-meta"><span><i></i>مستوى تأسيسي</span><span>الإصدار الأول</span><span>الجزء 2 من 3</span></div>
+        <div class="hero-cta">
+          <a class="btn ink" href="#ch2">ابدأ الفصل الثاني<i data-ic="arrow"></i></a>
+          <a class="btn line" href="automation-from-zero-part-2.pdf" download>حمّل PDF<i data-ic="down"></i></a>
+        </div>
+      </div>
+      <div class="hero-art on-dark">
+        <svg class="dom" data-dom="2" viewBox="0 0 600 380" aria-hidden="true"></svg>
+        <div class="tag">الحركة الثانية <span class="hl">ترسم الطريق</span></div>
+      </div>
+    </div>
+    <div class="hero-steps on-dark">
+      <div class="step"><span class="ic"><i data-ic="search"></i></span><div class="t"><span class="num">01</span>اكتشف</div><div class="s">المهام القابلة للأتمتة</div></div>
+      <div class="step p2-now"><span class="ic"><i data-ic="nodes"></i></span><div class="t"><span class="num">02</span>صمّم</div><div class="s">سير العمل بكفاءة</div></div>
+      <div class="step"><span class="ic"><i data-ic="play"></i></span><div class="t"><span class="num">03</span>شغّل</div><div class="s">نفّذ أول أتمتة لك</div></div>
+    </div>
+  </section>
+
+  <!-- ================= learning map ================= -->
+  <section class="block" id="map">
+    <div class="shape" data-pocket="tr">
+      <div class="map-grid">
+        <div class="pocket map-pocket">
+          <span class="kicker"><i class="dot"></i>خريطة التعلّم</span>
+          <h2 class="h2">أين أنت <span class="hl">الآن؟</span></h2>
+          <p class="lead">أجزاء المذكرة</p>
+        </div>
+        <div class="map-now on-dark">
+          <span class="k">في هذا الجزء</span>
+          <span class="t">الفصل الثاني:<br>من الفكرة إلى المخطط</span>
+          <div class="row"><a class="btn signal" href="#ch2">ابدأ القراءة<i data-ic="arrow"></i></a><a class="btn line-d" href="automation-from-zero-part-2.pdf" download>PDF</a><span class="badge"><span class="p-count" style="color:var(--signal)">0 من 5</span>موضوعات</span></div>
+        </div>
+      </div>
+      <ol class="chapters" id="chapters"></ol>
+    </div>
+  </section>
+
+  <!-- ================= before we start ================= -->
+  <section class="block" id="before">
+    <div class="guide-head">
+      <span class="kicker"><i class="dot"></i>قبل أن نبدأ</span>
+      <h2 class="h2">ماذا ستفعل <span class="hl">في هذا الجزء؟</span></h2>
+      <p class="lead">ستأخذ مشروعًا صغيرًا من الحياة، وترسم خطة أتمتته خطوة بخطوة. كل العمل في هذا الجزء على الورق، ولن تحتاج إلى أي برنامج بعد.</p>
+    </div>
+    <div class="tiles c3">
+      <div class="tile"><span class="ic"><i data-ic="pen"></i></span><span class="tt">ورقة وقلم رصاص</span><span class="ts">ستصمم على الورق، وتعدّل بالممحاة.</span></div>
+      <div class="tile"><span class="ic"><i data-ic="book"></i></span><span class="tt">الجزء الأول بجانبك</span><span class="ts">سنرجع إلى بعض صفحاته أكثر من مرة.</span></div>
+      <div class="tile dark"><span class="ic"><i data-ic="target"></i></span><span class="tt">مهمة من حياتك</span><span class="ts">ستصمم لها خطة كاملة في التطبيق العملي.</span></div>
+    </div>
+    <div class="legend">
+      <span class="lbl">الرموز نفسها التي عرفتها في الجزء الأول:</span>
+      <span class="tag-c out"><i data-ic="alert"></i>تنبيه</span>
+      <span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span>
+      <span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+      <span class="tag-c"><i data-ic="life"></i>مثال من الحياة</span>
+      <span class="tag-c dark"><i data-ic="code"></i>مثال تطبيقي</span>
+    </div>
+    <p class="closing-line">في الجزء الأول عرفت <span class="hl">ماذا</span> نؤتمت. وفي هذا الجزء تتعلم <span class="hl">كيف</span> ترسم خطته.</p>
+
+    <div class="guide-head" style="margin-top:72px">
+      <span class="kicker"><i class="dot"></i>تذكّر من الجزء الأول</span>
+      <h2 class="h2">ثلاثة أشياء <span class="hl">تعلّمتها سابقًا</span></h2>
+      <p class="lead">ستحتاج إليها في هذا الجزء. راجعها هنا في دقيقة، أو ارجع إليها في الجزء الأول.</p>
+    </div>
+    <div class="rc-list">
+      <div class="rc">
+        <div class="rc-h"><span class="ic"><i data-ic="help"></i></span><b>الأسئلة الخمسة</b><a href="../part-1/index.html#t2">راجعها في الجزء الأول<i data-ic="arrow"></i></a></div>
+        <ol class="rc-qs"><li><span class="num">01</span>هل تتكرر كثيرًا؟</li><li><span class="num">02</span>هل خطواتها واضحة؟</li><li><span class="num">03</span>هل بياناتها متاحة؟</li><li><span class="num">04</span>هل يمكن تنفيذها دون تدخلك في كل مرة؟</li><li><span class="num">05</span>هل تستحق الأتمتة؟</li></ol>
+        <p>تخبرك هل المهمة تستحق الأتمتة.</p>
+      </div>
+      <div class="rc">
+        <div class="rc-h"><span class="ic"><i data-ic="nodes"></i></span><b>القطع الخمس لسير العمل</b><a href="../part-1/index.html#t3">راجعها في الجزء الأول<i data-ic="arrow"></i></a></div>
+        <div class="pills p2-pills"><span class="s">المحفّز</span><i data-ic="arrow"></i><span>المدخلات</span><i data-ic="arrow"></i><span>الشروط</span><i data-ic="arrow"></i><span>الإجراء</span><i data-ic="arrow"></i><span>المخرج</span></div>
+        <p>تصف ما تحتاجه أي عملية لكي تعمل.</p>
+      </div>
+      <div class="rc">
+        <div class="rc-h"><span class="ic"><i data-ic="pen"></i></span><b>أشكال المخطط الانسيابي</b><a href="../part-1/index.html#symbols">راجعها في الجزء الأول<i data-ic="arrow"></i></a></div>
+        <div class="fc-legend big"><span><i class="lg pill"></i><b>البيضاوي</b>البداية والنهاية</span><span><i class="lg para"></i><b>متوازي الأضلاع</b>إدخال البيانات</span><span><i class="lg dia"></i><b>المعيّن</b>قرار أو شرط</span><span><i class="lg rect"></i><b>المستطيل</b>إجراء أو خطوة</span></div>
+        <p>تساعدك على رسم الخطوات والقرارات.</p>
+      </div>
+    </div>
+    <div class="keyline"><strong>ما الجديد في هذا الجزء؟</strong> في الجزء الأول استخدمت هذه الأدوات لتكتشف مهمة تستحق الأتمتة. وهنا ستستخدمها لترسم خطة كاملة لتلك المهمة.</div>
+    <p class="closing-line">إذا أتمتَّ خطوات غير مرتبة، ستتكرر الأخطاء نفسها، لكن <span class="hl">بسرعة أكبر.</span></p>
+  </section>
+
+  <!-- ================= chapter two ================= -->
+  <section class="block" id="ch2">
+    <div class="reader">
+      <nav class="aside" aria-label="فهرس الفصل">
+        <div class="k">الفصل الثاني</div>
+        <div class="t">من الفكرة إلى المخطط</div>
+        <div class="pbar"><i id="pbar"></i></div>
+        <div class="pt"><span>تقدّمك في الفصل</span><b class="p-count">0 من 5</b></div>
+        <ul class="toc" id="toc"></ul>
+      </nav>
+
+      <article class="article">
+        <!-- chapter opener -->
+        <div class="shape opener" data-pocket="tr">
+          <div class="op-grid">
+            <div class="pocket op-pocket">
+              <span class="badge"><b>02</b>الفصل الثاني</span>
+              <h2>من الفكرة <span class="hl">إلى المخطط</span></h2>
+              <p class="lead">نأخذ مشروعًا صغيرًا من الحياة، ونرسم خطته خطوة بخطوة.</p>
+              <div class="byline" style="margin-top:12px"><i data-ic="pen"></i>إعداد <b>فريق أكاديمية رمـز</b></div>
+            </div>
+            <div class="op-num on-dark"><span class="num">02</span><span class="of">الفصل الثاني</span></div>
+          </div>
+          <div class="op-body on-dark">
+            <ol class="op-list" id="opList"></ol>
+            <div class="op-quote"><small>عبارة الفصل</small>الخطوة الأولى تمنحك البداية، وحسن الترتيب يمنحك الوصول.</div>
+            <div class="op-dom"><svg viewBox="0 0 620 120" aria-hidden="true">
+              <defs><filter id="mfb" x="-10%" y="-300%" width="120%" height="700%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+              <path d="M60 62 H560" stroke="#ff5a1f" stroke-width="10" opacity=".45" filter="url(#mfb)"/>
+              <path d="M60 62 H560" stroke="#ff5a1f" stroke-width="3"/>
+              <rect x="500" y="40" width="100" height="44" rx="22" fill="#2f2f2c"/><rect x="514" y="57" width="56" height="9" rx="4.5" fill="#4a4a46"/>
+              <path d="M382 40 H470 L450 84 H362 Z" fill="#2f2f2c"/><rect x="392" y="57" width="52" height="9" rx="4.5" fill="#4a4a46"/>
+              <path d="M300 22 L342 62 L300 102 L258 62 Z" fill="#ff5a1f"/>
+              <rect x="150" y="40" width="84" height="44" rx="8" fill="#2f2f2c"/><rect x="164" y="57" width="52" height="9" rx="4.5" fill="#4a4a46"/>
+              <rect x="20" y="20" width="84" height="84" rx="20" fill="#c9461b"/><rect x="28" y="14" width="84" height="84" rx="20" fill="#ff5a1f"/>
+              <path d="M50 56 l14 14 l26 -28" fill="none" stroke="#141413" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg></div>
+          </div>
+        </div>
+
+        <!-- the practice waits at the end: announced here, opens once the five topics are finished -->
+        <div class="gate-note" id="gateNote">
+          <span class="gi"><i data-ic="lock"></i></span>
+          <div class="gt">
+            <b>في نهاية الفصل: تطبيق عملي على الورق</b>
+            <p class="g-locked">تصمّم فيه سير عمل لمهمة من حياتك. كل موضوع تخلصه يعطيك حرف، والحروف الخمسة تفتح التطبيق العملي: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
+            <p class="g-open">خلّصت المواضيع الخمسة، والتطبيق العملي صار مفتوح لك.</p>
+            <a class="btn signal g-open" href="#practice">افتح التطبيق العملي<i data-ic="arrow"></i></a>
+          </div>
+          <span class="gate-count"><b class="p-count">0 من 5</b> مواضيع</span>
+        </div>
+
+        <!-- Sara's project -->
+        <div class="topic" id="story">
+          <div class="topic-head"><span class="tag-c"><i data-ic="life"></i>مثال من الحياة</span><span class="kicker">مشروع سارة</span></div>
+          <h2>مشروع سارة: <span class="hl">بيت المعمول</span></h2>
+          <p>سارة تصنع المعمول في بيتها وتبيعه لأهل حيّها. يرسل العملاء طلباتهم على واتساب، ويصلها نحو 40 طلبًا في الأسبوع. في البداية كان الأمر سهلًا، ومع زيادة الطلبات صارت الرسائل تختلط عليها. هذه رسائل صباح يوم واحد:</p>
+          <div class="story-grid">
+            <div class="chat" role="img" aria-label="رسائل بيت المعمول على واتساب: ست رسائل من أربعة عملاء خلال أربعين دقيقة">
+              <div class="chat-h"><span class="av"><i data-ic="msg"></i></span><div><b>بيت المعمول</b><small>6 رسائل جديدة</small></div></div>
+              <div class="chat-b">
+                <div class="bub"><b>أم ريان</b><span>السلام عليكم، كم سعر علبة المعمول؟</span><time>9:12</time></div>
+                <div class="bub"><b>خالد</b><span>أبغى علبتين تمر وعلبة فستق</span><time>9:15</time></div>
+                <div class="bub"><b>نوف</b><span class="img"><i data-ic="image"></i>صورة إيصال تحويل</span><span>حوّلت المبلغ، متى أستلم؟</span><time>9:20</time></div>
+                <div class="bub"><b>خالد</b><span>نسيت أقول لك، أبغاها يوم الخميس</span><time>9:31</time></div>
+                <div class="bub"><b>أم ريان</b><span>طيب، أبغى 3 علب جوز</span><time>9:40</time></div>
+                <div class="bub"><b>رقم غير محفوظ</b><span>عندكم توصيل لحي النرجس؟</span><time>9:52</time></div>
+              </div>
+            </div>
+            <div>
+              <h3 style="margin-top:0">ماذا تلاحظ؟</h3>
+              <ol class="nlist">
+                <li><span class="num">01</span><span>طلب خالد وصل في رسالتين، وبينهما ربع ساعة.</span></li>
+                <li><span class="num">02</span><span>نوف أرسلت صورة تحويل، لكن سارة لا تعرف ماذا طلبت نوف أصلًا.</span></li>
+                <li><span class="num">03</span><span>أم ريان سألت عن السعر، ثم طلبت بعد نصف ساعة.</span></li>
+                <li><span class="num">04</span><span>لم يذكر أحد طريقة الاستلام: من البيت أم توصيل؟</span></li>
+              </ol>
+              <div class="keyline">40 طلبًا في الأسبوع عدد معقول. لكن <strong>جمع معلومات كل طلب من رسائل متفرقة</strong>، ثم السؤال عن الناقص، يأخذ من سارة وقتًا طويلًا.</div>
+            </div>
+          </div>
+          <div class="stats3">
+            <div><b>40</b><span>طلبًا في الأسبوع</span></div>
+            <div><b>10</b><span>طلبات تصل ناقصة كل أسبوع</span></div>
+            <div><b>4 ساعات</b><span>تقضيها سارة في ترتيب الطلبات</span></div>
+          </div>
+          <p class="p2-note"><i data-ic="alert"></i>سارة ومشروعها مثال تعليمي من تأليفنا، والأرقام في هذا الجزء تقريبية.</p>
+
+          <h3>هل يستحق مشروع سارة <span class="hl">الأتمتة؟</span></h3>
+          <p>قبل أن نرسم أي شيء، نطبّق <a class="inl" href="../part-1/index.html#t2">الأسئلة الخمسة التي تعلّمتها في الجزء الأول</a>، كما فعلنا مع نورة.</p>
+          <div class="card sand">
+            <ul class="checks">
+              <li><span class="ok"><i data-ic="check"></i></span><span><strong>هل تتكرر كثيرًا؟</strong> نعم. نحو 40 طلبًا في الأسبوع، وكلها تمر بالخطوات نفسها.</span></li>
+              <li><span class="ok"><i data-ic="check"></i></span><span><strong>هل خطواتها واضحة؟</strong> نعم. تسأل عن الطلب، وتراجع الموعد، وتتأكد من الدفع، ثم تؤكد.</span></li>
+              <li><span class="ok"><i data-ic="check"></i></span><span><strong>هل بياناتها متاحة؟</strong> نعم. نوع المعمول، والكمية، والموعد، وطريقة الاستلام.</span></li>
+              <li><span class="ok"><i data-ic="check"></i></span><span><strong>هل يمكن تنفيذها دون تدخلها في كل مرة؟</strong> في أغلب الطلبات نعم. أما الطلبات الكبيرة فتحتاج إلى قرار سارة.</span></li>
+              <li><span class="ok"><i data-ic="check"></i></span><span><strong>هل تستحق الأتمتة؟</strong> نعم. تقضي سارة نحو 4 ساعات كل أسبوع في ترتيب الطلبات فقط.</span></li>
+            </ul>
+            <p class="result">النتيجة: <span>اكتشفنا فرصة للأتمتة!</span> تبيّن أن استقبال الطلبات مرشّح مناسب للأتمتة.</p>
+          </div>
+          <h3>وماذا بعد <span class="hl">الاكتشاف؟</span></h3>
+          <p>في الجزء الأول توقفنا هنا: عرفنا أن المهمة تستحق الأتمتة. في هذا الجزء نكمل الطريق، ونرسم خطة العمل على الورق في خمس خطوات:</p>
+          <div class="tiles c5">
+            <div class="tile dark"><span class="ic"><i data-ic="pen"></i></span><span class="num">01</span><span class="tt">ارسم الوضع الحالي</span></div>
+            <div class="tile dark"><span class="ic"><i data-ic="search"></i></span><span class="num">02</span><span class="tt">ابحث عن السبب</span></div>
+            <div class="tile dark"><span class="ic"><i data-ic="nodes"></i></span><span class="num">03</span><span class="tt">صمّم الطريقة الجديدة</span></div>
+            <div class="tile dark"><span class="ic"><i data-ic="users"></i></span><span class="num">04</span><span class="tt">حدّد من يفعل ماذا</span></div>
+            <div class="tile dark"><span class="ic"><i data-ic="shield"></i></span><span class="num">05</span><span class="tt">استعدّ للأخطاء</span></div>
+          </div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p><strong>لماذا على الورق أولًا؟</strong> تعديل رسم على الورق يأخذ دقيقة، أما تعديل نظام بُني بطريقة خاطئة فقد يأخذ أيامًا.</p></div></div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- 01 -->
+        <div class="topic" id="t1" data-topic="1">
+          <div class="topic-head"><span class="badge"><b>01</b>من 05</span><span class="kicker">ارسم الوضع الحالي <span class="latin">Current State</span></span></div>
+          <h2>كيف تعمل سارة <span class="hl">اليوم؟</span></h2>
+          <p>قبل أن نغيّر أي شيء، نرسم ما يحدث الآن كما هو، حتى الخطوات التي لا تعجبنا. لا يمكنك أن تحسّن شيئًا لا تراه بوضوح.</p>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>مخطط الوضع الحالي</b><span class="latin">As-Is</span></div><div class="desc">رسم يوضح خطوات العمل كما تحدث اليوم، قبل أي تحسين.</div></div></div>
+          </div>
+          <h3>أولًا: حدّد البداية والنهاية</h3>
+          <p>لكل عملية لحظة تبدأ فيها ولحظة تنتهي فيها. حدّدهما قبل الرسم، حتى لا يكبر الرسم بلا نهاية.</p>
+          <div class="tiles c3">
+            <div class="tile"><span class="tt">البداية</span><span class="ts">تصل رسالة طلب على واتساب.</span></div>
+            <div class="tile"><span class="tt">النهاية</span><span class="ts">يصبح الطلب مؤكدًا، أو يتوقف لسبب واضح.</span></div>
+            <div class="tile out"><span class="tt">خارج الرسم</span><span class="ts">صنع المعمول والتوصيل. يمكن أن نرسمهما لاحقًا في مخطط آخر.</span></div>
+          </div>
+          <h3>ثانيًا: املأ القطع الخمس</h3>
+          <p>هذه هي <a class="inl" href="../part-1/index.html#t3">القطع الخمس من الجزء الأول</a>، في مشروع سارة:</p>
+          <div class="chain">
+            <div class="link first"><span class="ic"><i data-ic="cursor"></i></span><span class="txt"><span class="num">01</span><span class="tt">المحفّز</span><span class="ts">رسالة طلب على واتساب</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="layers"></i></span><span class="txt"><span class="num">02</span><span class="tt">المدخلات</span><span class="ts">النوع، والكمية، والموعد، وطريقة الاستلام</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="db"></i></span><span class="txt"><span class="num">03</span><span class="tt">الشروط</span><span class="ts">هل المعلومات كاملة؟ هل وصل المبلغ؟</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="doc"></i></span><span class="txt"><span class="num">04</span><span class="tt">الإجراء</span><span class="ts">كتابة الطلب في الدفتر</span></span></div>
+            <div class="link"><span class="ic"><i data-ic="target"></i></span><span class="txt"><span class="num">05</span><span class="tt">المخرج</span><span class="ts">رسالة تأكيد للعميل</span></span></div>
+          </div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>إذا لم تستطع أن تملأ إحدى القطع الخمس، فأنت لا تعرف العملية جيدًا بعد. اسأل صاحب العمل، أو راقبه وهو يعمل.</p></div></div>
+          <h3 id="asis-h">حوّل الخطوات إلى <span class="hl">رسم</span></h3>
+          <p>هذا مخطط طريقة سارة الحالية. استخدمنا فيه <a class="inl" href="../part-1/index.html#symbols">الأشكال نفسها التي تعلّمتها في الجزء الأول</a>.</p>
+          <figure class="fc-card" id="asis">
+            <svg class="fc" viewBox="0 0 460 646" role="img" aria-label="مخطط الوضع الحالي: رسالة طلب جديدة على واتساب، ثم سارة تسأل عن النوع والكمية والموعد، ثم قرار: هل المعلومات كاملة؟ إذا لا: تنتظر رد العميل وترجع للسؤال، وقد يتكرر أكثر من مرة. إذا نعم: تراجع الموعد في التقويم، ثم تبحث عن صورة التحويل في المحادثة، ثم تكتب الطلب في الدفتر، ثم ترسل رسالة التأكيد."></svg>
+            <figcaption class="fc-legend"><span><i class="lg pill"></i>البداية والنهاية</span><span><i class="lg para"></i>إدخال البيانات</span><span><i class="lg dia"></i>قرار</span><span><i class="lg rect"></i>إجراء</span></figcaption>
+          </figure>
+          <div class="keyline"><strong>تابع المسار «لا»:</strong> كل رسالة ناقصة تعيد سارة إلى السؤال من جديد، وقد يتكرر هذا أكثر من مرة للطلب الواحد.<br><strong>وفي المسار «نعم»</strong> ثلاث خطوات يدوية تأخذ وقتًا: مراجعة الموعد، والبحث عن صورة التحويل، والكتابة في الدفتر.</div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- 02 -->
+        <div class="topic" id="t2" data-topic="2">
+          <div class="topic-head"><span class="badge"><b>02</b>من 05</span><span class="kicker">ابحث عن سبب المشكلة <span class="latin">Root Cause</span></span></div>
+          <h2>أين يضيع <span class="hl">الوقت؟</span></h2>
+          <p>رأينا في الرسم أن سارة تعيد الأسئلة كثيرًا. قبل أن نختار حلًا، نريد أن نعرف السبب الحقيقي. والطريقة سهلة: اسأل «لماذا؟» أكثر من مرة.</p>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>سؤال «لماذا؟» المتكرر</b><span class="latin">5 Whys</span></div><div class="desc">طريقة لمعرفة سبب المشكلة: تسأل «لماذا؟»، ثم تسأل «لماذا؟» عن الجواب، حتى تصل إلى سبب تستطيع إصلاحه. وقد تصل إليه قبل المرة الخامسة.</div></div></div>
+          </div>
+          <ol class="why">
+            <li class="dark"><b>المشكلة</b><span>بعض الطلبات تتأخر، وسارة مشغولة طوال اليوم بالرسائل.</span></li>
+            <li><b>لماذا؟</b><span>لأن سارة تنتظر ردود العملاء على أسئلتها.</span></li>
+            <li><b>لماذا تسألهم؟</b><span>لأن الطلب يصلها ناقصًا: مرة بلا موعد، ومرة بلا كمية.</span></li>
+            <li><b>لماذا يصل ناقصًا؟</b><span>لأن كل عميل يكتب طلبه بطريقته، ولا يعرف ما المعلومات المطلوبة.</span></li>
+            <li class="sig"><b>السبب</b><span>لا يوجد مكان واحد يوضح للعميل ما يجب أن يكتبه.</span></li>
+          </ol>
+          <div class="card out p2-sol"><span class="ic"><i data-ic="bulb"></i></span><p><strong>الحل الذي سنجربه:</strong> نموذج طلب فيه خانة لكل معلومة، فلا يُرسَل الطلب ناقصًا.</p></div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>لا تتوقف عند أول جواب. لو توقفت سارة عند جواب «الطلبات تتأخر»، وقررت أن ترد على الرسائل أسرع، فستبقى الطلبات تصلها ناقصة كما هي.</p></div></div>
+
+          <h3>احسب الوقت <span class="hl">قبل وبعد</span></h3>
+          <p>الأرقام تساعدك على أن تقرر. لنحسب كم دقيقة تقضيها سارة في ترتيب الطلبات كل أسبوع. نحسب وقت الرسائل والتسجيل فقط، أما الخَبز والتغليف فلا ندخلهما في الحساب.</p>
+          <div class="calc">
+            <div class="cc">
+              <h4>الآن</h4><small>الطريقة الحالية</small>
+              <dl><div><dt>عدد الطلبات في الأسبوع</dt><dd>40 طلبًا</dd></div><div><dt>مراجعة الطلب الواحد وتسجيله</dt><dd>5 دقائق</dd></div><div><dt>طلبات تصل ناقصة</dt><dd>10 طلبات</dd></div><div><dt>إكمال الطلب الناقص</dt><dd>4 دقائق</dd></div></dl>
+              <p class="eq"><bdi dir="ltr">40 × 5 = 200</bdi> دقيقة للمراجعة والتسجيل</p>
+              <p class="eq"><bdi dir="ltr">10 × 4 = 40</bdi> دقيقة لإكمال الناقص</p>
+              <div class="tot">المجموع: <span>240 دقيقة</span>، أي 4 ساعات</div>
+            </div>
+            <div class="cc">
+              <h4>بعد النموذج</h4><small>الطريقة الجديدة</small>
+              <dl><div><dt>طلبات تصل ناقصة</dt><dd>لا يوجد</dd></div><div><dt>التأكد من وصول المبلغ</dt><dd>دقيقة لكل طلب</dd></div><div><dt>طلبات كبيرة تراجعها سارة</dt><dd>نحو 5 طلبات</dd></div><div><dt>مراجعة الطلب الكبير</dt><dd>4 دقائق</dd></div></dl>
+              <p class="eq"><bdi dir="ltr">40 × 1 = 40</bdi> دقيقة للتأكد من المبالغ</p>
+              <p class="eq"><bdi dir="ltr">5 × 4 = 20</bdi> دقيقة للطلبات الكبيرة</p>
+              <div class="tot">المجموع: <span>60 دقيقة</span>، أي ساعة واحدة</div>
+            </div>
+          </div>
+          <p class="p2-small">لماذا لا تصل طلبات ناقصة؟ لأن النموذج لا يُرسَل إذا بقيت فيه خانة فارغة.</p>
+          <div class="bign"><small>الوقت الذي توفّره سارة كل أسبوع</small><b>180 دقيقة</b><span><bdi dir="ltr">240 − 60 = 180</bdi> دقيقة، أي 3 ساعات</span></div>
+          <div class="callout"><span class="tag-c out"><i data-ic="alert"></i>تنبيه</span><div class="card out"><p>هذه أرقام تقديرية. الرقم الحقيقي تعرفه بعد أن تجرّب الطريقة الجديدة لمدة أسبوعين، وتقيس الوقت فعلًا.</p></div></div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="code"></i>مثال تطبيقي</span>
+            <div class="card sand"><p>مكتبة المدرسة تستقبل 30 طلب استعارة في الأسبوع، ويأخذ كل طلب 3 دقائق. كم دقيقة تقضيها المكتبة في الطلبات كل أسبوع؟</p>
+              <details class="reveal"><summary>اعرض الحل</summary><p><bdi dir="ltr">30 × 3 = 90</bdi> دقيقة، أي ساعة ونصف.</p></details></div>
+          </div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- 03 -->
+        <div class="topic" id="t3" data-topic="3">
+          <div class="topic-head"><span class="badge"><b>03</b>من 05</span><span class="kicker">صمّم الطريقة الجديدة <span class="latin">Future State</span></span></div>
+          <h2>رتّب الخطوات <span class="hl">قبل أن تؤتمتها</span></h2>
+          <p>عرفنا السبب. الآن نصمم طريقة العمل الجديدة على أربع خطوات، وبهذا الترتيب:</p>
+          <div class="tiles c4 four">
+            <div class="tile"><span class="ic"><i data-ic="scissors"></i></span><span class="num">01</span><span class="tt">احذف</span><span class="ts">اسأل: هل نحتاج هذه الخطوة أصلًا؟</span><span class="ex"><b>في مشروع سارة:</b> نسخ الطلب إلى الدفتر. النموذج يحفظ الطلب، فلا داعي للنسخ.</span></div>
+            <div class="tile"><span class="ic"><i data-ic="minimize"></i></span><span class="num">02</span><span class="tt">بسّط</span><span class="ts">اجعل الخطوة أسهل وأقصر.</span><span class="ex"><b>في مشروع سارة:</b> بدلًا من رسائل كثيرة ذهابًا وإيابًا، نموذج واحد فيه كل الأسئلة.</span></div>
+            <div class="tile"><span class="ic"><i data-ic="equal"></i></span><span class="num">03</span><span class="tt">وحّد</span><span class="ts">اجعل الطريقة واحدة لكل العملاء.</span><span class="ex"><b>في مشروع سارة:</b> سعر واحد مكتوب، وطريقة دفع واحدة، ومواعيد ثابتة.</span></div>
+            <div class="tile dark"><span class="ic"><i data-ic="zap"></i></span><span class="num">04</span><span class="tt">أتمت</span><span class="ts">أعطِ النظام ما بقي من عمل متكرر.</span><span class="ex"><b>في مشروع سارة:</b> إرسال طريقة الدفع ورسالة التأكيد تلقائيًا.</span></div>
+          </div>
+          <div class="keyline"><strong>الفكرة الأساسية:</strong> لا تؤتمت خطوة تستطيع حذفها. الخطوة الزائدة تبقى زائدة، حتى لو صار النظام يقوم بها.</div>
+          <h3>قبل وبعد</h3>
+          <div class="dtab" style="--cols:1fr 1fr">
+            <div class="dr dh"><span>الآن</span><span>بعد التصميم الجديد</span></div>
+            <div class="dr"><span data-l="الآن" class="mut">المعلومات متفرقة في عدة رسائل</span><span data-l="بعد التصميم الجديد" class="k">نموذج واحد فيه كل المعلومات</span></div>
+            <div class="dr"><span data-l="الآن" class="mut">سارة تتذكر حالة كل طلب</span><span data-l="بعد التصميم الجديد" class="k">لكل طلب حالة مكتوبة</span></div>
+            <div class="dr"><span data-l="الآن" class="mut">تسأل العميل السؤال نفسه أكثر من مرة</span><span data-l="بعد التصميم الجديد" class="k">النموذج يطلب كل معلومة مرة واحدة</span></div>
+            <div class="dr"><span data-l="الآن" class="mut">تبحث عن صورة التحويل في المحادثة</span><span data-l="بعد التصميم الجديد" class="k">تراجع حسابها البنكي، ثم تؤكد الطلب</span></div>
+            <div class="dr"><span data-l="الآن" class="mut">تنسخ الطلب إلى الدفتر</span><span data-l="بعد التصميم الجديد" class="k">النظام يحفظ الطلب وحده</span></div>
+          </div>
+
+          <h3 id="tobe-h">ارسم الوضع <span class="hl">الجديد</span></h3>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>مخطط الوضع الجديد</b><span class="latin">To-Be</span></div><div class="desc">رسم يوضح كيف ستعمل الخطوات بعد التحسين.</div></div></div>
+          </div>
+          <figure class="fc-card" id="tobe">
+            <svg class="fc" viewBox="0 0 460 690" role="img" aria-label="مخطط الوضع الجديد: العميل يرسل نموذج الطلب، ثم استلام بيانات الطلب، ثم قرار: هل الكمية 10 علب أو أقل؟ إذا لا: سارة تراجع الطلب وتوافق عليه. ثم إرسال طريقة الدفع للعميل، ثم قرار: هل وصل المبلغ خلال يوم؟ إذا لا: إلغاء الطلب وإبلاغ العميل، وينتهي الطلب ملغى. إذا نعم: تسجيل الطلب وإرسال رسالة التأكيد، وينتهي الطلب مؤكدًا."></svg>
+            <figcaption class="fc-legend"><span><i class="lg pill"></i>البداية والنهاية</span><span><i class="lg para"></i>إدخال البيانات</span><span><i class="lg dia"></i>قرار</span><span><i class="lg rect"></i>إجراء</span></figcaption>
+          </figure>
+          <div class="keyline"><strong><a class="inl" href="#asis">قارن بالرسم الأول</a>:</strong> اختفى سؤال «هل المعلومات كاملة؟»، لأن النموذج لا يُرسَل إذا بقيت فيه خانة فارغة. واختفت معه الحلقة التي كانت تعيد سارة إلى السؤال من جديد.</div>
+
+          <h3>جدول القرار: <span class="hl">لكل حالة جواب</span></h3>
+          <p>عندما تكثر الشروط، يصعب أن نتابعها في الرسم. جدول القرار يكتبها بشكل مرتب: كل سطر حالة واحدة، وبجانبها ما نفعله.</p>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>جدول القرار</b><span class="latin">Decision Table</span></div><div class="desc">جدول يوضح ماذا نفعل في كل حالة. نقرأ الشروط في السطر، فنعرف الإجراء والنتيجة.</div></div></div>
+          </div>
+          <div class="keyline"><strong>تذكّر الجزء الأول:</strong> هذه هي «الشروط» من القطع الخمس، وهي نفسها فكرة <a class="inl" href="../part-1/index.html#t4">«الأتمتة القائمة على القواعد»</a>: إذا تحقق الشرط، ينفّذ النظام الإجراء.</div>
+          <div class="dtab" style="--cols:44px 1fr 1fr 1.8fr 1.25fr" id="dtable">
+            <div class="dr dh"><span>#</span><span>الكمية</span><span>المبلغ</span><span>ماذا نفعل؟</span><span>حالة الطلب</span></div>
+            <div class="dr"><span class="no" data-n="السطر">1</span><span data-l="الكمية" class="k">10 علب أو أقل</span><span data-l="المبلغ" class="k">وصل</span><span data-l="ماذا نفعل؟">نسجل الطلب ونرسل رسالة التأكيد</span><span data-l="حالة الطلب"><span class="st ok">مؤكد</span></span></div>
+            <div class="dr"><span class="no" data-n="السطر">2</span><span data-l="الكمية" class="k">10 علب أو أقل</span><span data-l="المبلغ" class="k">لم يصل بعد</span><span data-l="ماذا نفعل؟">نرسل طريقة الدفع وننتظر</span><span data-l="حالة الطلب"><span class="st pay">بانتظار الدفع</span></span></div>
+            <div class="dr"><span class="no" data-n="السطر">3</span><span data-l="الكمية" class="k">10 علب أو أقل</span><span data-l="المبلغ" class="k">لم يصل خلال يوم</span><span data-l="ماذا نفعل؟">نلغي الطلب ونبلغ العميل</span><span data-l="حالة الطلب"><span class="st can">ملغى</span></span></div>
+            <div class="dr"><span class="no" data-n="السطر">4</span><span data-l="الكمية" class="k">أكثر من 10 علب</span><span data-l="المبلغ" class="k">لا يهم الآن</span><span data-l="ماذا نفعل؟">نرسل الطلب إلى سارة لتراجعه أولًا</span><span data-l="حالة الطلب"><span class="st rev">بانتظار المراجعة</span></span></div>
+          </div>
+          <p class="p2-small"><strong>«لا يهم الآن» في السطر 4:</strong> الطلب الكبير يتوقف عند سارة قبل أن نطلب الدفع، فلا ننظر إلى المبلغ بعد. وإذا وافقت سارة، يكمل الطلب من السطر 2.</p>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>اقرأ كل سطر كأنه جملة: <strong>إذا كانت الكمية 10 علب أو أقل، ووصل المبلغ، نسجل الطلب ونرسل رسالة التأكيد.</strong></p></div></div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="code"></i>مثال تطبيقي</span>
+            <div class="card sand"><p>عميل طلب 7 علب، وحوّل المبلغ بعد ساعتين. أي سطر ينطبق على طلبه؟ وما حالته؟</p>
+              <details class="reveal"><summary>اعرض الحل</summary><p>الكمية 7 علب (10 أو أقل)، والمبلغ وصل قبل أن يمر يوم، فهو السطر 1: <span class="st ok">مؤكد</span>.</p></details></div>
+          </div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- 04 -->
+        <div class="topic" id="t4" data-topic="4">
+          <div class="topic-head"><span class="badge"><b>04</b>من 05</span><span class="kicker">حدّد من يفعل ماذا <span class="latin">Roles and Responsibilities</span></span></div>
+          <h2>من المسؤول عن <span class="hl">كل خطوة؟</span></h2>
+          <p>الخطوات الآن مرتبة. بقي أن نعرف من يقوم بكل خطوة: العميل، أم النظام، أم سارة؟ لهذا نستخدم مخطط المسارات.</p>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>مخطط المسارات</b><span class="latin">Swimlane</span></div><div class="desc">رسم مقسّم إلى صفوف، لكل شخص أو نظام صف خاص به. ترى فيه من يقوم بكل خطوة، ومتى ينتقل العمل من طرف إلى آخر.</div></div></div>
+          </div>
+          <figure class="lanes-card">
+            <div class="lanes" id="lanes" role="img" aria-label="مخطط المسارات: 1 العميل يملأ النموذج ويرسله، 2 النظام يعطي الطلب رقمًا ويرسل طريقة الدفع، 3 العميل يحوّل المبلغ، 4 سارة تتأكد من وصول المبلغ إلى حسابها، 5 النظام يغيّر الحالة إلى «مؤكد» ويرسل رسالة التأكيد، 6 العميل تصله رسالة التأكيد.">
+              <div class="ln-lab" style="--dc:1;--dr:1;--mc:1;--mr:1"><i data-ic="life"></i>العميل</div>
+              <div class="ln-lab" style="--dc:1;--dr:2;--mc:2;--mr:1"><i data-ic="zap"></i>النظام</div>
+              <div class="ln-lab" style="--dc:1;--dr:3;--mc:3;--mr:1"><i data-ic="life"></i>سارة</div>
+              <div class="ln-bg" style="--dc:2 / -1;--dr:1;--mc:1;--mr:2 / -1"></div>
+              <div class="ln-bg alt" style="--dc:2 / -1;--dr:2;--mc:2;--mr:2 / -1"></div>
+              <div class="ln-bg" style="--dc:2 / -1;--dr:3;--mc:3;--mr:2 / -1"></div>
+              <div class="ln-step" style="--dc:2;--dr:1;--mc:1;--mr:2"><b>1</b>يملأ النموذج ويرسله</div>
+              <div class="ln-step" style="--dc:3;--dr:2;--mc:2;--mr:3"><b>2</b>يعطي الطلب رقمًا، ويرسل طريقة الدفع</div>
+              <div class="ln-step" style="--dc:4;--dr:1;--mc:1;--mr:4"><b>3</b>يحوّل المبلغ</div>
+              <div class="ln-step" style="--dc:5;--dr:3;--mc:3;--mr:5"><b>4</b>تتأكد من وصول المبلغ إلى حسابها</div>
+              <div class="ln-step" style="--dc:6;--dr:2;--mc:2;--mr:6"><b>5</b>يغيّر الحالة إلى «مؤكد» ويرسل رسالة التأكيد</div>
+              <div class="ln-step" style="--dc:7;--dr:1;--mc:1;--mr:7"><b>6</b>تصله رسالة التأكيد</div>
+              <svg class="ln-ar" aria-hidden="true"></svg>
+            </div>
+            <figcaption class="p2-small" style="text-align:center"><span class="only-wide">اقرأ الرسم من اليمين إلى اليسار، واتبع الأرقام.</span><span class="only-narrow">على الجوال صار كل مسار عمودًا: اقرأ الرسم من الأعلى إلى الأسفل، واتبع الأرقام.</span></figcaption>
+          </figure>
+          <div class="keyline"><strong>انتبه للأسهم التي تنتقل من مسار إلى مسار.</strong> عندها ينتقل العمل من طرف إلى آخر، وهنا يحدث أغلب التأخير: انتظار العميل حتى يحوّل، أو انتظار سارة حتى تراجع حسابها.</div>
+          <p>ولاحظ أن سارة ما زالت في الرسم. النظام يقوم بالخطوات المتكررة، وهي تبقى صاحبة القرار، كما قلنا في <a class="inl" href="../part-1/index.html#t1">الجزء الأول</a>: الأتمتة لا تعني إلغاء دور الإنسان.</p>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>اكتب لكل خطوة طرفًا واحدًا مسؤولًا عنها. إذا لم تحدد المسؤول، قد ينتظر كل طرف أن يقوم بها الآخر.</p></div></div>
+
+          <h3>ماذا نطلب <span class="hl">من العميل؟</span></h3>
+          <p>في الجزء الأول تعرّفت على «المدخلات»: البيانات التي تحتاجها العملية. في مشروع سارة، المدخلات هي خانات النموذج.</p>
+          <div class="dtab" style="--cols:1fr 1fr 2.1fr">
+            <div class="dr dh"><span>الخانة</span><span>مثال</span><span>كيف يدخلها العميل؟</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">الاسم</span><span data-l="مثال">عبدالله</span><span data-l="كيف يدخلها العميل؟">يكتبه</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">رقم الجوال</span><span data-l="مثال"><bdi dir="ltr">0551234567</bdi></span><span data-l="كيف يدخلها العميل؟">يكتبه، ويجب أن يكون 10 أرقام</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">نوع المعمول</span><span data-l="مثال">تمر</span><span data-l="كيف يدخلها العميل؟">يختار من قائمة: تمر، فستق، جوز</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">الكمية</span><span data-l="مثال">3 علب</span><span data-l="كيف يدخلها العميل؟">يختار رقمًا من 1 إلى 20</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">موعد الاستلام</span><span data-l="مثال">الخميس، 4 مساءً</span><span data-l="كيف يدخلها العميل؟">يختار من المواعيد المتاحة فقط</span></div>
+            <div class="dr"><span data-l="الخانة" class="k">طريقة الاستلام</span><span data-l="مثال">توصيل</span><span data-l="كيف يدخلها العميل؟">يختار: من البيت، أو توصيل. إذا اختار التوصيل يظهر له سؤال عن العنوان</span></div>
+          </div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>اجعل العميل يختار من قائمة كلما استطعت. لو كتب كل عميل بطريقته، ستصلك «تمر» و«بالتمر» و«معمول تمر»، وكلها تعني الشيء نفسه.</p></div></div>
+          <h3>رقم الطلب</h3>
+          <p>رقم يعطيه النظام لكل طلب، ولا يتكرر أبدًا، مثل رقم الشحنة. به نعرف الطلب إذا تواصل معنا العميل لاحقًا.</p>
+          <h3>حالات الطلب</h3>
+          <p>في أي لحظة، يكون كل طلب في حالة واحدة من هذه الحالات الأربع:</p>
+          <div class="tiles c4 sts">
+            <div class="tile"><span class="st rev">بانتظار المراجعة</span><span class="ts">طلب كبير ينتظر موافقة سارة.</span></div>
+            <div class="tile"><span class="st pay">بانتظار الدفع</span><span class="ts">الطلب مقبول، والمبلغ لم يصل بعد.</span></div>
+            <div class="tile"><span class="st ok">مؤكد</span><span class="ts">وصل المبلغ، وسُجّل الطلب.</span></div>
+            <div class="tile"><span class="st can">ملغى</span><span class="ts">لن يُنفَّذ الطلب.</span></div>
+          </div>
+          <div class="callout"><span class="tag-c out"><i data-ic="alert"></i>تنبيه</span><div class="card out"><p>استخدم هذه الأسماء الأربعة نفسها في كل مكان: في الرسم، وفي الجدول، وفي رسائل العملاء. إذا أعطيت الحالة الواحدة اسمين، سيظن من يقرأ أنهما حالتان مختلفتان.</p></div></div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- 05 -->
+        <div class="topic" id="t5" data-topic="5">
+          <div class="topic-head"><span class="badge"><b>05</b>من 05</span><span class="kicker">استعدّ للأخطاء <span class="latin">Exceptions</span></span></div>
+          <h2>ماذا لو حدث شيء <span class="hl">غير متوقع؟</span></h2>
+          <p>رسمنا الطريق المعتاد للطلب. لكن في الواقع تحدث مواقف تخرج عن هذا الطريق. إذا لم نفكر فيها الآن، فقد يتوقف العمل لاحقًا بسببها.</p>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>الاستثناء</b><span class="latin">Exception</span></div><div class="desc">موقف يخرج عن الطريق المعتاد في الرسم، ويحتاج إلى تصرف خاص.</div></div></div>
+          </div>
+          <h3>أربعة مواقف <span class="hl">في مشروع سارة</span></h3>
+          <div class="exc">
+            <div class="ex-c"><div class="ex-h"><span class="ic"><i data-ic="copy"></i></span><b>الطلب وصل مرتين</b></div><p><strong>ماذا حدث؟</strong> ضغط العميل «إرسال» مرتين لأن الصفحة كانت بطيئة.</p><p><strong>ماذا نفعل؟</strong> إذا وصل طلبان من الجوال نفسه وبالتفاصيل نفسها خلال 10 دقائق، نسجل طلبًا واحدًا فقط.</p><div class="ex-s"><strong>حالة الطلب:</strong> لا تتغير</div></div>
+            <div class="ex-c"><div class="ex-h"><span class="ic"><i data-ic="clock"></i></span><b>العميل يريد تغيير الموعد</b></div><p><strong>ماذا حدث؟</strong> تذكّر العميل أن عنده موعدًا آخر يوم الخميس.</p><p><strong>ماذا نفعل؟</strong> يرسل رقم طلبه، ويختار موعدًا آخر من المواعيد المتاحة. يبقى رقم الطلب نفسه.</p><div class="ex-s"><strong>حالة الطلب:</strong> لا تتغير</div></div>
+            <div class="ex-c"><div class="ex-h"><span class="ic"><i data-ic="doc"></i></span><b>العميل يريد الإلغاء بعد أن دفع</b></div><p><strong>ماذا حدث؟</strong> تغيّرت خطط العميل بعد أن حوّل المبلغ.</p><p><strong>ماذا نفعل؟</strong> نتبع قاعدة مكتوبة يراها العميل قبل أن يطلب، مثل: من يلغي قبل الموعد بيومين يسترد المبلغ كاملًا. وسارة هي من تعيد المبلغ.</p><div class="ex-s"><strong>حالة الطلب:</strong> <span class="st can">ملغى</span></div></div>
+            <div class="ex-c"><div class="ex-h"><span class="ic"><i data-ic="msg"></i></span><b>رسالة التأكيد لم تصل</b></div><p><strong>ماذا حدث؟</strong> اتصل العميل يقول إن رسالة التأكيد لم تصله، والسبب أنه كتب رقم جواله خطأً.</p><p><strong>ماذا نفعل؟</strong> تبحث سارة عن الطلب باسم العميل، وتصحّح الرقم، ويرسل النظام رسالة التأكيد مرة ثانية.</p><div class="ex-s"><strong>حالة الطلب:</strong> <span class="st ok">مؤكد</span></div></div>
+          </div>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>اسأل في كل استثناء ثلاثة أسئلة: <strong>ماذا نفعل؟</strong> و<strong>من يقوم بذلك؟</strong> و<strong>ما حالة الطلب بعدها؟</strong></p></div></div>
+
+          <h3>جرّب تصميمك <span class="hl">على الورق</span></h3>
+          <p>قبل أن تبني أي شيء، اختبر رسمك بمواقف من الواقع. اقرأ الموقف، ثم تتبّع المخطط بإصبعك من البداية: هل وصلت إلى النتيجة الصحيحة؟</p>
+          <div class="dtab" style="--cols:44px 1.35fr 1.65fr">
+            <div class="dr dh"><span>#</span><span>الموقف</span><span>النتيجة الصحيحة</span></div>
+            <div class="dr"><span class="no" data-n="الموقف">1</span><span data-l="الموقف" class="k">طلب 3 علب، ووصل المبلغ في اليوم نفسه</span><span data-l="النتيجة الصحيحة"><span class="st ok">مؤكد</span>، ويستلم العميل رسالة تأكيد</span></div>
+            <div class="dr"><span class="no" data-n="الموقف">2</span><span data-l="الموقف" class="k">طلب 4 علب، ولم يصل المبلغ خلال يوم</span><span data-l="النتيجة الصحيحة"><span class="st can">ملغى</span>، ويستلم العميل رسالة بذلك</span></div>
+            <div class="dr"><span class="no" data-n="الموقف">3</span><span data-l="الموقف" class="k">طلب 15 علبة</span><span data-l="النتيجة الصحيحة"><span class="st rev">بانتظار المراجعة</span>، وتستلم سارة تنبيهًا</span></div>
+            <div class="dr"><span class="no" data-n="الموقف">4</span><span data-l="الموقف" class="k">الطلب نفسه وصل مرتين خلال دقيقة</span><span data-l="النتيجة الصحيحة">يُسجَّل طلب واحد فقط</span></div>
+            <div class="dr"><span class="no" data-n="الموقف">5</span><span data-l="الموقف" class="k">العميل يريد تغيير الموعد</span><span data-l="النتيجة الصحيحة">يختار موعدًا متاحًا، ويبقى رقم الطلب نفسه</span></div>
+          </div>
+          <div class="callout"><span class="tag-c out"><i data-ic="alert"></i>تنبيه</span><div class="card out"><p>إذا وصلت إلى نتيجة مختلفة، فالخطأ في الرسم. صحّحه الآن، فتصحيح الورق أسهل بكثير من تصحيح برنامج.</p></div></div>
+          <h3>اكتب ما يجب أن <span class="hl">يفعله النظام</span></h3>
+          <div class="callout"><span class="tag-c"><i data-ic="book"></i>مفهوم</span>
+            <div class="defs"><div class="def"><div class="term"><b>متطلبات النظام</b><span class="latin">Requirements</span></div><div class="desc">قائمة قصيرة بما يجب أن يفعله النظام، مكتوبة بجمل واضحة يمكن اختبارها.</div></div></div>
+          </div>
+          <ol class="nlist">
+            <li><span class="num">01</span><span>يستقبل الطلب من النموذج، ولا يقبل نموذجًا فيه خانة فارغة.</span></li>
+            <li><span class="num">02</span><span>يعطي كل طلب رقمًا لا يتكرر.</span></li>
+            <li><span class="num">03</span><span>يرسل كل طلب فيه أكثر من 10 علب إلى سارة قبل طلب الدفع.</span></li>
+            <li><span class="num">04</span><span>لا يؤكد أي طلب قبل أن تتأكد سارة من وصول المبلغ.</span></li>
+            <li><span class="num">05</span><span>يلغي الطلب إذا لم يصل المبلغ خلال يوم، ويبلغ العميل.</span></li>
+          </ol>
+          <div class="callout"><span class="tag-c dark"><i data-ic="bulb"></i>نصيحة</span><div class="card dark"><p>اكتب كل متطلب بحيث تستطيع أن تختبره، ثم تجيب: هل تحقق؟ «نعم» أو «لا». جملة «النظام سهل» لا يمكن اختبارها، أما «يرسل رسالة التأكيد خلال دقيقة» فيمكن اختبارها.</p></div></div>
+        </div>
+
+        <!-- end of chapter -->
+        <div class="shape end" id="end" data-pocket="tr">
+          <div class="end-grid">
+            <div class="pocket end-pocket">
+              <span class="chip">نهاية الفصل الثاني</span>
+              <h2>حصيلة الفصل <span class="hl">في صفحة</span></h2>
+              <p class="lead">من رسائل متفرقة على واتساب إلى خطة واضحة على الورق. هذه أهم الأدوات التي استخدمتها في هذا الفصل.</p>
+            </div>
+            <div class="end-side on-dark"><span class="k">خمس خطوات رسمت بها خطتك</span><span class="t">من الفكرة إلى المخطط</span></div>
+          </div>
+          <div class="recap on-dark">
+            <div class="defl"><b>مخطط الوضع الحالي <span class="latin">(As-Is)</span>:</b> رسم يوضح خطوات العمل كما تحدث اليوم.<br><b>مخطط الوضع الجديد <span class="latin">(To-Be)</span>:</b> رسم يوضح كيف ستعمل الخطوات بعد التحسين.</div>
+            <div><div class="rh">خطوات التصميم</div><div class="pills"><span><b class="o">01</b> ارسم الوضع الحالي</span><span><b class="o">02</b> ابحث عن سبب المشكلة</span><span><b class="o">03</b> صمّم الطريقة الجديدة</span><span><b class="o">04</b> حدّد من يفعل ماذا</span><span><b class="o">05</b> استعدّ للأخطاء</span></div></div>
+            <div><div class="rh">رتّب قبل أن تؤتمت</div><div class="pills"><span class="s">احذف</span><i data-ic="arrow"></i><span>بسّط</span><i data-ic="arrow"></i><span>وحّد</span><i data-ic="arrow"></i><span>أتمت</span></div></div>
+            <div><div class="rh">أدوات استخدمتها</div><div class="pills"><span>سؤال «لماذا؟» المتكرر</span><span>جدول القرار</span><span>مخطط المسارات</span><span>حالات الطلب</span><span>مواقف التجربة</span><span>متطلبات النظام</span></div></div>
+          </div>
+        </div>
+
+        <!-- practice: design a workflow for a task from your own life, on paper -->
+        <div class="topic practice" id="practice">
+          <div class="topic-head"><span class="chip">التطبيق العملي</span><span class="kicker">على الورق</span></div>
+          <h2>صمّم سير عمل <span class="hl">لمهمة من حياتك</span></h2>
+          <div class="practice-lock">
+            <span class="gi"><i data-ic="lock"></i></span>
+            <b>ينفتح لك لما تخلص المواضيع الخمسة</b>
+            <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ» ويطلع لك حرفه. هذي المواضيع وين وصلت فيها:</p>
+            <ul class="gate-left" id="gateLeft"></ul>
+            <form class="gate-code" id="gateCode" novalidate>
+              <label for="gateWord">قرأت من الـPDF؟ اكتب كلمة المفاتيح الخمسة (حرف في أسفل آخر صفحة من كل موضوع):</label>
+              <div class="gc-row"><input id="gateWord" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="الحروف الخمسة بالترتيب"><button class="btn signal" type="submit">افتح</button></div>
+              <p class="gc-msg" id="gateMsg" role="status"></p>
+            </form>
+          </div>
+          <div class="practice-body">
+            <p>تطبّق فيه خطوات هذا الجزء على مهمة تختارها أنت. <strong>اختر مهمة تتكرر في حياتك</strong>، مثل: تسجيل الأعضاء في نادي المدرسة، أو جمع مبلغ رحلة الفصل، أو استقبال طلبات تصميم الشعارات من أصدقائك. ثم اطبع ورقة العمل أو انقلها إلى دفترك، وامشِ معها بهذا الترتيب:</p>
+            <ol class="psteps">
+              <li><span class="num">01</span><div><b>المهمة، والبداية والنهاية</b><p>اكتب المهمة، وحدّد اللحظة التي تبدأ فيها واللحظة التي تنتهي فيها. <a class="inl" href="#t1">كما فعلنا مع سارة</a>.</p></div></li>
+              <li><span class="num">02</span><div><b>القطع الخمس <span class="pc">المحفّز · المدخلات · الشروط · الإجراء · المخرج</span></b><p>املأ كل قطعة. إذا لم تستطع أن تملأ إحداها، فراقب المهمة أو اسأل صاحبها.</p></div></li>
+              <li><span class="num">03</span><div><b>ارسم الوضع الحالي <span class="latin">(As-Is)</span></b><p>ارسم الخطوات كما تحدث اليوم، بأشكال المخطط الانسيابي.</p></div></li>
+              <li><span class="num">04</span><div><b>اسأل «لماذا؟» حتى تصل إلى السبب</b><p>لا تتوقف عند أول جواب.</p></div></li>
+              <li><span class="num">05</span><div><b>ارسم الوضع الجديد <span class="latin">(To-Be)</span></b><p>رتّب قبل أن تؤتمت: احذف، ثم بسّط، ثم وحّد، ثم أتمت.</p></div></li>
+              <li><span class="num">06</span><div><b>جدول القرار</b><p>لكل حالة سطر: الشرط، وماذا نفعل؟، والنتيجة.</p></div></li>
+              <li><span class="num">07</span><div><b>مواقف التجربة</b><p>اكتب مواقف من الواقع ونتيجتها الصحيحة، ثم تتبّع رسمك بإصبعك.</p></div></li>
+            </ol>
+            <div class="callout"><span class="tag-c"><i data-ic="pen"></i>اختبر رسمك أنت</span><div class="card out-ink"><p>ارجع إلى ورقة العمل واسأل: هل لكل مسار في الرسم نهاية؟ وهل لكل خطوة طرف واحد مسؤول عنها؟</p></div></div>
+            <div class="keyline">احتفظ بورقة العمل التي صممتها، <strong>فستحتاج إليها في الجزء الثالث.</strong></div>
+            <a class="btn line" href="automation-from-zero-part-2-worksheet.pdf" download>حمّل ورقة العمل PDF<i data-ic="down"></i></a>
+          </div>
+        </div>
+        <div class="divider"></div>
+
+        <!-- check yourself: questions with the model answer behind a tap (nothing to type, nothing kept) -->
+        <div class="topic" id="quiz">
+          <div class="topic-head"><span class="chip">اختبر فهمك</span></div>
+          <h2>هل فهمت <span class="hl">الفكرة؟</span></h2>
+          <p>فكّر في إجابتك بكلماتك، ثم افتح الإجابة النموذجية وقارن. لا يلزم أن تطابق إجابتك إجابتنا حرفيًا، المهم أن تكون الفكرة صحيحة.</p>
+          <div class="selfq">
+            <details><summary><span class="num">01</span><span><b>البداية والنهاية</b>في مشروع سارة، متى تبدأ العملية؟ ومتى تنتهي؟</span></summary><p>تبدأ عند وصول طلب العميل، وتنتهي عندما يصبح الطلب مؤكدًا أو ملغى.</p></details>
+            <details><summary><span class="num">02</span><span><b>الأشكال</b>ما الشكل الذي نرسم به القرار؟ وما الشكل الذي نرسم به البداية والنهاية؟</span></summary><p>القرار: المعيّن. البداية والنهاية: الشكل البيضاوي.</p></details>
+            <details><summary><span class="num">03</span><span><b>السبب أولًا</b>لاحظت سارة أنها تسأل العملاء عن الموعد كثيرًا. هل تبدأ بأتمتة الرد على العملاء، أم بالبحث عن السبب؟ ولماذا؟</span></summary><p>تبحث عن السبب أولًا. لو أتمتت الرد فقط، ستبقى الطلبات تصلها ناقصة، وكل ما سيتغير أنها سترد أسرع.</p></details>
+            <details><summary><span class="num">04</span><span><b>حساب</b>مخبز صغير يستقبل 50 طلبًا في الأسبوع، ومراجعة كل طلب تأخذ 4 دقائق، و10 طلبات منها تحتاج 3 دقائق إضافية. كم دقيقة يقضي المخبز في الطلبات كل أسبوع؟</span></summary><p><bdi dir="ltr">50 × 4 = 200</bdi> دقيقة، و<bdi dir="ltr">10 × 3 = 30</bdi> دقيقة. المجموع: 230 دقيقة.</p></details>
+            <details><summary><span class="num">05</span><span><b>الترتيب</b>رتّب هذه الخطوات: أتمت، احذف، وحّد، بسّط.</span></summary><p>احذف، ثم بسّط، ثم وحّد، ثم أتمت.</p></details>
+            <details><summary><span class="num">06</span><span><b>جدول القرار</b>طلب فيه 6 علب، ولم يصل المبلغ بعد. ما حالة الطلب؟</span></summary><p><span class="st pay">بانتظار الدفع</span> (السطر 2 في <a class="inl" href="#dtable">جدول القرار</a>).</p></details>
+            <details><summary><span class="num">07</span><span><b>مخطط المسارات</b>لماذا ننتبه للأسهم التي تنتقل من مسار إلى مسار؟</span></summary><p>لأن العمل ينتقل عندها من طرف إلى آخر، وعند هذا الانتقال يحدث أغلب التأخير.</p></details>
+            <details><summary><span class="num">08</span><span><b>الاستثناءات</b>ضغط عميل زر «إرسال» مرتين. كيف نمنع تسجيل طلبين؟</span></summary><p>إذا وصل طلبان من الجوال نفسه وبالتفاصيل نفسها خلال 10 دقائق، نسجل طلبًا واحدًا فقط.</p></details>
+          </div>
+        </div>
+
+        <!-- end of the part -->
+        <div class="shape next" data-pocket="tl">
+          <div class="next-grid">
+            <div class="next-main on-dark">
+              <span class="k">نهاية الجزء الثاني</span>
+              <div class="t">أتمتة الأعمال من الصفر</div>
+              <p class="nx">في الجزء الثالث نأخذ المخطط الذي رسمته، ونحوّله إلى أتمتة تعمل.</p>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
+                <a class="btn signal" href="../index.html" style="font-size:16px;padding:12px 20px 14px">صفحة المذكرة<i data-ic="arrow"></i></a>
+                <a class="btn line-d" href="automation-from-zero-part-2.pdf" download style="font-size:16px;padding:12px 20px 14px">حمّل PDF<i data-ic="down"></i></a>
+              </div>
+              <a class="next-notify" href="../../../subscribe/index.html?i=parts"><span>الجزء الثالث قريبًا</span><b>نبّهني أول ما ينزل</b></a>
+            </div>
+            <div class="pocket next-pocket">
+              <span class="badge"><b>02</b>الجزء</span>
+              <span class="soon">أحسنت!</span>
+            </div>
+          </div>
+          <div class="next-dom"><svg data-dom="3" viewBox="0 0 600 170" aria-hidden="true"></svg></div>
+        </div>
+        <p class="closing-line" style="margin-top:56px">هنا لا تكتفِ بما تعلمته… <span class="hl">بل اصنع طريقك وابتكر.</span></p>
+      </article>
+    </div>
+  </section>
+
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../../../assets/organic.js?v=ed30a86558"></script>
+<script src="../../../assets/catalog.js?v=b31f884bd9"></script>
+<script src="../../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../../assets/highlights.js?v=6da637884c"></script>
+<script src="../../../assets/site.js?v=53e5f76921"></script>
+<script src="../../../assets/reader.js?v=1fe3533a17"></script>
+<script>
+(function () {
+  Site.footer(document.getElementById('ftr'));
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // ---------- the two flowcharts, in the shapes of part 1 (same look as the PDF: dark start/end and input, orange decision, white steps) ----------
+  // a node: [kind, cx, cy, w, h, 'line|line']; kinds: pill (start/end), ok (the good end), para (input), rect (step), dia (decision)
+  const shape = (k, cx, cy, w, h) => { const x = cx - w / 2, y = cy - h / 2;
+    if (k === 'pill' || k === 'ok') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`;
+    if (k === 'rect') return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
+    if (k === 'para') return `<path d="M${x + 24},${y} H${x + w} L${x + w - 24},${y + h} H${x} Z"/>`;
+    return `<path d="M${cx},${y} L${x + w},${cy} L${cx},${y + h} L${x},${cy} Z"/>`; };
+  const STY = { pill: ['#141413', 'none', '#F2EFE8'], ok: ['#FF5A1F', 'none', '#141413'], para: ['#141413', 'none', '#F2EFE8'], rect: ['#FFFFFF', '#141413', '#141413'], dia: ['#FF5A1F', 'none', '#141413'] };
+  const chart = (svg, nodes, edges, labels) => {
+    let g = `<defs><marker id="${svg.id}ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#141413"/></marker>
+      <marker id="${svg.id}ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FF5A1F"/></marker></defs>`;
+    edges.forEach(([d, o]) => { g += `<path d="${d}" fill="none" stroke="${o ? '#FF5A1F' : '#141413'}" stroke-width="${o ? 2.6 : 2}" stroke-linejoin="round" marker-end="url(#${svg.id}${o ? 'ao' : 'ah'})"/>`; });
+    nodes.forEach(([k, cx, cy, w, h, t]) => { const [f, s, c] = STY[k], lines = t.split('|');
+      g += `<g fill="${f}" stroke="${s}" stroke-width="2" stroke-linejoin="round">${shape(k, cx, cy, w, h)}</g>` +
+        lines.map((l, i) => `<text x="${cx}" y="${cy + 6 + (i - (lines.length - 1) / 2) * 22}" fill="${c}">${l}</text>`).join(''); });
+    labels.forEach(([x, y, t, cls]) => { t.split('|').forEach((l, i) => { g += `<text class="lb ${cls}" x="${x}" y="${y + i * 18}">${l}</text>`; }); });
+    svg.innerHTML = g;
+  };
+  const MX = 290, SX = 78;
+  // as it is today
+  const asis = document.querySelector('#asis svg'); asis.id = 'fa';
+  chart(asis, [
+    ['pill', MX, 38, 236, 60, 'رسالة طلب جديدة|على واتساب'],
+    ['para', MX, 128, 264, 62, 'سارة تسأل عن النوع|والكمية والموعد'],
+    ['dia', MX, 240, 230, 112, 'هل المعلومات|كاملة؟'],
+    ['rect', SX, 240, 128, 62, 'تنتظر|رد العميل'],
+    ['rect', MX, 352, 232, 62, 'تراجع الموعد|في التقويم'],
+    ['rect', MX, 438, 256, 62, 'تبحث عن صورة التحويل|في المحادثة'],
+    ['rect', MX, 524, 232, 62, 'تكتب الطلب|في الدفتر'],
+    ['ok', MX, 606, 240, 54, 'ترسل رسالة التأكيد']
+  ], [['M290,68 V95'], ['M290,159 V182'], ['M290,296 V319'], ['M175,240 H144'], ['M78,209 V128 H166', 1], ['M290,383 V405'], ['M290,469 V491'], ['M290,555 V577']],
+  [[160, 230, 'لا', 'no'], [310, 312, 'نعم', 'yes'], [78, 88, 'قد يتكرر|أكثر من مرة', 'note']]);
+  // the new way
+  const tobe = document.querySelector('#tobe svg'); tobe.id = 'fb';
+  chart(tobe, [
+    ['pill', MX, 36, 230, 58, 'العميل يرسل|نموذج الطلب'],
+    ['para', MX, 120, 250, 54, 'استلام بيانات الطلب'],
+    ['dia', MX, 228, 232, 116, 'هل الكمية 10|علب أو أقل؟'],
+    ['rect', SX, 228, 136, 86, 'سارة تراجع|الطلب وتوافق|عليه'],
+    ['rect', MX, 342, 230, 62, 'إرسال طريقة|الدفع للعميل'],
+    ['dia', MX, 458, 232, 116, 'هل وصل المبلغ|خلال يوم؟'],
+    ['rect', SX, 458, 136, 62, 'إلغاء الطلب|وإبلاغ العميل'],
+    ['pill', SX, 556, 124, 48, 'طلب ملغى'],
+    ['rect', MX, 574, 256, 62, 'تسجيل الطلب وإرسال|رسالة التأكيد'],
+    ['ok', MX, 652, 170, 50, 'طلب مؤكد']
+  ], [['M290,65 V91'], ['M290,147 V168'], ['M290,286 V309'], ['M174,228 H148'], ['M78,271 V342 H173'], ['M290,373 V398'], ['M290,516 V541'], ['M174,458 H148'], ['M78,489 V530'], ['M290,605 V625']],
+  [[161, 218, 'لا', 'no'], [310, 300, 'نعم', 'yes'], [161, 448, 'لا', 'no'], [310, 532, 'نعم', 'yes']]);
+
+  // ---------- swimlane: arrows from each step to the next (lanes are rows on wide screens, columns on phones) ----------
+  const lanes = $('#lanes'), lsvg = lanes.querySelector('.ln-ar');
+  const drawLanes = () => {
+    const L = lanes.getBoundingClientRect(), bx = $$('.ln-step', lanes).map((e) => { const r = e.getBoundingClientRect(); return { l: r.left - L.left, r: r.right - L.left, t: r.top - L.top, b: r.bottom - L.top, cx: (r.left + r.right) / 2 - L.left, cy: (r.top + r.bottom) / 2 - L.top }; });
+    lsvg.setAttribute('width', L.width); lsvg.setAttribute('height', L.height); lsvg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
+    let g = '<defs><marker id="lnah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FF5A1F"/></marker></defs>';
+    bx.slice(0, -1).forEach((a, i) => { const b = bx[i + 1];
+      const y0 = b.cy > a.cy ? a.b : a.t, xe = b.cx < a.cx ? b.r + 2 : b.l - 2;
+      const d = Math.abs(b.cx - a.cx) < 4 ? `M${a.cx},${a.b} V${b.t - 2}` : `M${a.cx},${y0} V${b.cy} H${xe}`;
+      g += `<path d="${d}" fill="none" stroke="#FF5A1F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#lnah)"/>`; });
+    lsvg.innerHTML = g;
+  };
+
+  Reader.start({ part: 2, here: 'memos/automation-from-zero/part-2/index.html', chapter: 'ch2', chapterLabel: 'بداية الفصل الثاني',
+    places: { story: 'مشروع سارة', quiz: 'اختبر فهمك' }, onLayout: drawLanes });
+})();
+</script>
+</body>
+</html>

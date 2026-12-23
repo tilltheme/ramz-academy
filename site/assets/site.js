@@ -36,9 +36,9 @@ window.Site = (function () {
 
   // ---------- header and footer ----------
   const pub = (a) => a.parts.filter((p) => p.read);
-  const latest = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[ps.length - 1]; };
+  const firstPart = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[0]; };   // «ابدأ القراءة» starts at the first part
   const header = (el, active) => {
-    const R = root(), l = latest(), back = !!(window.Resume && Resume.get()), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
+    const R = root(), l = firstPart(), back = !!(window.Resume && Resume.get()), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
     el.className = 'top';
     el.innerHTML = `<a class="brand" href="${R}index.html" id="top"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
       <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
@@ -161,16 +161,16 @@ window.Site = (function () {
       </div></div></div>`;
   };
   const partRow = (a, p) => {
-    const R = root();
+    const R = root(), before = a.parts.slice(0, a.parts.indexOf(p)).reduce((n, q) => n + (q.chapters ? q.chapters.length : 0), 0);   // chapters run on across the parts
     if (!p.read) return `<div class="prow off"><div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
       <div class="pinfo"><b>${p.name}</b></div><div class="pact"><span class="soon-tag">قريبًا</span><a class="btn line" href="${R}subscribe/index.html?i=parts">نبّهني<i data-ic="bell"></i></a></div></div>`;
     return `<div class="prow">
       <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
-      <div class="pinfo"><b>${p.name}</b><span>${p.chapters.map((c, i) => `الفصل ${ORD[i] || i + 1}: ${c}`).join(' · ')}</span>
+      <div class="pinfo"><b>${p.name}</b><span>${p.chapters.map((c, i) => `الفصل ${ORD[before + i] || before + i + 1}: ${c}`).join(' · ')}</span>
         <div class="pmeta"><span>${p.pages} صفحة</span>${p.minutes ? `<span>${minsWord(p.minutes)} قراءة</span>` : ''}${p.practiceMinutes ? `<span>${minsWord(p.practiceMinutes)} تطبيق عملي</span>` : ''}</div></div>
       <div class="pact">
         <a class="btn ink" href="${R + p.read}">اقرأ<i data-ic="arrow"></i></a>
-        <a class="btn line" href="${R + p.book}">كتاب<i data-ic="book"></i></a>
+        ${p.book ? `<a class="btn line" href="${R + p.book}">كتاب<i data-ic="book"></i></a>` : ''}
         <a class="btn line" href="${R + p.pdf}" download>PDF<i data-ic="down"></i></a>
       </div></div>`;
   };

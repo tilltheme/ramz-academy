@@ -109,8 +109,9 @@ server.listen(0, async () => {
   await open('/memos/'); ok(await p.isVisible('#signup .su-form') && await ticked() === 'parts,memos' && /المذكرات/.test(await text('#signup h2')), 'memos page: its own form, parts + new memos ticked');
   await open('/courses/'); ok(await ticked() === 'courses' && /قريبًا/.test(await text('.page-head')) && await p.locator('.nav a.cur[href$="courses/index.html"]').count() === 1, 'courses page: «قريبًا», only «الدورات التدريبية» ticked, «الدورات» in the menu');
   await open('/courses/?i=parts'); ok(await ticked() === 'parts', 'a ?i= link still picks the ticks');
-  await open('/memos/automation-from-zero/'); ok(await p.locator('.prow.off a[href$="subscribe/index.html?i=parts"]').count() === 2, 'memo page: «نبّهني» on both coming parts');
-  await open('/memos/automation-from-zero/part-1/'); ok(await p.locator('.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, 'end of part 1: «نبّهني أول ما ينزل»');
+  await open('/memos/automation-from-zero/'); ok(await p.locator('.prow.off a[href$="subscribe/index.html?i=parts"]').count() === 1, 'memo page: «نبّهني» on the coming part (part 3)');
+  await open('/memos/automation-from-zero/part-1/'); ok(await p.locator('.next-notify[href$="part-2/index.html"]').count() === 1, 'end of part 1: «اقرأ الجزء الثاني»');
+  await open('/memos/automation-from-zero/part-2/'); ok(await p.locator('.next-notify[href$="subscribe/index.html?i=parts"]').count() === 1, 'end of part 2: «نبّهني أول ما ينزل» (part 3)');
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); api.kill();
   fs.rmSync(TMPD, { recursive: true, force: true });

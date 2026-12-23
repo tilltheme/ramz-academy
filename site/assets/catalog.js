@@ -47,7 +47,21 @@ window.CATALOG = {
           book: 'memos/automation-from-zero/part-1/book.html',
           pdf: 'memos/automation-from-zero/part-1/automation-from-zero-part-1.pdf'
         },
-        { n: 2, name: 'الجزء الثاني' },
+        {
+          n: 2, name: 'الجزء الثاني',
+          chapters: ['من الفكرة إلى المخطط'],
+          pages: 24,
+          // estimated like part 1: ~1,860 words of reading plus «اختبر فهمك», with more charts and tables; the practice is a whole design on paper
+          minutes: 20, practiceMinutes: 30,
+          skills: ['رسم الوضع الحالي لأي عملية', 'الوصول إلى سبب المشكلة بسؤال «لماذا؟» المتكرر', 'حساب الوقت قبل التحسين وبعده',
+            'تصميم الطريقة الجديدة وجدول القرار', 'تحديد المسؤول عن كل خطوة بمخطط المسارات', 'الاستعداد للاستثناءات وكتابة متطلبات النظام',
+            'تصميم سير عمل لمهمة من حياتك على الورق'],
+          topics: ['ارسم الوضع الحالي', 'ابحث عن سبب المشكلة', 'صمّم الطريقة الجديدة', 'حدّد من يفعل ماذا', 'استعدّ للأخطاء'],
+          keys: ['ت', 'ص', 'م', 'ي', 'م'],   // «تصميم», printed in the PDF at the foot of pages 8, 10, 13, 15 and 17
+          store: { done: 'done:automation-from-zero:2', open: 'practiceOpen:automation-from-zero:2' },
+          read: 'memos/automation-from-zero/part-2/index.html',
+          pdf: 'memos/automation-from-zero/part-2/automation-from-zero-part-2.pdf'
+        },
         { n: 3, name: 'الجزء الثالث' }
       ],
       // short lines, word for word from the memo: [the line, the part to colour, where in the memo]

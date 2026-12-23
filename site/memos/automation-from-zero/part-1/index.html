@@ -20,7 +20,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="author" content="فريق أكاديمية رمـز">
-<link rel="stylesheet" href="../../../assets/site.css?v=843161b2c7">
+<link rel="stylesheet" href="../../../assets/site.css?v=6e6dfbd7b3">
 </head>
 <body data-root="../../../">
 <div class="wrap">
@@ -417,7 +417,7 @@
                 <a class="btn line-d" href="book.html" style="font-size:16px;padding:12px 20px 14px">تصفّح ككتاب<i data-ic="book"></i></a>
                 <a class="btn line-d" href="automation-from-zero-part-1.pdf" download style="font-size:16px;padding:12px 20px 14px">حمّل PDF<i data-ic="down"></i></a>
               </div>
-              <a class="next-notify" href="../../../subscribe/index.html?i=parts"><span>الجزء الثاني قريبًا</span><b>نبّهني أول ما ينزل</b></a>
+              <a class="next-notify" href="../part-2/index.html"><span>الجزء الثاني جاهز</span><b>اقرأ الجزء الثاني</b></a>
             </div>
             <div class="pocket next-pocket">
               <span class="badge"><b>01</b>الجزء</span>
@@ -436,10 +436,10 @@
 </div>
 
 <script src="../../../assets/organic.js?v=ed30a86558"></script>
-<script src="../../../assets/catalog.js?v=8f0653251b"></script>
+<script src="../../../assets/catalog.js?v=b31f884bd9"></script>
 <script src="../../../assets/resume.js?v=8cfd962967"></script>
 <script src="../../../assets/highlights.js?v=6da637884c"></script>
-<script src="../../../assets/site.js?v=1265c8e73d"></script>
+<script src="../../../assets/site.js?v=53e5f76921"></script>
 <script>Site.footer(document.getElementById('ftr'));</script>
 <script>
 (function () {
@@ -538,7 +538,8 @@
   // ---------- the memo's parts (from assets/catalog.js) ----------
   const MEMO = (window.CATALOG.memos || []).find((m) => m.slug === 'automation-from-zero'), PART = MEMO.parts[0];
   if (PART.minutes) $('.hero-pocket .hero-meta').insertAdjacentHTML('beforeend', `<span>${Site.minsWord(PART.minutes)} قراءة + ${Site.minsWord(PART.practiceMinutes)} تطبيق</span>`);
-  $('#chapters').innerHTML = MEMO.parts.map((p) => `<li class="ch${p === PART ? ' open' : ''}"><span class="num">${String(p.n).padStart(2, '0')}</span><span class="n">${p.name}${p.chapters ? ': ' + p.chapters.join(' · ') : ''}</span><span class="st">${p === PART ? 'في هذا الجزء' : p.read ? '' : 'قريبًا'}</span></li>`).join('');
+  $('#chapters').innerHTML = MEMO.parts.map((p) => { const inner = `<span class="num">${String(p.n).padStart(2, '0')}</span><span class="n">${p.name}${p.chapters ? ': ' + p.chapters.join(' · ') : ''}</span><span class="st">${p === PART ? 'في هذا الجزء' : p.read ? '' : 'قريبًا'}</span>`;
+    return p !== PART && p.read ? `<li class="ch"><a href="../../../${p.read}">${inner}</a></li>` : `<li class="ch${p === PART ? ' open' : ''}">${inner}</li>`; }).join('');
   $$('.ch.open').forEach((c) => c.addEventListener('click', () => location.hash = '#ch1'));
 
   // ---------- chapter topics, progress ----------

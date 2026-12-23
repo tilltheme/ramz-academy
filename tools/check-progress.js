@@ -1,6 +1,7 @@
 // أكاديمية رمـز — «تقدّمي» end to end: empty, after reading (topics, letters, place, a highlight with a note),
 // the link to another device (merged with what is there, twice is harmless, a broken or crafted link does nothing),
 // the practice opening on the other device too, and «امسح تقدّمي». Everything stays in the browser.
+// Part 2 has its own topics, letters («تصميم») and storage names, and travels in the same link.
 // Usage: npm run check-progress   (or: NODE_PATH=/opt/node22/lib/node_modules node tools/check-progress.js)
 const path = require('path'), http = require('http'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -33,9 +34,9 @@ server.listen(0, async () => {
   const a = await device({ viewport: { width: 1280, height: 900 } });
   await a.open(PG);
   ok(/ما بدأت/.test(await a.text('#pgNow')) && (await a.locator('#pgNow a[href*="part-1/index.html"]').count()) === 1, 'empty: «ما بدأت» and a button to the first part');
-  ok(/0 من 5/.test(await a.text('#pgStats')) && /مقفل/.test(await a.text('#pgStats')), 'empty: 0 of 5 topics, practice locked');
+  ok(/0 من 10/.test(await a.text('#pgStats')) && /0 من 2/.test(await a.text('#pgStats')), 'empty: 0 of 10 topics (two parts), neither practice open');
   ok(await a.isDisabled('#pgMoveBtns [data-a="copy"]') && await a.isDisabled('#pgClear'), 'empty: nothing to carry or wipe');
-  ok(await a.locator('.pg-empty').isVisible() && (await a.locator('.prow.off').count()) === 2, 'empty: no highlights yet; parts 2 and 3 «قريبًا»');
+  ok(await a.locator('.pg-empty').isVisible() && (await a.locator('.prow.off').count()) === 1 && (await a.locator('.pg-part').count()) === 2, 'empty: no highlights yet; parts 1 and 2 as cards, part 3 «قريبًا»');
   await a.open('/');
   ok(/ابدأ القراءة/.test(await a.text('.top .nav .btn')) && (await a.locator('.rz-banner').count()) === 0, 'home, new reader: «ابدأ القراءة», no banner');
 
@@ -46,7 +47,7 @@ server.listen(0, async () => {
   await a.evaluate(() => { const t = document.querySelector('#t1 p').textContent.trim(); Highlights.addTo('automation-from-zero:1', [[t.slice(0, 40), '', t.slice(40, 60), 'o', 'ملاحظتي على السطر']]); });
   await a.open(PG);
   ok(/مكونات سير العمل/.test(await a.text('#pgNow')) && (await a.locator('#pgNow a[href*="?at=t3"]').count()) === 1, 'place: «مكونات سير العمل», «كمّل القراءة» opens there');
-  ok(/3 من 5/.test(await a.text('#pgStats')) && /باقي موضوعين/.test(await a.text('#pgStats')), 'numbers: 3 of 5, two topics left for the practice');
+  ok(/3 من 10/.test(await a.text('#pgStats')) && /0 من 2/.test(await a.text('#pgStats')), 'numbers: 3 of 10, no practice open yet');
   ok((await a.locator('.pg-topics li.on').count()) === 3 && (await a.$$eval('.pg-topics .key', (k) => k.map((e) => e.textContent).join(''))) === 'انط', 'topics: three ticked, letters ا ن ط');
   ok((await a.$$eval('.pg-word span.on', (k) => k.map((e) => e.textContent).join(''))) === 'انط' && /مقفل/.test(await a.text('.pg-gate')), 'the word so far, practice still locked');
   ok(/60%/.test(await a.text('.pg-pct')) && (await a.getAttribute('.pg-bar', 'aria-valuenow')) === '3', 'bar: 60%, read out as 3');
@@ -65,7 +66,7 @@ server.listen(0, async () => {
   await m.goto(link1); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(250);
   ok(/وصلك من جهازك الثاني/.test(await m.text('#pgNotice')) && /3 مواضيع/.test(await m.text('#pgNotice')) && /تظليلة/.test(await m.text('#pgNotice')), 'phone: «وصلك…» names the place, 3 topics, a highlight');
   ok(!/#move=/.test(m.url()), 'phone: the link is wiped from the address bar');
-  ok(/4 من 5/.test(await m.text('#pgStats')) && /مكونات سير العمل/.test(await m.text('#pgNow')), 'phone: merged with what was there: 4 of 5, and the place');
+  ok(/4 من 10/.test(await m.text('#pgStats')) && /مكونات سير العمل/.test(await m.text('#pgNow')), 'phone: merged with what was there: 4 of 10, and the place');
   ok((await m.locator('.pg-q').count()) === 1, 'phone: the highlight came with its note');
   await m.goto(link1); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(250);
   ok(/موجود هنا من قبل/.test(await m.text('#pgNotice')) && (await m.locator('.pg-q').count()) === 1, 'phone: the same link twice adds nothing');
@@ -79,9 +80,26 @@ server.listen(0, async () => {
   const link2 = await a.moveLink();
   const c = await device({ viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
   await c.goto(B + '/'); await c.goto(link2); await c.waitForFunction(() => document.body.dataset.ready === '1'); await c.waitForTimeout(250);
-  ok(/فتح التطبيق العملي/.test(await c.text('#pgNotice')) && /مفتوح/.test(await c.text('#pgStats')), 'third device: the practice arrives open');
+  ok(/فتح التطبيق العملي/.test(await c.text('#pgNotice')) && /1 من 2/.test(await c.text('#pgStats')), 'third device: the practice arrives open');
   await c.open(READ);
   ok(!(await c.evaluate(() => document.querySelector('#practice').classList.contains('locked'))), 'third device: the reading page opens the practice');
+
+  // ---- part 2: its own topics, letters and lock, apart from part 1 ----
+  const READ2 = '/memos/automation-from-zero/part-2/';
+  await a.open(READ2); await a.finish(['t1', 't2']);
+  ok((await a.$$eval('.tkey.on .kc', (k) => k.map((e) => e.textContent).join(''))) === 'تص' && /2 من 5/.test(await a.text('.p-count')), 'part 2 page: two topics give «تص»');
+  await a.open(PG);
+  ok(/7 من 10/.test(await a.text('#pgStats')) && (await a.locator('.pg-part').nth(1).locator('.pg-topics li.on').count()) === 2 && (await a.locator('.pg-part').nth(1).locator('.pg-word span.on').allTextContents()).join('') === 'تص', 'progress: part 2 card with its two topics and «تص»; 7 of 10 in all');
+  ok((await a.locator('.pg-part').nth(1).locator('.pg-gate a').getAttribute('href')).endsWith('part-2/index.html#practice'), 'progress: part 2 lock leads to its own #practice');
+  const link3 = await a.moveLink();
+  await c.goto(link3); await c.waitForFunction(() => document.body.dataset.ready === '1'); await c.waitForTimeout(250);
+  ok(/7 من 10/.test(await c.text('#pgStats')), 'third device: part 2 topics travel in the same link');
+  await c.open(READ2); await c.fill('#gateWord', 'تصميم'); await c.click('#gateCode button'); await c.waitForTimeout(300);
+  ok(!(await c.evaluate(() => document.querySelector('#practice').classList.contains('locked'))), 'part 2 page: the word «تصميم» from the PDF opens its practice');
+  await c.open(READ);
+  ok(!(await c.evaluate(() => document.querySelector('#practice').classList.contains('locked'))) && (await c.evaluate(() => localStorage.getItem('ramz-academy:practiceOpen:automation-from-zero:2'))) === 'true', 'part 2 opened under its own name; part 1 stays as it was');
+  await c.open(PG);
+  ok(/2 من 2/.test(await c.text('#pgStats')), 'progress: both practices open on the third device');
 
   // ---- links that must do nothing ----
   await c.open(PG); const before = await c.keys();
@@ -96,7 +114,7 @@ server.listen(0, async () => {
   // ---- start over ----
   await m.open(PG); await m.click('#pgClear'); await m.waitForTimeout(250);
   const left = await m.keys();
-  ok(/مسحنا/.test(await m.text('#pgNotice')) && /0 من 5/.test(await m.text('#pgStats')) && /ما بدأت/.test(await m.text('#pgNow')), '«امسح تقدّمي»: back to empty');
+  ok(/مسحنا/.test(await m.text('#pgNotice')) && /0 من 10/.test(await m.text('#pgStats')) && /ما بدأت/.test(await m.text('#pgNow')), '«امسح تقدّمي»: back to empty');
   ok(!left.some((k) => /:(resume|done|practiceOpen)$|:hl:/.test(k)), `«امسح تقدّمي»: nothing of the reading left (${left.join(', ') || 'no keys'})`);
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

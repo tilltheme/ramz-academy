@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="author" content="فريق أكاديمية رمـز">
 <meta name="description" content="أتمتة الأعمال من الصفر: من المهام المتكررة إلى سير عمل ذكي خطوة بخطوة. دليل عملي من أكاديمية رمـز.">
-<link rel="stylesheet" href="../../assets/site.css?v=843161b2c7">
+<link rel="stylesheet" href="../../assets/site.css?v=6e6dfbd7b3">
 </head>
 <body data-root="../../" data-article="automation-from-zero">
 <div class="wrap">
@@ -61,9 +61,9 @@
 </div>
 
 <script src="../../assets/organic.js?v=ed30a86558"></script>
-<script src="../../assets/catalog.js?v=8f0653251b"></script>
+<script src="../../assets/catalog.js?v=b31f884bd9"></script>
 <script src="../../assets/resume.js?v=8cfd962967"></script>
-<script src="../../assets/site.js?v=1265c8e73d"></script>
+<script src="../../assets/site.js?v=53e5f76921"></script>
 <script>
   const slug = document.body.dataset.article, a = Site.C().memos.find((x) => x.slug === slug), R = Site.root(), first = Site.pub(a)[0];
   Site.header(document.getElementById('hdr'), 'memos');
@@ -83,11 +83,22 @@
   document.getElementById('steps').innerHTML = a.steps.map(([t, s], i) => `<div class="step"><span class="ic"><i data-ic="${['search', 'nodes', 'play'][i] || 'arrow'}"></i></span><div class="t"><span class="num">${Site.pad(i + 1)}</span>${t}</div><div class="s">${s}</div></div>`).join('');
   document.getElementById('about').innerHTML = a.about.map((p) => `<p>${p}</p>`).join('');
   document.getElementById('partList').innerHTML = a.parts.map((p) => Site.partRow(a, p)).join('');
-  if (first && first.skills) {
-    document.getElementById('learnPart').textContent = `في ${first.name}؟`;
-    document.getElementById('learnMeta').innerHTML = [['المستوى', a.level.replace('مستوى ', '')], ['المدة التقديرية', `${Site.minsWord(first.minutes)} قراءة + ${Site.minsWord(first.practiceMinutes)} تطبيق عملي`], ['الحجم', `${first.pages} صفحة`]]
+  const learnable = Site.pub(a).filter((p) => p.skills);
+  const showLearn = (p) => {
+    document.getElementById('learnPart').textContent = `في ${p.name}؟`;
+    document.getElementById('learnMeta').innerHTML = [['المستوى', a.level.replace('مستوى ', '')], ['المدة التقديرية', `${Site.minsWord(p.minutes)} قراءة + ${Site.minsWord(p.practiceMinutes)} تطبيق عملي`], ['الحجم', `${p.pages} صفحة`]]
       .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
-    document.getElementById('learnList').innerHTML = first.skills.map((s, i) => `<div class="tile${i === first.skills.length - 1 ? ' dark' : ''}"><span class="ic"><i data-ic="check"></i></span><span class="tt">${s}</span></div>`).join('');
+    document.getElementById('learnList').innerHTML = p.skills.map((s, i) => `<div class="tile${i === p.skills.length - 1 ? ' dark' : ''}"><span class="ic">${Site.icon('check', 24)}</span><span class="tt">${s}</span></div>`).join('');
+    document.querySelectorAll('#learnSwitch button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.n == p.n ? 'true' : 'false'));
+  };
+  if (learnable.length) {
+    if (learnable.length > 1) {
+      const sw = document.createElement('div'); sw.className = 'seg learn-switch'; sw.id = 'learnSwitch'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'اختر الجزء');
+      sw.innerHTML = learnable.map((p) => `<button type="button" data-n="${p.n}">${p.name}</button>`).join('');
+      document.getElementById('learnMeta').before(sw);
+      sw.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showLearn(learnable.find((p) => p.n == b.dataset.n)); });
+    }
+    showLearn(learnable[0]);
   } else document.getElementById('learn').remove();
   Site.ready();
 </script>
