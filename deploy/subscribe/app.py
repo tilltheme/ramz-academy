@@ -85,6 +85,7 @@ OTP_PHONE = ((3, 900), (8, 86400))             # codes per number: 3 in 15 minut
 OTP_IP = (12, 3600)                            # codes asked from one address in an hour (memory only)
 OTP_DAY = 300                                  # codes the whole site sends in a day (the SMS balance); a setting can change it
 SMS_URL = os.environ.get('ACADEMY_SMS_URL', 'https://api.taqnyat.sa/v1/messages')
+SMS_SENDER = 'TheRamzAI'                       # the sender name active in the academy's Taqnyat account (owner, 23 Dec 2026)
 # the last line lets Android fill the code in by itself (WebOTP); iPhone reads the code from the text
 OTP_TEXT = 'رمز دخولك لأكاديمية رمـز: {code}\nصالح {m} دقائق. لا تعطيه لأحد.\n\n@academy.ramz.net.sa #{code}'
 SMS_ERRORS = {2: 'الرصيد صفر', 3: 'الرصيد ما يكفي', 6: 'خدمة الرسائل ما ترد، جرّب بعدين', 13: 'اسم المرسل غير صحيح (حساس لحالة الأحرف)',
@@ -308,6 +309,11 @@ def setting(con, key, default=''):
 def set_setting(con, key, value):
     con.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, str(value)))
     con.commit()
+
+
+def sender_of(con):
+    """the Taqnyat sender name: the owner's (23 Dec 2026: «TheRamzAI»), unless one was saved on the admin page"""
+    return setting(con, 'sms_sender') or SMS_SENDER
 
 
 def sms_today(con):
@@ -553,7 +559,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                     return self.send(302, b'', 'text/plain', [('Location', loc)])
                 phone = self.reader(con)
                 return self.reply(200, {'ok': True, 'in': bool(phone), 'phone': mask(phone) if phone else '', 'gate': gate,
-                                        'ready': bool(load_sms_key(sms_key_file) and setting(con, 'sms_sender'))})
+                                        'ready': bool(load_sms_key(sms_key_file) and sender_of(con))})
             finally:
                 con.close()
 
@@ -572,7 +578,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 with lock:
                     con = db_open(db_path)
                     try:
-                        sender = setting(con, 'sms_sender')
+                        sender = sender_of(con)
                         if not key or not sender:
                             return self.reply(503, {'ok': False, 'error': 'off'})
                         r = con.execute('SELECT sent_at FROM reader_codes WHERE phone=?', (phone,)).fetchone()
@@ -731,7 +737,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 if path == '/api/admin/login':                         # readers' login: the lock, the SMS, the numbers
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
-                    return self.reply(200, {'ok': True, 'gate': setting(con, 'login_gate') == 'on', 'sender': setting(con, 'sms_sender'),
+                    return self.reply(200, {'ok': True, 'gate': setting(con, 'login_gate') == 'on', 'sender': sender_of(con),
                                             'key': bool(load_sms_key(sms_key_file)), 'today': sms_today(con),
                                             'cap': int(setting(con, 'sms_day_cap', str(OTP_DAY)) or OTP_DAY), 'error': setting(con, 'sms_last_error'),
                                             'readers': con.execute('SELECT COUNT(*) FROM readers').fetchone()[0],
@@ -1015,7 +1021,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
             # ---- readers' login (owners): the lock, the sender name, the daily cap, a test message ----
             if act == 'login/gate':
                 on = body.get('on') is True
-                if on and not (load_sms_key(sms_key_file) and setting(con, 'sms_sender')):
+                if on and not (load_sms_key(sms_key_file) and sender_of(con)):
                     return self.reply(400, {'ok': False, 'error': 'not_ready'})       # never lock the memos while no code can be sent
                 set_setting(con, 'login_gate', 'on' if on else 'off')
                 log(con, me['name'], 'login-gate', 'on' if on else 'off')
@@ -1038,7 +1044,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None):
                 log(con, me['name'], 'login-cap', str(cap))
                 return self.reply(200, {'ok': True})
             if act == 'login/test':
-                phone, key, sender = norm_phone(body.get('phone')), load_sms_key(sms_key_file), setting(con, 'sms_sender')
+                phone, key, sender = norm_phone(body.get('phone')), load_sms_key(sms_key_file), sender_of(con)
                 if not phone or not phone.startswith('+9665'):
                     return self.reply(400, {'ok': False, 'error': 'phone'})
                 if not key or not sender:
@@ -1629,7 +1635,7 @@ def cmd_serve(a):
     token = load_token(a.admin_token_file)
     srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(a.db, token, a.api_key_file, a.sms_key_file))
     con = db_open(a.db)
-    gate, sender = setting(con, 'login_gate') == 'on', setting(con, 'sms_sender')
+    gate, sender = setting(con, 'login_gate') == 'on', sender_of(con)
     con.close()
     print(f'academy-subscribe on 127.0.0.1:{a.port}, db {a.db}, admin page {"on" if token else "off (no token)"}, '
           f'content checks {"on" if load_api_key(a.api_key_file) else "off (no API key)"}, '
@@ -1716,21 +1722,21 @@ def cmd_login(a):
         phone, key = norm_phone(a.test), load_sms_key(a.sms_key_file)
         if not phone or not phone.startswith('+9665'):
             sys.exit('رقم جوال سعودي فقط (05XXXXXXXX).')
-        if not key or not setting(con, 'sms_sender'):
+        if not key or not sender_of(con):
             sys.exit('ناقص: مفتاح تقنيات (install.sh --sms-key) أو اسم المرسل (--sender).')
-        ok, why = send_sms(key, setting(con, 'sms_sender'), phone, 'رسالة تجربة من أكاديمية رمـز: الربط مع تقنيات شغّال.')
+        ok, why = send_sms(key, sender_of(con), phone, 'رسالة تجربة من أكاديمية رمـز: الربط مع تقنيات شغّال.')
         if not ok:
             set_setting(con, 'sms_last_error', now_s() + ' ' + why)
         print('انرسلت رسالة التجربة. تأكد إنها وصلت لجوالك.' if ok else 'ما انرسلت: ' + why)
         if not ok:
             sys.exit(1)
     if a.on or a.off:
-        if a.on and not (load_sms_key(a.sms_key_file) and setting(con, 'sms_sender')):
+        if a.on and not (load_sms_key(a.sms_key_file) and sender_of(con)):
             sys.exit('ما نقفل المذكرات قبل ما يكون الإرسال جاهز (المفتاح واسم المرسل).')
         set_setting(con, 'login_gate', 'on' if a.on else 'off')
         log(con, SERVER, 'login-gate', 'on' if a.on else 'off')
     print(f"الدخول: {'مطلوب لقراءة الأجزاء' if setting(con, 'login_gate') == 'on' else 'مو مطلوب (المذكرات مفتوحة)'} · "
-          f"اسم المرسل: {setting(con, 'sms_sender') or '—'} · رسائل اليوم: {sms_today(con)} · "
+          f"اسم المرسل: {sender_of(con) or '—'} · رسائل اليوم: {sms_today(con)} · "
           f"القرّاء: {con.execute('SELECT COUNT(*) FROM readers').fetchone()[0]}")
 
 
