@@ -37,6 +37,8 @@ const server = http.createServer((req, res) => {
   }
   file(req, res);
 });
+const CAT = (() => { const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(DIST, 'assets', 'catalog.js'), 'utf8'), { window: c }); return c.CATALOG; })();
+const LOGIN_ON = CAT.login !== false;   // catalog «login»: the header button and the account box in «تقدّمي»
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 fs.writeFileSync(path.join(TMPD, 'token'), TOKEN);
 const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token'), '--sms-key-file', KEYF],
@@ -63,7 +65,8 @@ server.listen(0, async () => {
   await m.fill('#lgPhone', '0501234567'); await m.click('#fPhone .su-btn'); await m.waitForFunction(() => document.querySelector('#lgPhoneErr').textContent.length > 0);
   ok(/مو متاح/.test(await m.text('#lgPhoneErr')) && !fs.existsSync(OUT), 'asking for a code before the SMS is set up: «مو متاح للحين», nothing sent');
   await m.goto(B + '/'); await m.waitForFunction(() => document.body.dataset.ready === '1'); await m.waitForTimeout(300);
-  ok(/تسجيل الدخول/.test(await m.text('.top .hd-in')) && await m.locator('.top .hd-in').isVisible(), 'header: «تسجيل الدخول» shows as soon as the receiver answers');
+  await m.waitForTimeout(400);
+  ok(LOGIN_ON ? /تسجيل الدخول/.test(await m.text('.top .hd-in')) : (await m.locator('.top .hd-in').count()) === 0, LOGIN_ON ? 'header: «تسجيل الدخول» shows as soon as the receiver answers' : 'header: no «تسجيل الدخول» (catalog «login» off)');
   ok(/ما نقفل/.test(cli('--on')), 'the lock refuses to go on before a key and a sender name');
 
   // ---- owners set it up on the admin page («الدخول») ----
@@ -86,8 +89,10 @@ server.listen(0, async () => {
   await o.click('#tabs button[data-t="subs"]'); await o.waitForSelector('#log li');
   ok(/شغّل طلب الدخول/.test(await o.text('#log')) && /اسم المرسل/.test(await o.text('#log')), 'admin log: who switched the lock on, and the sender name');
 
+  if (LOGIN_ON) {
   await m.goto(B + '/memos/'); await m.waitForSelector('.top .hd-in:not([hidden])');
   ok(/تسجيل الدخول/.test(await m.text('.top .hd-in')) && /\/login\/index\.html\?next=%2Fmemos%2F/.test(await m.getAttribute('.top .hd-in', 'href')), 'header (phone too): «تسجيل الدخول», back to this page after');
+  }
   // ---- lock on: a part sends you to the login, and back to the same place after the code ----
   const [s1, l1] = await status(m, P2 + '?at=t3');
   ok(s1 === 302 && l1 === '/login/?next=/memos/automation-from-zero/part-2/%3Fat%3Dt3', 'lock on: a part → 302 /login/?next=… (the place kept)');
@@ -116,16 +121,20 @@ server.listen(0, async () => {
   await m.goto(B + '/login/?next=' + encodeURIComponent(P1)); await m.waitForURL(new RegExp(P1.replace(/\//g, '\\/') + '$'));
   ok(true, 'signed in already: /login/?next=… goes straight on');
 
+  if (LOGIN_ON) {
   await m.goto(B + '/'); await m.waitForSelector('.top .hd-in:not([hidden])');
   ok(/حسابي/.test(await m.text('.top .hd-in')), 'header, signed in: «حسابي»');
+  }
   // a new browser (closed and opened again): asked for the code again
   const fresh = await device({ viewport: { width: 390, height: 844 } });
   ok((await status(fresh, P1))[0] === 302, 'browser closed and opened again: the parts ask for the code again');
   // ---- «تقدّمي»: who is in, sign out, delete ----
+  if (LOGIN_ON) {
   await m.goto(B + '/progress/'); await m.waitForSelector('#pgAcct:not([hidden])');
   ok(/0501234567|050•••4567|050/.test(await m.text('#pgAcct')) && await m.locator('#pgAcct [data-a="logout"]').count() === 1, '«تقدّمي»: signed in with the (masked) number, «خروج» and «احذف حسابي»');
   await m.click('#pgAcct [data-a="logout"]'); await m.waitForFunction(() => /ادخل برقم جوالك/.test(document.querySelector('#pgAcct').textContent));
   ok((await status(m, P1))[0] === 302, '«خروج» → the parts ask for the login again');
+  } else { await m.ctx.request.post(B + '/api/auth/logout', { headers: { Origin: B, 'Content-Type': 'application/json' }, data: {} }); }
 
   // ---- codes: five wrong tries end the code ----
   const d = await device({ viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
@@ -140,9 +149,14 @@ server.listen(0, async () => {
   await d.goto(B + '/login/'); await d.waitForSelector('#fPhone:not([hidden])');
   await d.fill('#lgPhone', '0501112223'); await d.click('#fPhone .su-btn'); await d.waitForSelector('#fCode:not([hidden])');
   await d.fill('#lgCode', lastCode().text.match(/\d{6}/)[0]); await d.waitForURL(/\/memos\/$/);
+  if (LOGIN_ON) {
   await d.goto(B + '/progress/'); await d.waitForSelector('#pgAcct [data-a="delete"]');
   d.once('dialog', (x) => x.accept()); await d.click('#pgAcct [data-a="delete"]'); await d.waitForFunction(() => /حذفنا حسابك/.test(document.querySelector('#pgNotice').textContent));
   ok(/القرّاء: 1/.test(cli()) && (await status(d, P1))[0] === 302, '«احذف حسابي»: the number gone from the server, signed out');
+  } else {
+    await d.ctx.request.post(B + '/api/auth/delete', { headers: { Origin: B, 'Content-Type': 'application/json' }, data: {} });
+    ok(/القرّاء: 1/.test(cli()) && (await status(d, P1))[0] === 302, 'delete the account (API): the number gone from the server, signed out');
+  }
 
   // ---- what must never work ----
   await d.goto(B + '/login/?next=' + encodeURIComponent('//evil.example/x')); await d.waitForSelector('#fPhone:not([hidden])');

@@ -4,6 +4,8 @@
 // A part without `read` is listed as not yet published. Paths are relative to the site root.
 // Only facts the client gave: nothing here is invented.
 window.CATALOG = {
+  // readers' login on the site: false = no «تسجيل الدخول» anywhere (the owner, 23 Dec: off while the page is redesigned)
+  login: false,
   // the academy's links — leave '' to keep a button hidden; fill a URL and its button appears everywhere
   links: {
     social: '',      // «تابع آخر أخبارنا على منصات التواصل»

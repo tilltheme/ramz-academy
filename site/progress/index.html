@@ -90,10 +90,10 @@
 </div>
 
 <script src="../assets/organic.js?v=ed30a86558"></script>
-<script src="../assets/catalog.js?v=9576820137"></script>
+<script src="../assets/catalog.js?v=49d1231006"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
 <script src="../assets/highlights.js?v=6da637884c"></script>
-<script src="../assets/site.js?v=38bc462785"></script>
+<script src="../assets/site.js?v=2182ceee17"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'progress');
@@ -255,7 +255,7 @@
   // the reader's account (readers' login): who is signed in here, sign out, delete the account
   const acct = async () => {
     let me = null; try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); if (r.ok) me = await r.json(); } catch (_) {}
-    const box = $('#pgAcct'); if (!me || (!me.in && !me.ready)) { box.hidden = true; return; }
+    const box = $('#pgAcct'); if (C().login === false || !me || (!me.in && !me.ready)) { box.hidden = true; return; }
     const ph = String(me.phone || '').replace(/^\+966/, '0');
     box.innerHTML = me.in ? `<p>داخل برقم <bdi dir="ltr">${esc(ph)}</bdi> على هذا الجهاز.</p><button class="btn line" type="button" data-a="logout">خروج</button><button class="btn line" type="button" data-a="delete">احذف حسابي</button>`
       : `<p>ما دخلت على هذا الجهاز.</p><a class="btn ink" href="${R}login/index.html?next=${encodeURIComponent('/progress/')}">ادخل برقم جوالك<i data-ic="arrow"></i></a>`;
