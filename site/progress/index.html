@@ -93,7 +93,7 @@
 <script src="../assets/catalog.js?v=ca33bed3f7"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
 <script src="../assets/highlights.js?v=6da637884c"></script>
-<script src="../assets/site.js?v=1415226e88"></script>
+<script src="../assets/site.js?v=96907db895"></script>
 <script>
 (async function () {
   Site.header(document.getElementById('hdr'), 'progress');
@@ -269,7 +269,7 @@
   });
 
   await takeMove();
-  render();
+  render(); Site.pubMerge().then((c) => c && render());
   acct();
   Site.ready();
   // the link opened while «تقدّمي» is already open in this tab: only the #… changes, so take it from here

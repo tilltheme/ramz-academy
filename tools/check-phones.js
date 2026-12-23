@@ -13,6 +13,15 @@ const DIST = path.resolve(__dirname, '..', 'site');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf' };
 const server = http.createServer((req, res) => {
   // the readers' login, set up but not signed in: /login/ shows its form, «تقدّمي» its «ادخل برقم جوالك»
+  // a part published from the admin platform (the example in tools/fixtures), for /memos/read/
+  if (/^\/api\/pub\/(page|catalog|img|pdf)$/.test(req.url.split('?')[0])) {
+    const fx = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8')), w = req.url.split('?')[0];
+    if (w === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAIAAgBAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/AL+AD//Z', 'base64')); }
+    if (w === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify(w === '/api/pub/page' ? { ok: true, page: { ...fx, img: '/api/pub/img?n=', pdf: '/api/pub/pdf' } }
+      : { ok: true, parts: [{ memo: fx.memo, part: fx.part, partName: fx.partName, memoTitle: fx.memoTitle, pages: fx.pages, url: `/memos/read/?m=${fx.memo}&p=${fx.part}` }] }));
+  }
   // the example course (a test fixture) on the preview pages; the public courses.json has none
   if (req.url.split('?')[0] === '/assets/courses.json' && /preview|register|courses\/my|courses\/done/.test(req.headers.referer || '')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'courses-example.json'))); }
   if (req.url.split('?')[0] === '/api/courses/status') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, status: 'paid', course: 'أساسيات الأتمتة لأصحاب الأعمال' })); }
@@ -25,7 +34,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
 // part-1 twice: as a first visit (the practice still locked) and with the practice open (?open)
-const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
+const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/read/?m=automation-from-zero&p=3', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
 const WIDTHS = [280, 320, 360, 384, 412], SCALES = [1, 1.15, 1.3];
 
 // runs in the page: every line of text that is cut off or can't be seen
