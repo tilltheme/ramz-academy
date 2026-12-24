@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="أكاديمية رمـز: مبادرة تعليمية من رمـز أتمتة الأعمال، نتعلّم فيها الأتمتة من الصفر بأسلوب بسيط وعملي.">
-<link rel="stylesheet" href="assets/site.css?v=9195b309a9">
+<link rel="stylesheet" href="assets/site.css?v=829286db50">
 </head>
 <body data-root="">
 <div class="wrap">
@@ -169,7 +169,7 @@
 <script src="assets/organic.js?v=ed30a86558"></script>
 <script src="assets/catalog.js?v=ca33bed3f7"></script>
 <script src="assets/resume.js?v=8cfd962967"></script>
-<script src="assets/site.js?v=1415226e88"></script>
+<script src="assets/site.js?v=96907db895"></script>
 <script>
   const A = Site.C().memos;
   Site.header(document.getElementById('hdr'), 'home');
@@ -178,7 +178,8 @@
   const f = A[0];
   if (f) document.getElementById('heroFeature').innerHTML = Site.cover(f, `memos/${f.slug}/index.html`) +
     `<div class="cover-note"><span class="k">أحدث مذكرة</span><span class="t">${f.title} ${f.titleHl}</span><span class="s">إعداد ${f.author}</span></div>`;
-  document.getElementById('latestList').innerHTML = A.slice(0, 3).map(Site.memoRow).join('');
+  const latest = () => { const l = document.getElementById('latestList'); l.innerHTML = A.slice(0, 3).map(Site.memoRow).join(''); Site.icons(l); l.querySelectorAll('.shape').forEach(Site.paint); };
+  latest(); Site.pubMerge().then((c) => c && latest());
   Site.signup(document.getElementById('signupBox'));
   document.querySelectorAll('[data-part]').forEach((e) => { const p = (A[0] || { parts: [] }).parts.find((x) => x.n == e.dataset.part); e.hidden = !(p && Site.live(p)); });
   fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((m) => {

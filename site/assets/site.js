@@ -68,6 +68,24 @@ window.Site = (function () {
     const preview = /[?&]preview(=|&|$)/.test(location.search);
     return { cur: d.currency || 'ر.س', preview, list: (d.courses || []).filter((c) => c && c.slug && (preview || (d.live && !c.example))) };
   };
+  // ---------- parts published from the admin platform: /api/pub/catalog → the catalog (parts made by hand keep their page) ----------
+  let pubP = null;
+  const pubMerge = () => pubP || (pubP = fetch('/api/pub/catalog', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+    let changed = false;
+    ((j && j.parts) || []).forEach((x) => {
+      const m = (C().memos || []).find((a) => a.slug === x.memo), n = +x.part;
+      if (!m || !n || typeof x.url !== 'string' || !/^\/memos\/read\//.test(x.url)) return;
+      let p = m.parts.find((q) => q.n === n);
+      if (p && p.read && !p.pub) return;
+      if (!p) { p = { n }; m.parts.push(p); m.parts.sort((a, b) => a.n - b.n); }
+      Object.assign(p, { pub: true, soon: false, read: x.url.slice(1), pdf: `api/pub/pdf?m=${encodeURIComponent(x.memo)}&p=${n}`,
+        name: x.partName || p.name || '', pages: x.pages || p.pages, store: p.store || { done: `done:${x.memo}:${n}`, open: `open:${x.memo}:${n}` } });
+      if (Array.isArray(x.topics) && x.topics.length) { p.topics = x.topics; if (Array.isArray(x.keys)) p.keys = x.keys; }
+      delete p.book;
+      changed = true;
+    });
+    return changed;
+  }));
   const when = (s, o) => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('ar-SA-u-ca-gregory-nu-latn', Object.assign({ timeZone: 'Asia/Riyadh' }, o)); };
   const day = (s) => when(s, { weekday: 'long', day: 'numeric', month: 'long' }), hour = (s) => when(s, { hour: 'numeric', minute: '2-digit' });
   const footer = (el) => {
@@ -190,12 +208,12 @@ window.Site = (function () {
       <div class="pinfo"><b>${p.name}</b></div><div class="pact"><span class="soon-tag">قريبًا</span><a class="btn line" href="${R}subscribe/index.html?i=parts">نبّهني<i data-ic="bell"></i></a></div></div>`;
     return `<div class="prow">
       <div class="pnum"><span class="num">${pad(p.n)}</span><small>الجزء</small></div>
-      <div class="pinfo"><b>${p.name}</b><span>${p.chapters.map((c, i) => `الفصل ${ORD[before + i] || before + i + 1}: ${c}`).join(' · ')}</span>
-        <div class="pmeta"><span>${p.pages} صفحة</span>${p.minutes ? `<span>${minsWord(p.minutes)} قراءة</span>` : ''}${p.practiceMinutes ? `<span>${minsWord(p.practiceMinutes)} تطبيق عملي</span>` : ''}</div></div>
+      <div class="pinfo"><b>${p.name}</b>${p.chapters ? `<span>${p.chapters.map((c, i) => `الفصل ${ORD[before + i] || before + i + 1}: ${c}`).join(' · ')}</span>` : ''}
+        <div class="pmeta">${p.pages ? `<span>${p.pages} صفحة</span>` : ''}${p.minutes ? `<span>${minsWord(p.minutes)} قراءة</span>` : ''}${p.practiceMinutes ? `<span>${minsWord(p.practiceMinutes)} تطبيق عملي</span>` : ''}</div></div>
       <div class="pact">
         <a class="btn ink" href="${R + p.read}">اقرأ<i data-ic="arrow"></i></a>
         ${p.book ? `<a class="btn line" href="${R + p.book}">كتاب<i data-ic="book"></i></a>` : ''}
-        <a class="btn line" href="${R + p.pdf}" download>PDF<i data-ic="down"></i></a>
+        ${p.pdf ? `<a class="btn line" href="${R + p.pdf}" download>PDF<i data-ic="down"></i></a>` : ''}
       </div></div>`;
   };
 
@@ -269,5 +287,5 @@ window.Site = (function () {
     const imgs = $$('img').map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
     Promise.all([document.fonts.ready, ...imgs]).then(() => { const go = () => $$('.shape').forEach(paint); go(); new ResizeObserver(go).observe(document.body); document.body.dataset.ready = '1'; });
   };
-  return { $, $$, C, root, mark, pad, pub, live, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready, loginBtn, courses, day, hour };
+  return { $, $$, C, root, mark, pad, pub, live, partsWord, minsWord, partMins, signup, icon, icons, header, footer, cover, memoRow, partRow, paint, ready, loginBtn, courses, day, hour, pubMerge };
 })();

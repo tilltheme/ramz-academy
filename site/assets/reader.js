@@ -186,9 +186,9 @@ window.Reader = (function () {
     $$('svg[data-flow]').forEach((s) => { const [, , w, h] = s.getAttribute('viewBox').split(' ').map(Number); s.innerHTML = window.RamzOrganic.flowArt(w, h); });
 
     // «كمّل من حيث وقفت»
-    const HERE = cfg.here, PLACES = { [cfg.chapter]: cfg.chapterLabel, ...(cfg.places || {}) };
+    const HERE = cfg.here, AT = HERE.includes('?') ? '&at=' : '?at=', PLACES = { [cfg.chapter]: cfg.chapterLabel, ...(cfg.places || {}) };
     TOP.forEach(([id, t]) => { PLACES[id] = t; });
-    const stateAt = (id) => ({ memo: MEMO.slug, memoTitle: `${MEMO.title} ${MEMO.titleHl}`, part: PART.n, partName: PART.name, mode: 'read', label: PLACES[id], href: `${HERE}?at=${id}` });
+    const stateAt = (id) => ({ memo: MEMO.slug, memoTitle: `${MEMO.title} ${MEMO.titleHl}`, part: PART.n, partName: PART.name, mode: 'read', label: PLACES[id], href: `${HERE}${AT}${id}` });
     let here = cfg.chapter;
     const goTo = (id) => { const el = $('#' + id); if (!el) return; document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, el.getBoundingClientRect().top + scrollY - 20); document.documentElement.style.scrollBehavior = ''; };
     const keep = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { here = e.target.id; if (window.Resume) Resume.set(stateAt(here)); } }), { rootMargin: '-35% 0px -60% 0px' });
@@ -198,8 +198,8 @@ window.Reader = (function () {
       const at = new URLSearchParams(location.search).get('at'), saved = Resume.get();
       if (at && PLACES[at]) goTo(at);
       else if (location.hash.length > 1 && $(location.hash.replace(/[^#\w-]/g, ''))) goTo(location.hash.slice(1).replace(/[^\w-]/g, ''));   // e.g. #practice, printed in the PDF
-      else if (saved && saved.href && saved.href.startsWith(HERE + '?at=')) {
-        const id = saved.href.split('?at=')[1];
+      else if (saved && saved.href && saved.href.startsWith(HERE + AT)) {
+        const id = saved.href.split(AT)[1];
         if (PLACES[id] && id !== cfg.chapter) Resume.toast(`وقفت آخر مرة عند <b>«${PLACES[id]}»</b>`, 'كمّل', () => goTo(id));
       }
       const saver = Resume.mount({ root: ROOT, state: () => stateAt(here), showAfter: $('#' + cfg.chapter) });
