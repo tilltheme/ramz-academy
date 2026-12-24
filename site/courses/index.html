@@ -19,7 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="الدورات التدريبية من أكاديمية رمـز قريبًا. سجّل اسمك وجوالك، ويوصلك خبرها أول ما تنزل.">
-<link rel="stylesheet" href="../assets/site.css?v=d55667c19d">
+<link rel="stylesheet" href="../assets/site.css?v=52d400e067">
 </head>
 <body data-root="../">
 <div class="wrap">
@@ -30,15 +30,39 @@
   <section class="page-head">
     <h1>الدورات <span class="hl">التدريبية</span></h1>
     <!-- no course open yet: «قريبًا» (as before); with courses (assets/courses.json, «live»), the list below and the login -->
-    <div id="crSoon"><p class="lead">أربعة مسارات تدريبية قريبًا. سجّل تحت، ويوصلك خبرها أول ما تنزل.</p></div>
+    <div id="crSoon"><p class="lead">أربعة مسارات تدريبية قادمة. سجّل تحت، ويوصلك خبرها أول ما تنزل.</p></div>
   </section>
   <!-- the four tracks, «قريبًا» (owner, 23 Dec). When a course opens (courses.json «live»), the list replaces them -->
   <section id="crTracks" aria-label="المسارات">
     <ul class="tracks">
-      <li class="track"><span class="tk-ic"><i data-ic="flow"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">01</b><h2>الأتمتة</h2></li>
-      <li class="track"><span class="tk-ic"><i data-ic="ai"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">02</b><h2>الذكاء الاصطناعي</h2></li>
-      <li class="track"><span class="tk-ic"><i data-ic="shield"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">03</b><h2>الأمن السيبراني</h2></li>
-      <li class="track"><span class="tk-ic"><i data-ic="pen"></i></span><span class="tk-soon">قريبًا</span><b class="tk-n">04</b><h2>تصميم المحتوى</h2></li>
+      <li class="track">
+        <div class="tk-art"><svg class="tk-svg" data-track="flow" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="tk-body">
+          <div class="tk-row"><span class="tk-by"><img src="../assets/brand/ramz-mark-orange.png" alt="" width="22" height="22">أكاديمية رمـز</span><span class="tk-soon">قادمة</span></div>
+          <h2>الأتمتة</h2>
+        </div>
+      </li>
+      <li class="track">
+        <div class="tk-art"><svg class="tk-svg" data-track="ai" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="tk-body">
+          <div class="tk-row"><span class="tk-by"><img src="../assets/brand/ramz-mark-orange.png" alt="" width="22" height="22">أكاديمية رمـز</span><span class="tk-soon">قادمة</span></div>
+          <h2>الذكاء الاصطناعي</h2>
+        </div>
+      </li>
+      <li class="track">
+        <div class="tk-art"><svg class="tk-svg" data-track="shield" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="tk-body">
+          <div class="tk-row"><span class="tk-by"><img src="../assets/brand/ramz-mark-orange.png" alt="" width="22" height="22">أكاديمية رمـز</span><span class="tk-soon">قادمة</span></div>
+          <h2>الأمن السيبراني</h2>
+        </div>
+      </li>
+      <li class="track">
+        <div class="tk-art"><svg class="tk-svg" data-track="pen" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="tk-body">
+          <div class="tk-row"><span class="tk-by"><img src="../assets/brand/ramz-mark-orange.png" alt="" width="22" height="22">أكاديمية رمـز</span><span class="tk-soon">قادمة</span></div>
+          <h2>تصميم المحتوى</h2>
+        </div>
+      </li>
     </ul>
   </section>
   <section class="cr-list" id="crList" hidden></section>
@@ -57,6 +81,25 @@
   Site.footer(document.getElementById('ftr'));
   (async () => {
     Site.loginBtn();
+    // each track's picture: dark blocks on the orange line, the middle block lit with the track's icon (no photos: the brand's own shapes)
+    document.querySelectorAll('.tk-svg').forEach((svg, k) => {
+      const W = 560, H = 300, rr = (x, y, w, h, r) => RamzOrganic.smoothPoly([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]], 0.42);
+      const blk = (x, y, w, h, lit) => { const r = w * .24, sd = w * .11;
+        return `<path d="${rr(x - sd, y + sd * .5, w, h, r)}" fill="${lit ? '#B8401A' : '#1B1B1A'}"/><path d="${rr(x, y, w, h, r)}" fill="url(#${lit ? 'to' : 'tg'}${k})"/>
+          <path d="${rr(x + w * .16, y + h * .09, w * .68, h * .07, h * .035)}" fill="#fff" opacity="${lit ? .22 : .07}"/>`; };
+      const base = 236, line = `M-10,${base - 30} C${W * .3},${base - 10} ${W * .62},${base + 6} ${W + 10},${base - 18}`;
+      let g = `<defs><linearGradient id="tb${k}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#2A2A28"/><stop offset="1" stop-color="#141413"/></linearGradient>
+        <linearGradient id="tg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A37"/><stop offset="1" stop-color="#242422"/></linearGradient>
+        <linearGradient id="to${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient>
+        <radialGradient id="th${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF5A1F" stop-opacity=".32"/><stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/></radialGradient>
+        <filter id="tw${k}" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+        <rect width="${W}" height="${H}" fill="url(#tb${k})"/><ellipse cx="${W / 2}" cy="${base - 70}" rx="230" ry="120" fill="url(#th${k})"/>
+        <path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="8" opacity=".45" filter="url(#tw${k})"/><path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`;
+      g += blk(62, base - 96, 86, 74, false) + blk(412, base - 104, 86, 80, false) + blk(218, base - 168, 132, 132, true);
+      // the track's icon on the lit block (the site's own icon, drawn in ink)
+      g += Site.icon(svg.dataset.track, 64).replace('<svg ', `<svg x="${218 + 66 - 32}" y="${base - 168 + 66 - 32}" style="color:#141413" `).replace('stroke-width="2.2"', 'stroke-width="2"');
+      svg.innerHTML = g;
+    });
     const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (list.length) {
