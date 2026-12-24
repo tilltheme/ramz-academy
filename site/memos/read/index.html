@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المذكرات — أكاديمية رمـز</title>
+<link rel="icon" type="image/png" href="../../assets/brand/icon-512.png">
+<link rel="apple-touch-icon" href="../../assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE8">
+<meta name="description" content="جزء من مذكرات أكاديمية رمـز، للقراءة على الموقع.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="أكاديمية رمـز">
+<meta property="og:title" content="مذكرات أكاديمية رمـز">
+<meta property="og:image" content="https://academy.ramz.net.sa/assets/brand/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="فريق أكاديمية رمـز">
+<link rel="stylesheet" href="../../assets/site.css?v=829286db50">
+</head>
+<!-- A part published from the admin platform (owner, 23 Dec: «احتاج كل شيء مؤتمت»): /memos/read/?m=<memo>&p=<part>.
+     Its words come from /api/pub/page (the receiver: only what the owner published there); the same reading experience as
+     the parts made by hand (assets/reader.js): topics with their letters, the practice lock, «كمّل من حيث وقفت», highlights. -->
+<body data-root="../../">
+<div class="wrap">
+  <header id="hdr"></header>
+  <main id="main">
+  <nav class="crumbs" aria-label="مسار الصفحة"><a href="../../index.html">أكاديمية رمـز</a><span>/</span><a href="../index.html">المذكرات</a><span>/</span><b id="crumb">…</b></nav>
+  <div id="app"><p class="lead pub-wait" id="pubWait">لحظة...</p></div>
+  </main>
+  <footer id="ftr"></footer>
+</div>
+
+<script src="../../assets/organic.js?v=ed30a86558"></script>
+<script src="../../assets/catalog.js?v=ca33bed3f7"></script>
+<script src="../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../assets/highlights.js?v=6da637884c"></script>
+<script src="../../assets/site.js?v=96907db895"></script>
+<script src="../../assets/reader.js?v=b92c568938"></script>
+<script>
+(async function () {
+  Site.header(document.getElementById('hdr'), 'memos');
+  Site.footer(document.getElementById('ftr'));
+  const $ = (s, r = document) => r.querySelector(s), pad = (n) => String(n).padStart(2, '0');
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const txt = (t) => esc(t).replace(/\n/g, '<br>');
+  const q = new URLSearchParams(location.search), M = (q.get('m') || '').replace(/[^a-z0-9-]/g, '').slice(0, 80), N = parseInt(q.get('p'), 10) || 0;
+  const fail = () => { $('#crumb').textContent = 'غير موجود'; $('#app').innerHTML = `<section class="reg-done" style="margin-top:20px"><span class="gi wait">${Site.icon('book', 30)}</span>
+      <h1>هذا الجزء مو منشور</h1><a class="btn ink" href="../index.html">المذكرات${Site.icon('arrow')}</a></section>`; Site.ready(); };
+  let page = null;
+  if (M && N) try { const r = await fetch(`/api/pub/page?m=${encodeURIComponent(M)}&p=${N}`, { cache: 'no-cache' }); if (r.ok) page = (await r.json()).page; } catch (_) {}
+  if (!page || !Array.isArray(page.sections)) return fail();
+
+  // ---- the part joins the catalog, so the parts list, «تقدّمي» and «كمّل من حيث وقفت» know it ----
+  await Site.pubMerge();
+  const C = Site.C(), topics = page.sections.filter((s) => s.kind === 'topic');
+  let memo = (C.memos || []).find((m) => m.slug === page.memo);
+  if (!memo) { memo = { slug: page.memo, title: page.memoTitle || '', titleHl: '', author: 'فريق أكاديمية رمـز', parts: [], external: true }; (C.memos = C.memos || []).push(memo); }
+  let part = memo.parts.find((p) => p.n === N);
+  if (!part) { part = { n: N }; memo.parts.push(part); memo.parts.sort((a, b) => a.n - b.n); }
+  // the letters: one per topic when the platform read it (a topic may have none); the word opens the practice only when all are there
+  const raw = Array.isArray(page.keys) ? page.keys : [], letter = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+  const KEYS = topics.map((s, i) => letter(raw[i]) || letter(s.key) || '•'), anyKey = KEYS.some((k) => k !== '•');
+  const keys = KEYS.every((k) => k !== '•') && letter(page.word) ? KEYS : null;
+  Object.assign(part, { pub: true, soon: false, name: page.partName || part.name || `الجزء ${N}`, read: `memos/read/index.html?m=${M}&p=${N}`, pdf: (page.pdf || '').replace(/^\//, ''),
+    pages: page.pages || part.pages, topics: topics.map((s) => s.title), keys: KEYS,
+    store: part.store || { done: `done:${M}:${N}`, open: `open:${M}:${N}` } });
+  ['book', 'minutes', 'practiceMinutes', 'skills', 'chapters'].forEach((k) => delete part[k]);   // a hand-made part's details aren't this page's
+
+  const memoName = memo.titleHl ? `${memo.title} ${memo.titleHl}` : (page.memoTitle || memo.title);
+  document.title = `${memoName} · ${part.name} — أكاديمية رمـز`;
+  const memoPage = memo.external ? '../index.html' : `../${memo.slug}/index.html`;
+  $('#crumb').innerHTML = `<a href="${memoPage}">${esc(memoName)}</a>`;
+  $('#crumb').insertAdjacentHTML('afterend', `<span>/</span><b>${esc(part.name)}</b>`);
+  const pdf = page.pdf ? esc(page.pdf) : '';
+
+  // ---- the pieces of a section ----
+  const NOTE = { 'تنبيه': ['alert', 'out', 'out'], 'نصيحة': ['bulb', 'dark', 'dark'], 'مفهوم': ['book', '', 'sand'], 'مثال من الحياة': ['life', '', 'sand'], 'مثال تطبيقي': ['code', 'dark', 'dark'] };
+  const block = (b) => {
+    if (!b || typeof b !== 'object') return '';
+    if (b.t === 'h') return `<h3>${txt(b.text)}</h3>`;
+    if (b.t === 'p') return `<p>${txt(b.text)}</p>`;
+    if (b.t === 'list') return `<ul class="pub-list">${(b.items || []).map((i) => `<li>${txt(i)}</li>`).join('')}</ul>`;
+    if (b.t === 'quote') return `<div class="keyline">${txt(b.text)}</div>`;
+    if (b.t === 'note') { const [ic, tag, card] = NOTE[b.label] || ['book', '', 'sand'];
+      return `<div class="callout"><span class="tag-c${tag ? ' ' + tag : ''}"><i data-ic="${ic}"></i>${esc(b.label || 'مفهوم')}</span><div class="card ${card}"><p>${b.title ? `<strong>${esc(b.title)}</strong> ` : ''}${txt(b.text)}</p></div></div>`; }
+    if (b.t === 'table') { const H = b.head || [], cols = Math.max(H.length, ...(b.rows || []).map((r) => r.length), 1);
+      return `<div class="dtab" style="--cols:repeat(${cols},minmax(0,1fr))">${H.length ? `<div class="dr dh">${H.map((h) => `<span>${txt(h)}</span>`).join('')}</div>` : ''}${(b.rows || []).map((r) =>
+        `<div class="dr">${r.map((c, i) => `<span data-l="${esc(H[i] || '')}">${txt(c)}</span>`).join('')}</div>`).join('')}</div>`; }
+    if (b.t === 'fig' && /^[a-z0-9-]{1,40}\.jpg$/.test(b.src || '')) return `<figure class="pub-fig"><img src="${esc((page.img || '') + b.src)}" alt="${esc(b.alt || '')}" loading="lazy"></figure>`;
+    return '';
+  };
+  const blocks = (s) => (s.blocks || []).map(block).join('');
+  const practice = page.sections.find((s) => s.kind === 'practice');
+  const word = keys ? `${topics.length === 5 ? 'الخمسة' : ''}` : '';
+  let ti = 0;
+  const section = (s) => {
+    if (s.kind === 'topic') { ti++; return `<div class="topic" id="t${ti}" data-topic="${ti}"><div class="topic-head"><span class="kicker">الموضوع ${pad(ti)}</span></div><h2>${esc(s.title)}</h2>${blocks(s)}</div>`; }
+    if (s.kind === 'intro') return `<div class="topic" id="intro">${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${blocks(s)}</div>`;
+    if (s.kind === 'summary') return `<div class="topic" id="summary"><div class="topic-head"><span class="chip">حصيلة ${esc(part.name)}</span></div>${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${blocks(s)}</div>`;
+    if (s.kind === 'quiz') return `<div class="topic" id="quiz"><div class="topic-head"><span class="kicker">اختبر فهمك</span></div>${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${blocks(s)}</div>`;
+    if (s.kind === 'practice') return `<div class="topic practice" id="practice">
+        <div class="topic-head"><span class="chip">التطبيق العملي</span></div><h2>${esc(s.title || 'التطبيق العملي')}</h2>
+        <div class="practice-lock"><span class="gi"><i data-ic="lock"></i></span><b>ينفتح لك لما تخلص المواضيع</b>
+          <p>في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ»${anyKey ? ' ويطلع لك حرفه' : ''}. هذي المواضيع وين وصلت فيها:</p>
+          <ul class="gate-left" id="gateLeft"></ul>
+          <form class="gate-code" id="gateCode" novalidate${keys ? '' : ' hidden'}>
+            <label for="gateWord">قرأت من الـPDF؟ اكتب كلمة المفاتيح (حرف في أسفل آخر صفحة من كل موضوع):</label>
+            <div class="gc-row"><input id="gateWord" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="الحروف ${word} بالترتيب"><button class="btn signal" type="submit">افتح</button></div>
+            <p class="gc-msg" id="gateMsg" role="status"></p>
+          </form></div>
+        <div class="practice-body">${blocks(s)}</div></div>`;
+    if (s.kind === 'next') return '';
+    return `<div class="topic">${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${blocks(s)}</div>`;
+  };
+  const body = page.sections.map(section).join('');
+  const next = page.sections.find((s) => s.kind === 'next');
+  // no practical in this part: the lock's pieces stay, hidden (the reading engine expects them)
+  const noPractice = practice ? '' : `<div class="topic practice" id="practice" hidden><ul id="gateLeft"></ul><form id="gateCode" hidden><input id="gateWord"><p id="gateMsg"></p></form></div>`;
+
+  $('#app').innerHTML = `
+  <section class="shape hero" data-pocket="tr">
+    <div class="hero-grid">
+      <div class="pocket hero-pocket">
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><span class="chip"><i data-ic="book"></i>الدليل العملي</span><span class="badge" style="font-size:16px;padding:9px 16px 11px"><b>${pad(N)}</b>${esc(part.name)}</span></div>
+        <h1>${memo.titleHl ? `<span>${esc(memo.title)}</span><span class="hl">${esc(memo.titleHl)}</span>` : `<span>${esc(memoName)}</span>`}</h1>
+        <div class="byline" style="margin-top:16px"><i data-ic="pen"></i>إعداد <b>${esc(memo.author || 'فريق أكاديمية رمـز')}</b></div>
+        <div class="hero-meta">${page.pages ? `<span><i></i>${page.pages} صفحة</span>` : ''}<span>${esc(part.name)}</span></div>
+        <div class="hero-cta">
+          <a class="btn ink" href="#ch">ابدأ القراءة<i data-ic="arrow"></i></a>
+          ${pdf ? `<a class="btn line" href="${pdf}" download>حمّل PDF<i data-ic="down"></i></a>` : ''}
+        </div>
+      </div>
+      <div class="hero-art on-dark"><svg class="dom" data-dom="${Math.min(N, 8)}" viewBox="0 0 600 380" aria-hidden="true"></svg></div>
+    </div>
+  </section>
+
+  <section class="block" id="map">
+    <div class="shape" data-pocket="tr">
+      <div class="map-grid">
+        <div class="pocket map-pocket"><span class="kicker"><i class="dot"></i>خريطة التعلّم</span><h2 class="h2">أين أنت <span class="hl">الآن؟</span></h2><p class="lead">أجزاء المذكرة</p></div>
+        <div class="map-now on-dark"><span class="k">في هذا الجزء</span><span class="t">${esc(part.name)}</span>
+          <div class="row"><a class="btn signal" href="#ch">ابدأ القراءة<i data-ic="arrow"></i></a>${pdf ? `<a class="btn line-d" href="${pdf}" download>PDF</a>` : ''}<span class="badge"><span class="p-count" style="color:var(--signal)">0 من ${topics.length}</span></span></div></div>
+      </div>
+      <ol class="chapters" id="chapters"></ol>
+    </div>
+  </section>
+
+  <section class="block" id="ch">
+    <div class="reader">
+      <nav class="aside" aria-label="فهرس الجزء">
+        <div class="k">${esc(part.name)}</div><div class="t">${esc(memoName)}</div>
+        <div class="pbar"><i id="pbar"></i></div>
+        <div class="pt"><span>تقدّمك في الجزء</span><b class="p-count">0 من ${topics.length}</b></div>
+        <ul class="toc" id="toc"></ul>
+      </nav>
+      <article class="article">
+        <div class="shape opener" data-pocket="tr">
+          <div class="op-grid">
+            <div class="pocket op-pocket"><span class="badge"><b>${pad(N)}</b>${esc(part.name)}</span><h2>${esc(memoName)}</h2>
+              <div class="byline" style="margin-top:12px"><i data-ic="pen"></i>إعداد <b>${esc(memo.author || 'فريق أكاديمية رمـز')}</b></div></div>
+            <div class="op-num on-dark"><span class="num">${pad(N)}</span><span class="of">${esc(part.name)}</span></div>
+          </div>
+          <div class="op-body on-dark"><ol class="op-list" id="opList"></ol></div>
+        </div>
+        <div class="gate-note" id="gateNote"${practice ? '' : ' hidden'}>
+          <span class="gi"><i data-ic="lock"></i></span>
+          <div class="gt"><b>في نهاية الجزء: تطبيق عملي</b>
+            <p class="g-locked">كل موضوع تخلصه${anyKey ? ' يعطيك حرف' : ''}، ولما تخلص المواضيع ينفتح لك التطبيق العملي: في آخر كل موضوع اضغط «علّم الموضوع كمنتهٍ».</p>
+            <p class="g-open">خلّصت المواضيع، والتطبيق العملي صار مفتوح لك.</p>
+            <a class="btn signal g-open" href="#practice">افتح التطبيق العملي<i data-ic="arrow"></i></a></div>
+          <span class="gate-count"><b class="p-count">0 من ${topics.length}</b> مواضيع</span>
+        </div>
+        ${body}${noPractice}
+        <div class="shape next" data-pocket="tl">
+          <div class="next-grid">
+            <div class="next-main on-dark"><span class="k">نهاية ${esc(part.name)}</span><div class="t">${esc(memoName)}</div>
+              ${next ? `<div class="nx">${blocks(next)}</div>` : ''}
+              <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
+                <a class="btn signal" href="${memoPage}" style="font-size:16px;padding:12px 20px 14px">${memo.external ? 'المذكرات' : 'صفحة المذكرة'}<i data-ic="arrow"></i></a>
+                ${pdf ? `<a class="btn line-d" href="${pdf}" download style="font-size:16px;padding:12px 20px 14px">حمّل PDF<i data-ic="down"></i></a>` : ''}
+              </div>
+              <a class="next-notify" href="../../subscribe/index.html?i=parts"><span>الجزء الجاي</span><b>نبّهني أول ما ينزل</b></a>
+            </div>
+            <div class="pocket next-pocket"><span class="badge"><b>${pad(N)}</b>الجزء</span><span class="soon">أحسنت!</span></div>
+          </div>
+          <div class="next-dom"><svg data-dom="${Math.min(N + 1, 8)}" viewBox="0 0 600 170" aria-hidden="true"></svg></div>
+        </div>
+      </article>
+    </div>
+  </section>`;
+  Site.icons($('#app'));
+  Reader.start({ memo: M, part: N, here: `memos/read/index.html?m=${M}&p=${N}`, chapter: 'ch', chapterLabel: `بداية ${part.name}`,
+    places: Object.assign({}, $('#intro') ? { intro: 'المقدمة' } : {}, $('#summary') ? { summary: `حصيلة ${part.name}` } : {}, $('#quiz') ? { quiz: 'اختبر فهمك' } : {}, practice ? { practice: 'التطبيق العملي' } : {}) });
+  if (!practice) { const t = document.getElementById('tocGate'); if (t) t.hidden = true; }
+})();
+</script>
+</body>
+</html>
