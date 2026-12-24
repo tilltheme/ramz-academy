@@ -1125,7 +1125,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                         topics = [x.get('title', '') for x in d.get('sections', []) if x.get('kind') == 'topic']
                         out.append({'memo': memo, 'part': part, 'partName': d.get('partName'), 'memoTitle': d.get('memoTitle'), 'pages': d.get('pages'),
                                     'url': f'/memos/read/?m={memo}&p={part}', 'published_at': at,
-                                    'topics': topics, 'keys': d.get('keys', []), 'word': d.get('word', '')})
+                                    'topics': topics, 'keys': d.get('keys', []), 'word': d.get('word', ''), 'book': bool(d.get('bookPages'))})
                     return self.reply(200, {'ok': True, 'parts': out}, [('Cache-Control', 'no-cache')])
                 memo = re.sub(r'[^a-z0-9-]', '', (q.get('m') or [''])[0])[:80]
                 try:
@@ -1143,7 +1143,12 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     return self.reply(200, {'ok': True, 'page': d}, [('Cache-Control', 'no-cache')])
                 if path == '/api/pub/img':
                     n = (q.get('n') or [''])[0]
-                    if not re.fullmatch(r'[a-z0-9-]{1,40}\.jpg', n) or n not in data:
+                    bp = re.fullmatch(r'page-(\d{2,3})\.jpg', n)           # a flip-book page: page-01.jpg … up to bookPages
+                    if bp:
+                        ok = 1 <= int(bp.group(1)) <= int(json.loads(data).get('bookPages') or 0)
+                    else:
+                        ok = bool(re.fullmatch(r'[a-z0-9-]{1,40}\.jpg', n)) and n in data
+                    if not ok:
                         return self.reply(404, {'ok': False})
                     try:
                         return self.send(200, open(os.path.join(files_dir(db_path, sid), n), 'rb').read(), 'image/jpeg', [('Cache-Control', 'public, max-age=86400')])
@@ -2768,11 +2773,15 @@ CONTENT_JS = r'''
       const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise,total=doc.numPages;
       const memo=G.memos.find((m)=>m.slug===s.memo),part=memo&&memo.parts.find((p)=>p.n===s.part);
       const ctx='أنت تحوّل صفحات مذكرة من «أكاديمية رمـز» إلى بيانات صفحة قراءة للموقع، بأمانة تامة للنص.';
-      const out=new Array(total);let done=0,figs=0;
+      const out=new Array(total);let done=0,figs=0,bookOk=true;
       const one=async(i)=>{const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),v2=pg.getViewport({scale:1400/vp.width}),cv=document.createElement('canvas');
         cv.width=v2.width;cv.height=v2.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:v2}).promise;
         const sm=document.createElement('canvas');sm.width=1000;sm.height=Math.round(cv.height*1000/cv.width);sm.getContext('2d').drawImage(cv,0,0,sm.width,sm.height);
         const img=sm.toDataURL('image/jpeg',.82).split(',')[1];sm.width=sm.height=0;
+        // the whole page as a picture too, for the flip-book (like parts 1 and 2): 992px wide, page-01.jpg…
+        const bk=document.createElement('canvas');bk.width=992;bk.height=Math.round(cv.height*992/cv.width);bk.getContext('2d').drawImage(cv,0,0,bk.width,bk.height);
+        const bb=await new Promise((ok)=>bk.toBlob(ok,'image/jpeg',.74));bk.width=bk.height=0;
+        const bu=await post('content/img',{id:s.id,name:'page-'+String(i).padStart(total>99?3:2,'0')+'.jpg',data:await b64(bb)});if(!bu.ok)bookOk=false;
         let res;for(let k=0;k<2&&!res;k++){try{res=await ask(ctx,pagePrompt(i,total,s,part),[img],'medium')}catch(x){if(['stopped','no_key','bad_key','too_many','login','role','cap'].includes(x&&x.code))throw x}}
         res=res||{role:'other',blocks:[{t:'fig',box:[0,0,1,1],alt:'صفحة '+i}]};                       // a page Claude could not read: the whole page as a picture
         for(const b of res.blocks||[]){if(b.t!=='fig'||!Array.isArray(b.box))continue;
@@ -2784,7 +2793,7 @@ CONTENT_JS = r'''
           const up=await post('content/img',{id:s.id,name,data:await b64(blob)});if(up.ok)b.src=name;else b.t='skip'}
         cv.width=cv.height=0;out[i-1]=res;done++;say('نقرأ الصفحات: '+done+' من '+total,.05+.85*done/total)};
       let next=1;const worker=async()=>{while(next<=total)await one(next++)};await Promise.all([worker(),worker(),worker()]);
-      say('نرتّب الصفحة…',.93);const data=assemble(out,s,memo,part,total);
+      say('نرتّب الصفحة…',.93);const data=assemble(out,s,memo,part,total);if(bookOk)data.bookPages=total;
       const j=await post('content/page',{id:s.id,data});if(!j.ok)throw{code:j.error||'api'};
       say('جاهزة. تكلفة التجهيز تقريبًا '+spent.toFixed(2)+' دولار'+(saved?' ('+saved+' صفحة من قبل بدون تكلفة)':'')+'.',1);
       const it=await getItem(s.id);if(it){cur=it;show2(cur);$('#pgRun').hidden=false}preview()}

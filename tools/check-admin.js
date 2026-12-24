@@ -130,7 +130,9 @@ server.listen(0, async () => {
   const pdfB64 = Buffer.from('%PDF-1.4\n% test\n').toString('base64');
   await r.goto(B + '/admin/'); await r.fill('#lName', 'nouma'); await r.fill('#lPass', 'Review-Pass-2026!'); await r.click('#fLogin .btn'); await r.waitForSelector('#vMain', { state: 'visible' });
   const kept = await w.call('content/pdf', { id: s1.id, data: pdfB64 }), badPdf = await w.call('content/pdf', { id: s1.id, data: Buffer.from('hello').toString('base64') });
-  const pageBy = { w: await w.call('content/page', { id: s1.id, data: { v: 1, sections: [] } }), r: await r.call('content/page', { id: s1.id, data: { v: 1, memo: 'automation-from-zero', part: 2, sections: [{ kind: 'topic', n: 1, title: 'ارسم الوضع الحالي', key: 'ت', blocks: [{ t: 'p', text: 'نص' }] }] } }) };
+  const pageBy = { w: await w.call('content/page', { id: s1.id, data: { v: 1, sections: [] } }), r: await r.call('content/page', { id: s1.id, data: { v: 1, memo: 'automation-from-zero', part: 2, bookPages: 2, sections: [{ kind: 'topic', n: 1, title: 'ارسم الوضع الحالي', key: 'ت', blocks: [{ t: 'p', text: 'نص' }] }] } }) };
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]).toString('base64');
+  const bookUp = await r.call('content/img', { id: s1.id, name: 'page-01.jpg', data: jpg });
   const got = await r.call('content/page?id=' + s1.id);
   ok(kept.ok && badPdf.status === 400 && pageBy.w.status === 403 && pageBy.r.ok && got.page && got.page.sections[0].key === 'ت' && got.has_pdf && got.status === 'draft',
     'the checked PDF is kept on the server (only a real PDF); a reviewer saves the reading page as a draft (a writer can\'t)');
@@ -142,8 +144,10 @@ server.listen(0, async () => {
   const [cs, cb] = await pub('/api/pub/catalog'), [ps, pb] = await pub('/api/pub/page?m=automation-from-zero&p=2'), [fs2] = await pub('/api/pub/pdf?m=automation-from-zero&p=2');
   const anns = (await o.call('announce')).rows || [];
   ok(notYet[0] === 404 && rp.status === 403 && op.ok && /\/memos\/read\/\?m=automation-from-zero&p=2/.test(op.url) && cs === 200 && JSON.parse(cb).parts.length === 1 && ps === 200 && JSON.parse(pb).page.sections[0].key === 'ت' && fs2 === 200
-    && anns.some((a) => a.source === 'platform:' + s1.id && a.status === 'waiting' && a.interest === 'parts'),
-    'stage 3: a draft is not public; the owner (not a reviewer) publishes → the site\'s data is open on /api/pub/*, and its WhatsApp news waits an hour');
+    && anns.some((a) => a.source === 'platform:' + s1.id && a.status === 'waiting' && a.interest === 'parts')
+    && bookUp.ok && JSON.parse(cb).parts[0].book === true && (await pub('/api/pub/img?m=automation-from-zero&p=2&n=page-01.jpg'))[0] === 200
+    && (await pub('/api/pub/img?m=automation-from-zero&p=2&n=page-03.jpg'))[0] === 404,
+    'stage 3: a draft is not public; the owner (not a reviewer) publishes → the site\'s data is open on /api/pub/*, and its WhatsApp news waits an hour; flip-book pages page-NN.jpg up to bookPages (book: true)');
   await o.call('content/unpublish', { id: s1.id });
   const after = await pub('/api/pub/page?m=automation-from-zero&p=2'), anns2 = (await o.call('announce')).rows || [];
   ok(after[0] === 404 && anns2.some((a) => a.source === 'platform:' + s1.id && a.status === 'cancelled'), '«شيله من الموقع»: off the site again, and its message that had not gone out is cancelled');
