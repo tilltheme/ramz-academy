@@ -44,13 +44,13 @@ window.Site = (function () {
   const pub = (a) => a.parts.filter(live);
   const firstPart = () => { const a = C().memos[0]; const ps = a ? pub(a) : []; return ps[0]; };   // «ابدأ القراءة» starts at the first part
   const header = (el, active) => {
-    const R = root(), l = firstPart(), back = !!(window.Resume && Resume.get()), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
+    const R = root(), l = firstPart(), items = [['home', 'الرئيسية', R + 'index.html'], ['about', 'عن الأكاديمية', R + 'index.html#about'], ['memos', 'المذكرات', R + 'memos/index.html'], ['courses', 'الدورات', R + 'courses/index.html'], ['team', 'من نحن', R + 'index.html#team']];
     el.className = 'top';
     el.innerHTML = `<a class="brand" href="${R}index.html" id="top"><span class="mark"><img src="${mark()}" alt="رمـز"></span><span class="ar">أكاديمية رمـز</span></a>
       <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
-      ${back && active !== 'progress' ? `<a class="btn ink" href="${R}progress/index.html" style="font-size:15px;padding:11px 18px 12px">تقدّمي<i data-ic="chart"></i></a>`
-        : l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
-    if (back && active !== 'progress') Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
+      ${l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
+    // the same header for everyone (owner, 24 Dec: «ابيها الرئيسية وزائر الموقع هو بنفسه يروح يتصفح اللي يبي»): no «كمّل من حيث وقفت» box,
+    // no «تقدّمي» in place of «ابدأ القراءة»; «تقدّمي» stays in the footer
   };
   // readers' login lives in the courses only (owner, 23 Dec): «تسجيل الدخول» in the header, or «دوراتي» once signed in
   const loginBtn = (el) => {
