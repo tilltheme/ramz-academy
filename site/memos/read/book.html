@@ -300,20 +300,6 @@
   :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
   .stage-wrap { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; }
   .scaler { position: absolute; left: 50%; top: calc(50% - 12px); transform-origin: 0 0; }
-  .book { position: relative; perspective: 3200px; transition: transform .7s cubic-bezier(.3,.1,.2,1); }
-  .slot { position: absolute; top: 0; box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); }
-  .slot:empty { box-shadow: none; }
-  .book.two .slot.r::before, .book.two .slot.l::after { content: ""; position: absolute; top: 0; bottom: 0; width: 46px; z-index: 3; pointer-events: none; }
-  .book.two .slot.r::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.16), transparent); }
-  .book.two .slot.l::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.18), transparent); }
-  .leaf { position: absolute; top: 0; transform-style: preserve-3d; z-index: 5; display: none; }
-  .leaf .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; background: var(--paper); }
-  .leaf .face.back { transform: rotateY(180deg); }
-  .leaf .shade { position: absolute; inset: 0; pointer-events: none; z-index: 4; opacity: 0; }
-  .leaf.go .shade { animation: shade var(--dur) ease-in-out; }
-  .leaf .face.front .shade { background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
-  .leaf .face.back .shade { background: linear-gradient(270deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
-  @keyframes shade { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
   .nav { height: 70px; flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; color: var(--paper); }
   .nav .rd { width: 46px; height: 46px; border-radius: 50%; background: rgba(242,239,232,.08); display: grid; place-items: center; }
   .nav .rd svg { color: var(--signal); }
@@ -353,6 +339,7 @@
   .page.pic { padding: 0; }
   .page.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>
+<link rel="stylesheet" href="../../assets/flipbook.css?v=88aa2798f4">
 </head>
 <body>
 
@@ -391,6 +378,7 @@
 <script src="../../assets/organic.js?v=ed30a86558"></script>
 <script src="../../assets/catalog.js?v=8e98708bde"></script>
 <script src="../../assets/resume.js?v=8cfd962967"></script>
+<script src="../../assets/flipbook.js?v=c456732999"></script>
 <script>
 (async function () {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -440,78 +428,22 @@
   if (data.pdf) $('#bkPdf').href = data.pdf; else $('#bkPdf').hidden = true;
   const pages = $$('#store .page');
 
-  // ================= the flip-book =================
-  const book = $('#book'), slotR = $('#slotR'), slotL = $('#slotL'), leaf = $('#leaf'), scaler = $('#scaler');
-  const N = pages.length, DUR = 900;
-  let two = true, k = 0, busy = false, PW = 0, PH = 0;
-  const clone = (i) => (i >= 0 && i < N ? pages[i].cloneNode(true) : null);
-  const put = (slot, i) => { slot.innerHTML = ''; const c = clone(i); if (c) slot.appendChild(c); };
-  // two-page spreads, read right to left: spread k shows page 2k-1 on the right and 2k on the left
-  const R_ = (s) => 2 * s - 1, L_ = (s) => 2 * s;
-  const maxK = () => (two ? Math.floor(N / 2) : N - 1);
-  const layout = () => {
-    two = innerWidth >= 900 && innerWidth / innerHeight > 1.05;
-    PW = pages[0].offsetWidth; PH = pages[0].offsetHeight;
-    const wrap = $('#stageWrap'), aw = wrap.clientWidth - 40, ah = wrap.clientHeight - 64;
-    const bw = two ? PW * 2 : PW, sc = Math.min(aw / bw, ah / PH);
-    book.style.width = bw + 'px'; book.style.height = PH + 'px';
-    [slotR, slotL, leaf].forEach((e) => { e.style.width = PW + 'px'; e.style.height = PH + 'px'; });
-    slotR.style.left = (two ? PW : 0) + 'px'; slotL.style.left = '0px'; slotL.style.display = two ? '' : 'none';
-    book.classList.toggle('two', two);
-    scaler.style.transform = `scale(${sc}) translate(-50%, -50%)`;
-    $('#jump').max = maxK();
-  };
-  const shift = () => { if (!two) { book.style.transform = ''; return; }
-    const r = R_(k), l = L_(k); book.style.transform = r < 0 ? `translateX(${PW / 2}px)` : l >= N ? `translateX(${-PW / 2}px)` : 'translateX(0)'; };
-  const label = () => {
-    const c = $('#count');
-    if (two) { const r = R_(k), l = L_(k), a = [r, l].filter((i) => i >= 0 && i < N).map((i) => i + 1); c.innerHTML = `الصفحة <b>${a.join('–')}</b> من ${N}`; }
-    else c.innerHTML = `الصفحة <b>${k + 1}</b> من ${N}`;
-    $('#prev').disabled = k <= 0; $('#next').disabled = k >= maxK(); $('#jump').value = k;
-    if (window.Resume && k > 0) Resume.set(bookState());
-  };
-  const show = () => { if (two) { put(slotR, R_(k)); put(slotL, L_(k)); } else put(slotR, k); shift(); label(); };
-  const faces = (front, back) => { const [f, b] = leaf.children; f.innerHTML = '<div class="shade"></div>'; b.innerHTML = '<div class="shade"></div>';
-    const cf = clone(front), cb = clone(back); if (cf) f.prepend(cf); if (cb) b.prepend(cb); };
-  const flip = (dir) => {
-    if (busy) return; const nk = k + dir; if (nk < 0 || nk > maxK()) return; busy = true;
-    leaf.style.transition = 'none'; leaf.style.setProperty('--dur', DUR + 'ms');
-    let from, to;
-    if (two) {
-      if (dir > 0) { faces(L_(k), R_(nk)); leaf.style.left = '0px'; leaf.style.transformOrigin = 'right center'; from = 0; to = 180; put(slotL, L_(nk)); }
-      else { faces(R_(k), L_(nk)); leaf.style.left = PW + 'px'; leaf.style.transformOrigin = 'left center'; from = 0; to = -180; put(slotR, R_(nk)); }
-    } else {
-      leaf.style.left = '0px'; leaf.style.transformOrigin = 'right center';
-      if (dir > 0) { faces(k, -1); from = 0; to = 180; put(slotR, nk); }
-      else { faces(nk, -1); from = 180; to = 0; }
-    }
-    leaf.style.transform = `rotateY(${from}deg)`; leaf.style.display = 'block'; leaf.classList.remove('go');
-    void leaf.offsetWidth;
-    leaf.style.transition = `transform ${DUR}ms cubic-bezier(.35,.1,.25,1)`; leaf.classList.add('go'); leaf.style.transform = `rotateY(${to}deg)`;
-    k = nk; shift(); label();
-    setTimeout(() => { show(); leaf.style.display = 'none'; leaf.classList.remove('go'); busy = false; }, DUR + 20);
-  };
+  // ================= the flip-book: assets/flipbook.js =================
+  let fb = null;
+
   // ---------- «كمّل من حيث وقفت» ----------
   const BOOK = `memos/read/book.html?m=${M}&p=${N0}`;
-  const pageNow = () => two ? Math.max(1, R_(k) + 1) : k + 1;
+  const pageNow = () => (fb ? fb.pageNow() : 1);
   const bookState = () => ({ memo: MEMO.slug, memoTitle: `${MEMO.title} ${MEMO.titleHl}`, part: PART.n, partName: `${PART.name} (كتاب)`, mode: 'book', label: `الصفحة ${pageNow()}`, href: `${BOOK}&pg=${pageNow()}` });
-  const go = (pageIndex) => { k = two ? Math.min(maxK(), Math.floor((pageIndex + 1) / 2)) : pageIndex; show(); };
+  const go = (pageIndex) => { if (fb) fb.go(pageIndex); };
+  const onTurn = () => { if (window.Resume && fb && fb.k() > 0) Resume.set(bookState()); };
 
-  $('#next').addEventListener('click', () => flip(1));
-  $('#prev').addEventListener('click', () => flip(-1));
-  $('#jump').addEventListener('input', (e) => { k = +e.target.value; show(); });
-  addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('textarea, input')) return; if (e.key === 'ArrowLeft') flip(1); if (e.key === 'ArrowRight') flip(-1); });
-  // click the left half to go forward, the right half to go back (an Arabic book opens to the right)
-  $('#stageWrap').addEventListener('click', (e) => { if (e.target.closest('[data-go], mark.hl-mark') || String(getSelection()).trim()) return; const r = book.getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) flip(1); else flip(-1); });
-  
-  let sx = null; $('#stageWrap').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
-  $('#stageWrap').addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) flip(dx > 0 ? 1 : -1); });
   $('#print').addEventListener('click', () => print());
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const was = two, first = two ? Math.max(0, R_(k)) : k; layout(); if (was !== two) go(first); else { show(); } }, 120); });
 
   const imgs = $$('#store img').slice(0, 3).map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }));
   Promise.all([document.fonts.ready, ...imgs]).then(() => {
-    layout(); const q = new URLSearchParams(location.search).get('pg'); if (q) go(+q - 1); else show();
+    fb = Flipbook.create({ pages, dragZone: 1, ignoreClick: (e) => !!e.target.closest('a, button'), onTurn });
+    const q = new URLSearchParams(location.search).get('pg'); if (q) go(+q - 1); else fb.show();
     if (window.Resume) {
       const saver = Resume.mount({ root: '../../', state: bookState, fab: false });
       $('#saveBtn').addEventListener('click', (e) => { e.stopPropagation(); saver.open(); });
