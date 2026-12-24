@@ -1,0 +1,32 @@
+/* أكاديمية رمـز — the flip book every part's «كتاب» shares (assets/flipbook.js): the spread, the spine, the pages' edges,
+   and the folding page with its crease and shadows. Loaded after a book page's own styles. */
+.stage-wrap { touch-action: pan-y pinch-zoom; }
+.stage-wrap.fb-grab, .stage-wrap.fb-grab * { cursor: grab !important; }
+.stage-wrap.fb-drag, .stage-wrap.fb-drag * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.book { position: relative; transition: transform .8s cubic-bezier(.3,.1,.2,1); }
+.book img { -webkit-user-drag: none; }
+.slot { position: absolute; top: 0; z-index: 2; box-shadow: 0 34px 70px -30px rgba(0,0,0,.7), 0 2px 6px rgba(0,0,0,.22); }
+.slot:empty { box-shadow: none; }
+/* the spine: each page darkens softly into the fold */
+.book.two .slot.r::before, .book.two .slot.l::after { content: ""; position: absolute; top: 0; bottom: 0; width: 70px; z-index: 3; pointer-events: none; }
+.book.two .slot.r::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,.07) 30%, rgba(0,0,0,0)); }
+.book.two .slot.l::after { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.24), rgba(0,0,0,.08) 30%, rgba(0,0,0,0)); }
+/* the pages' edges: read ones on the right, still to read on the left, as thick as there are pages */
+.fb-edge { position: absolute; top: 3px; bottom: 3px; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #F4F1EA 0 1px, #D6CFC1 1px 2px); box-shadow: 0 30px 60px -28px rgba(0,0,0,.7);
+  transition: width .5s ease; }
+.fb-edge.l { right: 100%; width: var(--sl, 0px); border-radius: 4px 0 0 4px; }
+.fb-edge.r { left: 100%; width: var(--sr, 0px); border-radius: 0 4px 4px 0; }
+/* a turn: drawn over the spread */
+.leaf { position: absolute; top: 0; left: 0; z-index: 5; display: none; pointer-events: none; }
+.fb-under, .fb-front, .fb-hold, .fb-flap { position: absolute; inset: 0; }
+.fb-front .fb-sheet { box-shadow: none; }
+.fb-sheet { position: absolute !important; top: 0; margin: 0 !important; }
+.fb-blank { background: var(--paper, #F2EFE8); }
+.fb-back { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.fb-back .fb-sheet { left: 0 !important; }
+.fb-grad { position: absolute; display: block; transform-origin: 0 50%; pointer-events: none; }
+.fb-flap .fb-grad { background: linear-gradient(90deg, rgba(0,0,0,.30), rgba(0,0,0,.10) 10%, rgba(255,255,255,.16) 34%, rgba(255,255,255,.04) 62%, rgba(0,0,0,.06)); }
+.fb-under .fb-grad { background: linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.14) 35%, rgba(0,0,0,0)); }
+@media (prefers-reduced-motion: reduce) { .book, .fb-edge { transition: none; } }
+@media print { .fb-edge, .leaf { display: none !important; } }
