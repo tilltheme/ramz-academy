@@ -1224,8 +1224,11 @@ details.reveal > p { background: var(--paper); border-radius: 18px; padding: 14p
 /* the four tracks while no course is open: a card each, like a course listing — picture, by, «قادمة», title */
 .tracks { list-style: none; padding: 0; margin: 30px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .track { background: #FBFAF6; border-radius: 28px; padding: 14px; box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; min-width: 0; }
-.tk-art { border-radius: 20px; overflow: hidden; background: var(--ink); aspect-ratio: 560 / 300; }
-.tk-svg { display: block; width: 100%; height: 100%; }
+.tk-art { border-radius: 20px; overflow: hidden; background: var(--ink); aspect-ratio: 16 / 9; }
+.tk-art img { display: block; width: 100%; height: 100%; object-fit: cover; animation: tkDrift 16s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+.track:nth-child(2n) .tk-art img { animation-delay: -8s; }
+@keyframes tkDrift { from { transform: scale(1); } to { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .tk-art img { animation: none; } }
 .tk-body { padding: 18px 10px 12px; }
 .tk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .tk-by { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--ink); }
