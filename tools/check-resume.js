@@ -28,11 +28,12 @@ const PART = 'memos/automation-from-zero/part-1/';
   fs.writeFileSync(path.join(OUT, 'reminder-sample.ics'), ics);
   await p.keyboard.press('Escape');
 
-  // 2) back later, on the home page: «كمّل من حيث وقفت»
+  // 2) back later, on the home page: no box on top (owner, 24 Dec); «تقدّمي» in the menu, and «كمّل القراءة» there
   await p.goto(u('index.html')); await ready(); await p.waitForTimeout(300);
-  ok(await p.isVisible('.rz-banner'), 'home shows «كمّل من حيث وقفت»');
+  ok((await p.locator('.rz-banner').count()) === 0 && /ابدأ القراءة/.test(await p.locator('.top .nav .btn').textContent()), 'home: no «كمّل» box on top, the same header as anyone');
   await p.screenshot({ path: path.join(OUT, '2-home-banner.png'), clip: { x: 0, y: 0, width: 1440, height: 420 } });
-  await p.click('.rz-banner .rz-btn'); await p.waitForURL(/part-1\/index\.html\?at=t3/); await ready(); await p.waitForTimeout(400);
+  await p.click('footer a[href$="progress/index.html"]'); await ready(); await p.waitForSelector('#pgNow .btn');
+  await p.click('#pgNow .btn'); await p.waitForURL(/part-1\/index\.html\?at=t3/); await ready(); await p.waitForTimeout(400);
   const near = await p.evaluate(() => Math.abs(document.getElementById('t3').getBoundingClientRect().top));
   ok(near < 120, 'the resume link opens right at the place (' + Math.round(near) + 'px from the top)');
   await p.screenshot({ path: path.join(OUT, '3-opened-at-place.png') });
