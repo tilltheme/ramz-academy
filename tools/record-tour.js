@@ -198,7 +198,7 @@ const OVERLAY = () => {
   await p.goto(SITE); await p.waitForFunction(() => document.body.dataset.ready === '1');
   await move(W / 2, 400, 1); await wait(900);
   await cap('«تقدّمي» يرجّعك لمكانك');
-  await hover('.top .nav .btn', 1200);
+  await hover('footer a[href$="progress/index.html"]', 1200);
   await p.mouse.down(); await p.mouse.up();
   await p.waitForSelector('#pgNow .btn'); await wait(900);
   await hover('#pgNow .btn', 1600);

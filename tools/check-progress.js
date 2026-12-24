@@ -59,7 +59,7 @@ server.listen(0, async () => {
   ok((await a.locator('.pg-q').count()) === 1 && /ملاحظتي على السطر/.test(await a.text('.pg-q')) && /منها 1 بملاحظة/.test(await a.text('#pgStats')), 'highlights: one, with its note');
   ok(!(await a.isDisabled('#pgMoveBtns [data-a="copy"]')), 'now there is something to carry');
   await a.open('/');
-  ok(/تقدّمي/.test(await a.text('.top .nav .btn')) && (await a.locator('.rz-banner').count()) === 0, 'home, returning reader: «تقدّمي» in the header, no «كمّل» box on top');
+  ok(/ابدأ القراءة/.test(await a.text('.top .nav .btn')) && (await a.locator('.rz-banner').count()) === 0 && (await a.locator('footer a[href$="progress/index.html"]').count()) >= 1, 'home, returning reader: the same header as anyone («ابدأ القراءة», no «كمّل» box); «تقدّمي» in the footer');
   await a.open(PG);
   ok((await a.locator('.rz-banner').count()) === 0, '«تقدّمي» itself has no «كمّل» banner (its own card shows the place)');
   const link1 = await a.moveLink();
