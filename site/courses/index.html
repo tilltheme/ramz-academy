@@ -75,31 +75,15 @@
 <script src="../assets/organic.js?v=ed30a86558"></script>
 <script src="../assets/catalog.js?v=ca33bed3f7"></script>
 <script src="../assets/resume.js?v=8cfd962967"></script>
+<script src="../assets/track-art.js?v=c04329cf66"></script>
 <script src="../assets/site.js?v=96907db895"></script>
 <script>
   Site.header(document.getElementById('hdr'), 'courses');
   Site.footer(document.getElementById('ftr'));
   (async () => {
     Site.loginBtn();
-    // each track's picture: dark blocks on the orange line, the middle block lit with the track's icon (no photos: the brand's own shapes)
-    document.querySelectorAll('.tk-svg').forEach((svg, k) => {
-      const W = 560, H = 300, rr = (x, y, w, h, r) => RamzOrganic.smoothPoly([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]], 0.42);
-      const blk = (x, y, w, h, lit) => { const r = w * .24, sd = w * .11;
-        return `<path d="${rr(x - sd, y + sd * .5, w, h, r)}" fill="${lit ? '#B8401A' : '#1B1B1A'}"/><path d="${rr(x, y, w, h, r)}" fill="url(#${lit ? 'to' : 'tg'}${k})"/>
-          <path d="${rr(x + w * .16, y + h * .09, w * .68, h * .07, h * .035)}" fill="#fff" opacity="${lit ? .22 : .07}"/>`; };
-      const base = 236, line = `M-10,${base - 30} C${W * .3},${base - 10} ${W * .62},${base + 6} ${W + 10},${base - 18}`;
-      let g = `<defs><linearGradient id="tb${k}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#2A2A28"/><stop offset="1" stop-color="#141413"/></linearGradient>
-        <linearGradient id="tg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A37"/><stop offset="1" stop-color="#242422"/></linearGradient>
-        <linearGradient id="to${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient>
-        <radialGradient id="th${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF5A1F" stop-opacity=".32"/><stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/></radialGradient>
-        <filter id="tw${k}" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs>
-        <rect width="${W}" height="${H}" fill="url(#tb${k})"/><ellipse cx="${W / 2}" cy="${base - 70}" rx="230" ry="120" fill="url(#th${k})"/>
-        <path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="8" opacity=".45" filter="url(#tw${k})"/><path d="${line}" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`;
-      g += blk(62, base - 96, 86, 74, false) + blk(412, base - 104, 86, 80, false) + blk(218, base - 168, 132, 132, true);
-      // the track's icon on the lit block (the site's own icon, drawn in ink)
-      g += Site.icon(svg.dataset.track, 64).replace('<svg ', `<svg x="${218 + 66 - 32}" y="${base - 168 + 66 - 32}" style="color:#141413" `).replace('stroke-width="2.2"', 'stroke-width="2"');
-      svg.innerHTML = g;
-    });
+    // each track's picture moves (assets/track-art.js): automation, AI, cybersecurity, content design
+    document.querySelectorAll('.tk-svg').forEach((svg, k) => TrackArt.draw(svg, svg.dataset.track, k));
     const { list, cur, preview } = await Site.courses(), $ = (q) => document.querySelector(q);
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (list.length) {
