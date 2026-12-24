@@ -33,10 +33,10 @@
 </div>
 
 <script src="../../assets/organic.js?v=ed30a86558"></script>
-<script src="../../assets/catalog.js?v=ca33bed3f7"></script>
+<script src="../../assets/catalog.js?v=8e98708bde"></script>
 <script src="../../assets/resume.js?v=8cfd962967"></script>
 <script src="../../assets/highlights.js?v=6da637884c"></script>
-<script src="../../assets/site.js?v=e5a21c2bee"></script>
+<script src="../../assets/site.js?v=1fe6571d51"></script>
 <script src="../../assets/reader.js?v=b92c568938"></script>
 <script>
 (async function () {
@@ -67,6 +67,7 @@
     pages: page.pages || part.pages, topics: topics.map((s) => s.title), keys: KEYS,
     store: part.store || { done: `done:${M}:${N}`, open: `open:${M}:${N}` } });
   ['book', 'minutes', 'practiceMinutes', 'skills', 'chapters'].forEach((k) => delete part[k]);   // a hand-made part's details aren't this page's
+  if (page.bookPages > 0) part.book = `memos/read/book.html?m=${M}&p=${N}`;
 
   const memoName = memo.titleHl ? `${memo.title} ${memo.titleHl}` : (page.memoTitle || memo.title);
   document.title = `${memoName} · ${part.name} — أكاديمية رمـز`;
@@ -129,6 +130,7 @@
         <div class="hero-meta">${page.pages ? `<span><i></i>${page.pages} صفحة</span>` : ''}<span>${esc(part.name)}</span></div>
         <div class="hero-cta">
           <a class="btn ink" href="#ch">ابدأ القراءة<i data-ic="arrow"></i></a>
+          ${page.bookPages > 0 ? `<a class="btn line" href="book.html?m=${M}&p=${N}">كتاب<i data-ic="book"></i></a>` : ''}
           ${pdf ? `<a class="btn line" href="${pdf}" download>حمّل PDF<i data-ic="down"></i></a>` : ''}
         </div>
       </div>

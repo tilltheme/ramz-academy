@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
     if (w === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(require('fs').readFileSync(require('path').resolve(__dirname, 'fixtures', 'pub-fig-wide.jpg'))); }
     if (w === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
     res.writeHead(200, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify(w === '/api/pub/page' ? { ok: true, page: { ...fx, img: '/api/pub/img?n=', pdf: '/api/pub/pdf' } }
+    return res.end(JSON.stringify(w === '/api/pub/page' ? { ok: true, page: { ...fx, bookPages: 4, img: '/api/pub/img?n=', pdf: '/api/pub/pdf' } }
       : { ok: true, parts: [{ memo: fx.memo, part: fx.part, partName: fx.partName, memoTitle: fx.memoTitle, pages: fx.pages, url: `/memos/read/?m=${fx.memo}&p=${fx.part}` }] }));
   }
   // the example course (a test fixture) on the preview pages; the public courses.json has none
@@ -28,7 +28,7 @@ const server = http.createServer((req, res) => {
   if (!f.startsWith(DIST) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404, { 'content-type': TYPES['.html'] }); return res.end(fs.readFileSync(path.join(DIST, '404.html'))); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
-const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/read/?m=automation-from-zero&p=3', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-1/book.html'];
+const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/read/?m=automation-from-zero&p=3', '/memos/read/book.html?m=automation-from-zero&p=3', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-1/book.html', '/memos/automation-from-zero/part-2/book.html'];
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 // every page loads its stylesheets and scripts by their current version (?v=…), so a phone never mixes old files with a new page
 { let r = ''; try { r = require('child_process').execFileSync('node', [path.join(__dirname, 'stamp-assets.js'), '--check'], { encoding: 'utf8' }); ok(true, 'pages load the current versions of their files'); }
@@ -50,7 +50,7 @@ server.listen(0, async () => {
       const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
       const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *' });
       const fonts = new Set(); for (const nodeId of nodeIds) { try { (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.forEach((f) => fonts.add(f.familyName)); } catch (_) {} }
-      const broken = await p.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src));
+      const broken = await p.evaluate(() => [...document.images].filter((i) => !i.naturalWidth && !(i.loading === 'lazy' && !i.complete)).map((i) => i.src));
       const hscroll = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       const other = [...fonts].filter((f) => !/^Alan Sans/.test(f));
       ok(!errs.length && !failed.length && !outside.length && !other.length && !broken.length && hscroll <= 0,

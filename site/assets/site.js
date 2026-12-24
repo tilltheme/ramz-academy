@@ -81,7 +81,7 @@ window.Site = (function () {
       Object.assign(p, { pub: true, soon: false, read: x.url.slice(1), pdf: `api/pub/pdf?m=${encodeURIComponent(x.memo)}&p=${n}`,
         name: x.partName || p.name || '', pages: x.pages || p.pages, store: p.store || { done: `done:${x.memo}:${n}`, open: `open:${x.memo}:${n}` } });
       if (Array.isArray(x.topics) && x.topics.length) { p.topics = x.topics; if (Array.isArray(x.keys)) p.keys = x.keys; }
-      delete p.book;
+      if (x.book) p.book = `memos/read/book.html?m=${encodeURIComponent(x.memo)}&p=${n}`; else delete p.book;
       changed = true;
     });
     return changed;

@@ -5,7 +5,7 @@
   "scripts": {
     "check": "node tools/check-site.js",
     "pdf": "node tools/build-pdf.js",
-    "pdf:2": "cd tools/part-2 && python3 build.py && node render.js && python3 set_meta.py part2.pdf && cp part2.pdf ../../site/memos/automation-from-zero/part-2/automation-from-zero-part-2.pdf && python3 worksheet.py part2.pdf ../../site/memos/automation-from-zero/part-2/automation-from-zero-part-2-worksheet.pdf",
+    "pdf:2": "cd tools/part-2 && python3 build.py && node render.js && python3 set_meta.py part2.pdf && cp part2.pdf ../../site/memos/automation-from-zero/part-2/automation-from-zero-part-2.pdf && python3 worksheet.py part2.pdf ../../site/memos/automation-from-zero/part-2/automation-from-zero-part-2-worksheet.pdf && sh book_pages.sh part2.pdf ../../site/memos/automation-from-zero/part-2/pages",
     "share-card": "node tools/share-card.js",
     "check-resume": "node tools/check-resume.js",
     "check-highlights": "node tools/check-highlights.js",
@@ -18,7 +18,8 @@
     "gate-video": "node tools/record-gate.js",
     "pdf-video": "node tools/record-pdf-video.js",
     "tour": "node tools/record-tour.js",
-    "check-admin": "node tools/check-admin.js"
+    "check-admin": "node tools/check-admin.js",
+    "check-pub-read": "NODE_PATH=/opt/node22/lib/node_modules node tools/check-pub-read.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"
