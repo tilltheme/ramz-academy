@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 });
 // part-1 twice: as a first visit (the practice still locked) and with the practice open (?open)
-const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/read/?m=automation-from-zero&p=3', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/404.html'];
+const PAGES = ['/', '/memos/', '/courses/', '/subscribe/', '/privacy/', '/progress/', '/login/', '/courses/?preview', '/courses/register/?c=example-automation-basics&preview', '/courses/done/?e=x&t=y', '/courses/my/', '/memos/read/?m=automation-from-zero&p=3', '/memos/automation-from-zero/', '/memos/automation-from-zero/part-1/', '/memos/automation-from-zero/part-1/?open', '/memos/automation-from-zero/part-2/', '/memos/automation-from-zero/part-2/?open', '/memos/automation-from-zero/part-1/book.html', '/memos/automation-from-zero/part-2/book.html', '/404.html'];
 const WIDTHS = [280, 320, 360, 384, 412], SCALES = [1, 1.15, 1.3];
 
 // runs in the page: every line of text that is cut off or can't be seen

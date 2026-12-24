@@ -62,7 +62,7 @@ window.CATALOG = {
           topics: ['ارسم الوضع الحالي', 'ابحث عن سبب المشكلة', 'صمّم الطريقة الجديدة', 'حدّد من يفعل ماذا', 'استعدّ للأخطاء'],
           keys: ['ت', 'ص', 'م', 'ي', 'م'],   // «تصميم», printed in the PDF at the foot of pages 8, 10, 13, 15 and 17
           store: { done: 'done:automation-from-zero:2', open: 'practiceOpen:automation-from-zero:2' },
-          read: 'memos/automation-from-zero/part-2/index.html',
+          read: 'memos/automation-from-zero/part-2/index.html', book: 'memos/automation-from-zero/part-2/book.html',
           pdf: 'memos/automation-from-zero/part-2/automation-from-zero-part-2.pdf'
         },
         { n: 3, name: 'الجزء الثالث' }
