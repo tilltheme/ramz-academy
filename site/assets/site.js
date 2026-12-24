@@ -50,7 +50,7 @@ window.Site = (function () {
       <nav class="nav" aria-label="القائمة الرئيسية">${items.map(([k, t, h]) => `<a href="${h}"${k === active ? ' class="cur"' : ''}>${t}</a>`).join('')}
       ${back && active !== 'progress' ? `<a class="btn ink" href="${R}progress/index.html" style="font-size:15px;padding:11px 18px 12px">تقدّمي<i data-ic="chart"></i></a>`
         : l ? `<a class="btn ink" href="${R + l.read}" style="font-size:15px;padding:11px 18px 12px">ابدأ القراءة<i data-ic="arrow"></i></a>` : ''}</nav>`;
-    if (back && active !== 'progress') Resume.banner(el, R);   // «كمّل من حيث وقفت» when this device remembers a place
+    // no «كمّل من حيث وقفت» box on top any more (owner, 24 Dec: the site opens on its own header, phone too): «تقدّمي» in the menu takes the reader back
   };
   // readers' login lives in the courses only (owner, 23 Dec): «تسجيل الدخول» in the header, or «دوراتي» once signed in
   const loginBtn = (el) => {
