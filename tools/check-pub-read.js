@@ -14,17 +14,18 @@ const M = PAGE.memo, N = PAGE.part, WIDE = fs.readFileSync(path.resolve(__dirnam
 // the platform's own example (the shape its real pages have, tools/fixtures/pub-page-example.json) as part 4; part 5: one topic
 // without its letter and no word; part 6: no practical at all
 const REAL = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'fixtures', 'pub-page-example.json'), 'utf8'));
-const VARIANT = { 3: PAGE, 4: { ...REAL, part: 4 },
+const BOOKN = 6;   // part 3's PDF pages as pictures (page-01.jpg …)
+const VARIANT = { 3: { ...PAGE, bookPages: BOOKN }, 4: { ...REAL, part: 4 },
   5: { ...PAGE, part: 5, word: '', keys: ['ت', null, 'غ', 'ي', 'ل'], sections: PAGE.sections.map((x) => (x.n === 2 ? { ...x, key: null } : x)) },
   6: { ...PAGE, part: 6, sections: PAGE.sections.filter((x) => x.kind !== 'practice') } };
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname;
   const json = (code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-  if (p === '/api/pub/catalog') return json(200, { ok: true, parts: [{ memo: M, part: N, partName: PAGE.partName, memoTitle: PAGE.memoTitle, pages: PAGE.pages, url: `/memos/read/?m=${M}&p=${N}`, published_at: '2026-12-23 18:00:00',
+  if (p === '/api/pub/catalog') return json(200, { ok: true, parts: [{ memo: M, part: N, partName: PAGE.partName, memoTitle: PAGE.memoTitle, pages: PAGE.pages, url: `/memos/read/?m=${M}&p=${N}`, published_at: '2026-12-23 18:00:00', book: true,
     topics: PAGE.sections.filter((s) => s.kind === 'topic').map((s) => s.title), keys: PAGE.keys, word: PAGE.word }] });
   if (p === '/api/pub/page') { const v = u.searchParams.get('m') === M && VARIANT[+u.searchParams.get('p')], n = +u.searchParams.get('p');
     return v ? json(200, { ok: true, page: { ...v, img: `/api/pub/img?m=${M}&p=${n}&n=`, pdf: `/api/pub/pdf?m=${M}&p=${n}` } }) : json(404, { ok: false }); }
-  if (p === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(WIDE); }
+  if (p === '/api/pub/img') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(/^page-\d{2,3}\.jpg$/.test(u.searchParams.get('n') || '') ? JPG : WIDE); }
   if (p === '/api/pub/pdf') { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4\n%%EOF'); }
   if (p === '/api/auth/me') return json(200, { ok: true, in: false, gate: false, ready: true });
   if (p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
@@ -103,6 +104,22 @@ server.listen(0, async () => {
   // no practical: no lock, no «التطبيق العملي» in the list
   await d.goto(B + `/memos/read/?m=${M}&p=6`); await ready(d);
   ok(await d.locator('#gateNote[hidden]').count() === 1 && await d.locator('#tocGate[hidden]').count() === 1 && await d.locator('#practice[hidden]').count() === 1, 'no practical in the part: no lock and no «التطبيق العملي» in the topics list');
+
+  // ---- the book: the PDF's pages as pictures, flipped like the hand-made parts' books ----
+  await d.goto(B + URLP); await ready(d);
+  ok((await d.getAttribute('.hero-cta a[href^="book.html"]', 'href')) === `book.html?m=${M}&p=${N}`, 'the reading page: «كتاب» beside «حمّل PDF»');
+  await d.goto(B + `/memos/read/book.html?m=${M}&p=${N}`); await ready(d);
+  ok(await d.locator('#store .page').count() === BOOKN && /أتمتة الأعمال/.test(await d.title()) && /الصفحة/.test(await d.text('#count')), `the book: ${BOOKN} pages, its title, the page count`);
+  ok(await d.evaluate(() => [...document.querySelectorAll('#book img')].some((i) => i.complete && i.naturalWidth > 0)), 'the book: the pages show (from /api/pub/img …page-NN.jpg)');
+  await d.click('#next'); await d.waitForTimeout(1200);
+  ok(/2–3|2-3/.test(await d.text('#count')) || /3/.test(await d.text('#count')), 'the book: it turns');
+  const bs = await d.evaluate(() => JSON.parse(localStorage.getItem('ramz-academy:resume') || 'null'));
+  ok(bs && bs.href === `memos/read/book.html?m=${M}&p=${N}&pg=2`, '«كمّل من حيث وقفت» keeps the book\'s page (…&pg=2)');
+  await d.goto(B + `/memos/read/book.html?m=${M}&p=9`); await ready(d);
+  ok(/مو منشور/.test(await d.text('#stageWrap')), 'a book that isn\'t published says so');
+  await d.goto(B + '/memos/automation-from-zero/'); await ready(d);
+  await d.waitForFunction(() => [...document.querySelectorAll('#partList a')].some((a) => /memos\/read\/book\.html/.test(a.getAttribute('href'))));
+  ok(true, 'the memo page: part 3 gets «كتاب» to its book');
 
   // ---- not published ----
   await d.goto(B + `/memos/read/?m=${M}&p=9`); await ready(d);
