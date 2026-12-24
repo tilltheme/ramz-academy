@@ -2418,7 +2418,11 @@ CONTENT_JS = r'''
         pages.push({n:i,w:Math.round(vp.width),h:Math.round(vp.height),text,img:cv.toDataURL('image/jpeg',.8).split(',')[1]});cv.width=cv.height=0;
         step(0,i+' من '+doc.numPages);bar(.02+.1*i/doc.numPages)}
       // which memo and part is this? Claude reads the cover and the first pages; the report is filed under what it finds
+      // free gate before anything is paid: a memo is 8–40 pages with text on them
+      if(pages.length>40||pages.length<8)throw{code:'not_memo',why:'عدد صفحاته '+pages.length+'، والمذكرة بين 8 و40 صفحة.'};
+      if(pages.filter((p)=>p.text.length>80).length<pages.length/3)throw{code:'not_memo',why:'أغلب صفحاته بدون نص نقدر نقراه (صور أو ملف ممسوح).'};
       step(1,'');const id=await identify(pages);
+      if(!id.isMemo)throw{code:'not_memo',why:id.why};
       const {slug,partN,memo,part,prev,level}=id;title=partName(slug,partN);
       $('#cDetect').hidden=false;$('#cDetect').textContent='';$('#cDetect').append(el('b',null,'عرفنا الملف: '),document.createTextNode(memoTitle(slug)+' ('+id.ord+') · '+partOnly(slug,partN)+(id.isNew?' · مذكرة جديدة ما هي في الدليل للحين':'')));
       step(2,'');const auto=checks(pages,meta,part);bar(.15);
@@ -2446,14 +2450,14 @@ CONTENT_JS = r'''
       const j=await post('content/save',{title,file:file.name,memo:slug,part:partN,pages:pages.length,guidelines:G.version,report});
       if(!j.ok)throw{code:j.error||'api'};
       step(6);bar(1);await list();await openItem(j.id);
-    }catch(x){$('#cErr').textContent=CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
+    }catch(x){if(x&&x.code==='not_memo')$('#cRun').hidden=true;$('#cErr').textContent=x&&x.code==='not_memo'?'الملف هذا مو مذكرة من الأكاديمية، فوقّفنا قبل الفحص الكامل'+(spent?' (صرفنا عليه $'+spent.toFixed(2)+' بس)':' وما صرفنا عليه شي')+'.'+(x.why?' السبب: '+x.why:''):CERR[x&&x.code]||('صار خطأ أثناء الفحص'+(x&&x.message?': '+x.message:'.'));$('#cErr').scrollIntoView({behavior:'smooth',block:'center'})}
     finally{clearInterval(tick);busy=false;$('#cStop').hidden=true;ready()}});
 
   async function identify(pages){
     const known=G.memos.map((m,i)=>({slug:m.slug,order:i+1,title:m.title,parts:m.parts.map((p)=>({n:p.n,verb:p.verb,title:p.title||'',chapter:p.chapter||'',topics:p.topics||[]}))}));
     const prompt='أنت تصنّف ملف PDF لمذكرة من «أكاديمية رمـز». كل مذكرة ثلاثة أجزاء: 1 «اكتشف»، 2 «صمّم»، 3 «شغّل». المذكرات المعروفة:\n'+JSON.stringify(known)+
       '\nالصور المرفقة هي أول صفحات الملف (الغلاف أولًا)، ومعها النص المستخرج (قد يكون ترتيب الكلمات العربية مخربطًا):\n'+pages.slice(0,3).map((p)=>'--- صفحة '+p.n+' ---\n'+p.text.slice(0,1500)).join('\n')+
-      '\n\nحدّد: أي مذكرة (من المعروفة إذا كانت هي، بنفس slug، حتى لو الإصدار مختلف أو مسودة)، وأي جزء (1 أو 2 أو 3). إذا كانت مذكرة جديدة غير المعروفة، اكتب slug "new" وعنوانها كما في الغلاف. أرجع JSON فقط:\n{"slug":"...","title":"عنوان المذكرة","part":رقم,"sure":true أو false,"why":"جملة قصيرة: من أين عرفت"}';
+      '\n\nأولًا: هل هذا الملف مذكرة تعليمية من أكاديمية رمـز (أو مسودة لها: غلاف وأجزاء ومواضيع وشرح)؟ إذا كان شيئًا آخر (فاتورة، عقد، سيرة ذاتية، عرض تقديمي، كتاب من جهة ثانية…) اكتب "memo":false ولا تكمل.\nثم حدّد: أي مذكرة (من المعروفة إذا كانت هي، بنفس slug، حتى لو الإصدار مختلف أو مسودة)، وأي جزء (1 أو 2 أو 3). إذا كانت مذكرة جديدة غير المعروفة، اكتب slug "new" وعنوانها كما في الغلاف. أرجع JSON فقط:\n{"memo":true أو false,"slug":"...","title":"عنوان المذكرة","part":رقم,"sure":true أو false,"why":"جملة قصيرة: من أين عرفت"}';
     const r=await ask('تصنيف ملفات مذكرات أكاديمية رمـز.',prompt,pages.slice(0,2).map((p)=>p.img),'low');
     let partN=Math.min(3,Math.max(1,parseInt(r.part,10)||1)),memo=G.memos.find((m)=>m.slug===r.slug),isNew=!memo,slug;
     if(memo)slug=memo.slug;
@@ -2463,7 +2467,7 @@ CONTENT_JS = r'''
     const part=memo.parts.find((p)=>p.n===partN)||{n:partN,verb:VERB[partN]},prev=memo.parts.find((p)=>p.n===partN-1)||null;
     const level=G.levels.find((l)=>l.id===memo.level)||G.levels[0];
     const i=G.memos.indexOf(memo);
-    return{slug,partN,memo,part,prev,level,isNew,ord:'المذكرة '+(ORD[i>=0?i+1:G.memos.length+1]||'الجديدة'),sure:r.sure!==false,why:String(r.why||'').slice(0,200)}}
+    return{isMemo:r.memo!==false,slug,partN,memo,part,prev,level,isNew,ord:'المذكرة '+(ORD[i>=0?i+1:G.memos.length+1]||'الجديدة'),sure:r.sure!==false,why:String(r.why||'').slice(0,200)}}
 
   function checks(pages,meta,part){const out=[],hit=(rule,page,quote,problem,fix)=>out.push({rule,page,quote,problem,fix,by:'script'});
     let au=String(meta.Author||'').trim();if(au.startsWith('\u00FE\u00FF')){const b=au.slice(2);au='';for(let i=0;i+1<b.length;i+=2)au+=String.fromCharCode((b.charCodeAt(i)<<8)|b.charCodeAt(i+1));au=au.trim()}
