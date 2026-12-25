@@ -1207,7 +1207,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if not me:
                     return self.reply(401, {'ok': False, 'error': 'login'})
                 if path == '/api/admin/me':
-                    return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file)),
+                    return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file)), 'wa': bool(load_wa(wa_file)),
                                             'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
@@ -2358,7 +2358,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     $('#me').innerHTML=(m.display?esc(m.display)+' <span style="font-size:15px;color:rgba(242,239,232,.62)">'+esc(m.who)+'</span>':esc(m.who))+' <span class="tag'+(m.role==='owner'?'':' soft')+'">'+ROLE[m.role]+'</span>';$('#pUser').value=m.who;
     $('#myEm').value=m.email||'';
     $('#navMe').innerHTML=esc(m.display||m.who)+'<small>'+ROLE[m.role]+(m.display?' · <bdi dir="ltr">'+esc(m.who)+'</bdi>':'')+'</small>';
-    const mine=NAV[m.role]||[];if(!mine.includes(tab))tab=mine[0];
+    const mine=(NAV[m.role]||[]).filter((t)=>t!=='ann'||m.wa);if(!mine.includes(tab))tab=mine[0];   // «الإعلانات» hides until WhatsApp is linked
     const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
     document.querySelectorAll('#tabs button[data-t]').forEach((b)=>{b.hidden=!mine.includes(b.dataset.t);b.setAttribute('aria-selected',String(b.dataset.t===tab));if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
     Object.keys(BOX).forEach((k)=>{const e=$('#'+BOX[k]);if(e)e.hidden=k!==tab});$('#pageT').textContent=TITLE[tab]||'';$('#note').hidden=tab!=='subs';

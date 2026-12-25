@@ -63,7 +63,7 @@ server.listen(0, async () => {
   await p.fill('#jPass', 'short'); await p.click('#jBtn'); ok(/12 حرف/.test(await text('#jErr')), 'one-time link: a short password is refused');
   await p.fill('#jPass', 'Owner-Pass-2026!'); await p.fill('#jPass2', 'Owner-Pass-2026!'); await p.click('#jBtn'); await p.waitForSelector('#homeBox:not([hidden])');
   await p.waitForFunction(() => document.querySelector('#hTotal').textContent === '1');
-  ok(await p.locator('#tabs button[data-t]:not([hidden])').count() === 7 && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its seven sections');
+  ok(await p.locator('#tabs button[data-t]:not([hidden])').count() === 6 && await p.isHidden('#tabs button[data-t=ann]') && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its six sections («الإعلانات» hidden until WhatsApp is linked)');
   await p.click('#tabs button[data-t=subs]'); await p.waitForSelector('.row');
   ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href^="https://wa.me/966501234567?text="]').count() === 1
     && /الجزء الثاني/.test(decodeURIComponent((await p.getAttribute('.row a[href^="https://wa.me/"]', 'href')).split('text=')[1])), 'admin: the person, the number and a WhatsApp button that opens with the ready message');
