@@ -143,6 +143,8 @@ server.listen(0, async () => {
   const rp = await r.call('content/publish', { id: s1.id }), op = await o.call('content/publish', { id: s1.id });
   const [cs, cb] = await pub('/api/pub/catalog'), [ps, pb] = await pub('/api/pub/page?m=automation-from-zero&p=2'), [fs2] = await pub('/api/pub/pdf?m=automation-from-zero&p=2');
   const anns = (await o.call('announce')).rows || [];
+  const waNow = (await o.call('list')).wa_text || '';
+  ok(/مذكرة «/.test(waNow) && waNow.includes('/memos/read/?m=automation-from-zero&p=2') && /^صباح الخير/.test(waNow), 'publishing from the platform turns the ready WhatsApp message to this part and its link (the greeting kept)');
   ok(notYet[0] === 404 && rp.status === 403 && op.ok && /\/memos\/read\/\?m=automation-from-zero&p=2/.test(op.url) && cs === 200 && JSON.parse(cb).parts.length === 1 && ps === 200 && JSON.parse(pb).page.sections[0].key === 'ت' && fs2 === 200
     && anns.some((a) => a.source === 'platform:' + s1.id && a.status === 'waiting' && a.interest === 'parts')
     && bookUp.ok && JSON.parse(cb).parts[0].book === true && (await pub('/api/pub/img?m=automation-from-zero&p=2&n=page-01.jpg'))[0] === 200

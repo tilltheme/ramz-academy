@@ -84,6 +84,15 @@ LOG_PAGE = 50
 WA_TEXT = ('صباح الخير ☀️\n\nيسعدنا نشاركك *الجزء الثاني* من مذكرة «أتمتة الأعمال من الصفر» ✨\n*تحليل العمليات وتصميم سير العمل*\n\n'
            'فيه تتعرّف على شغلك خطوة خطوة، وتلقى طريقة أسهل تريّحك من المهام المتكررة 😊\n\nتقدر تبدأ من هنا 👇\n'
            'https://academy.ramz.net.sa/memos/automation-from-zero/part-2/\n\nقراءة ممتعة 🧡\n*أكاديمية رمـز*')
+
+
+def wa_text_for(old, d, url, first):
+    """the ready WhatsApp message for a part just published from the platform: the same shape as the owner's, his greeting kept"""
+    greet = (old or WA_TEXT).split('\n', 1)[0].strip() or 'صباح الخير ☀️'
+    what = (f"مذكرة جديدة: *«{d.get('memoTitle', '')}»*" if first else f"*{d.get('partName', '')}* من مذكرة «{d.get('memoTitle', '')}»")
+    sub = str(d.get('subtitle') or d.get('title') or '').strip()
+    return (f"{greet}\n\nيسعدنا نشاركك {what} ✨\n" + (f"*{sub}*\n" if sub else '') +
+            f"\nخطوة جديدة تقرّبك من شغل أسهل وأذكى 😊\n\nتقدر تبدأ من هنا 👇\n{url}\n\nقراءة ممتعة 🧡\n*أكاديمية رمـز*")
 # the log's filter: each kind of action and the actions it holds
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
@@ -1623,8 +1632,10 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                         aid = make_announcement(con, 'memos' if first else 'parts',
                                                 f"{d.get('partName', '')} من مذكرة «{d.get('memoTitle', '')}»" if not first else f"مذكرة «{d.get('memoTitle', '')}»",
                                                 f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', me['name'], 'platform:' + sid)
+                    # the «واتساب» button in the signup list now opens with this part's message and link
+                    set_setting(con, 'wa_text', wa_text_for(setting(con, 'wa_text', WA_TEXT), d, f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', first))
                     log(con, me['name'], 'page-publish', r[1])
-                    return self.reply(200, {'ok': True, 'url': f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', 'announce': aid})
+                    return self.reply(200, {'ok': True, 'url': f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', 'announce': aid, 'wa_text': True})
                 con.execute("UPDATE pages SET status='draft' WHERE sub=?", (sid,))
                 con.execute("UPDATE announcements SET status='cancelled', done_at=? WHERE source=? AND status IN ('waiting','held')", (now_s(), 'platform:' + sid))
                 con.commit()
@@ -2851,7 +2862,7 @@ CONTENT_JS = r'''
   $('#pgMake').addEventListener('click',async()=>{if(cur&&cur.page&&!await sure('تجهّز صفحة القراءة من جديد؟ المسودة الحالية تتبدّل.','جهّزها'))return;makePage()});
   $('#pgView').addEventListener('click',preview);
   $('#pgPub').addEventListener('click',async()=>{if(!cur||!await sure('تنشر «'+partName(cur.memo,cur.part)+'» في موقع الأكاديمية؟ تطلع الصفحة على طول، ورسالة واتساب للمسجّلين بعد ساعة (تقدر تلغيها من «الإعلانات»).','انشر'))return;
-    const j=await post('content/publish',{id:cur.id});if(j.ok){toast('انتشرت. الرسالة تطلع بعد ساعة.');const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else $('#pgE').textContent=j.error==='not_approved'?'لازم التقرير يكون معتمد أول.':'ما انتشرت. جرّب مرة ثانية.'});
+    const j=await post('content/publish',{id:cur.id});if(j.ok){toast('انتشرت. وزر «واتساب» في المسجّلين صار برسالة هذا الجزء ورابطه.');const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}else $('#pgE').textContent=j.error==='not_approved'?'لازم التقرير يكون معتمد أول.':'ما انتشرت. جرّب مرة ثانية.'});
   $('#pgUnpub').addEventListener('click',async()=>{if(!cur||!await sure('تشيل الصفحة من الموقع؟ ترجع مسودة، ورسالتها اللي ما طلعت تنلغي.','شيلها'))return;
     const j=await post('content/unpublish',{id:cur.id});if(j.ok){toast('انشالت من الموقع.');const it=await getItem(cur.id);if(it){cur=it;show2(cur)}}});$('#pvX').addEventListener('click',()=>{$('#pv').hidden=true});
   document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#pv').hidden)$('#pv').hidden=true});
