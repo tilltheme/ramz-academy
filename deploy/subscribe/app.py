@@ -80,8 +80,12 @@ REVIEW_ROLES = ('owner', 'reviewer')                            # who sees every
 CONTENT_ONLY = ('writer', 'reviewer')                           # never the signup list, the team or the log
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
+# the ready message the «واتساب» button in the signup list opens with (the owner edits it from the list); {الاسم} = the person's first name
+WA_TEXT = ('صباح الخير ☀️\n\nيسعدنا نشاركك *الجزء الثاني* من مذكرة «أتمتة الأعمال من الصفر» ✨\n*تحليل العمليات وتصميم سير العمل*\n\n'
+           'فيه تتعرّف على شغلك خطوة خطوة، وتلقى طريقة أسهل تريّحك من المهام المتكررة 😊\n\nتقدر تبدأ من هنا 👇\n'
+           'https://academy.ramz.net.sa/memos/automation-from-zero/part-2/\n\nقراءة ممتعة 🧡\n*أكاديمية رمـز*')
 # the log's filter: each kind of action and the actions it holds
-LOG_KINDS = {'subs': ('remove', 'export', 'contacted'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
+LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
              'announce': ('announce', 'announce-cancel')}
@@ -1255,7 +1259,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if path == '/api/admin/list':
                     total, week, per = stats(con)
                     recent = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 15')]
-                    return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con), 'log': recent})
+                    return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con), 'log': recent,
+                                            'wa_text': setting(con, 'wa_text', WA_TEXT)})
                 if path == '/api/admin/login':                         # readers' login: the lock, the SMS, the numbers
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
@@ -1741,6 +1746,13 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if n:
                     log(con, me['name'], 'remove', mask(phone))
                 return self.reply(200, {'ok': True, 'removed': n})
+            if act == 'watext':                                      # the ready WhatsApp message of the signup list (owners)
+                if me['role'] != 'owner':
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                text = str(body.get('text') or '').replace('\r', '').strip()[:1500]
+                set_setting(con, 'wa_text', text or WA_TEXT)
+                log(con, me['name'], 'wa-text', '')
+                return self.reply(200, {'ok': True, 'text': text or WA_TEXT})
             if act == 'contacted':                                   # «تواصلنا معه» on/off
                 phone = norm_phone(body.get('phone'))
                 if not phone:
@@ -2002,6 +2014,7 @@ body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom
 .side .who2 b{font-size:20px;font-weight:800;direction:ltr;unicode-bidi:isolate}.side .who2 .tag{vertical-align:3px}
 .side .box{background:var(--sand);border-radius:24px;padding:16px}.side .box h3{font-size:17px;font-weight:800;margin-bottom:10px}
 .side form{display:grid;gap:10px}.side label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.watx{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.watx summary{cursor:pointer;font-weight:700;list-style:none}.watx summary::-webkit-details-marker{display:none}.watx summary::before{content:'＋ ';color:var(--signal)}.watx[open] summary::before{content:'－ '}.watx summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}.watx textarea{width:100%;margin-top:12px;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);resize:vertical}.watx .hint{font-size:13px;color:var(--muted);margin:8px 0}.watx .acts{display:flex;gap:10px;align-items:center}
 .xlrow{display:flex;gap:8px;align-items:center;margin-top:18px}.xlrow .search{flex:1;margin-top:0}
 /* the reports, grouped by memo and part */
 .mgrp{margin-top:18px;background:var(--sand);border-radius:28px;padding:16px}.mgrp>h3{font-size:20px;font-weight:800;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
@@ -2161,6 +2174,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <select id="fDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option><option value="90">آخر 3 شهور</option></select>
 <select id="fSt" aria-label="التواصل"><option value="">الكل</option><option value="waiting">بانتظار التواصل</option><option value="contacted">تواصلنا معه</option></select></div>
 <div class="xlrow"><div class="search"><input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="ابحث بالاسم أو الرقم"></div><a class="btn sig" id="xl" href="/api/admin/export.csv">حمّل Excel</a></div>
+<details class="watx" id="watx"><summary>رسالة واتساب الجاهزة <small>تنفتح مكتوبة لما تضغط «واتساب» عند أي مسجّل</small></summary>
+<textarea id="waT" rows="10" dir="rtl" aria-label="رسالة واتساب الجاهزة"></textarea>
+<p class="hint">اكتب <b>{الاسم}</b> لو تبي اسم الشخص الأول يطلع في الرسالة. والنص بين نجمتين *هكذا* يطلع عريض في واتساب.</p>
+<div class="acts"><button class="btn sig" type="button" id="waSave">احفظ الرسالة</button><span id="waOk" role="status" style="font-weight:700"></span></div></details>
 <p class="msg" id="msg" role="status"></p><div class="list" id="list"></div><div class="pager" id="pager"></div>
 </div>
 <div id="contentBox" hidden>
@@ -2303,7 +2320,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 
   // ---- the list ----
   const wa='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>';
-  const PAGE=50;let pg=0;
+  const PAGE=50;let pg=0,waText='';
+  const waLink=(r)=>'https://wa.me/'+r.phone.replace(/\D/g,'')+(waText?'?text='+encodeURIComponent(waText.split('{الاسم}').join((r.name||'').trim().split(/\s+/)[0]||'')):'');
   const filt=()=>({i:$('#fInt').value,days:+$('#fDays').value||0,st:$('#fSt').value});
   const draw=()=>{const q=$('#q').value.trim().replace(/\s/g,''),f=filt(),since=f.days?Date.now()-f.days*864e5:0;
     const list=rows.filter((r)=>(!q||r.name.replace(/\s/g,'').includes(q)||r.phone.includes(q.replace(/^0/,'')))&&(!f.i||(','+r.interests+',').includes(','+f.i+','))&&
@@ -2314,14 +2332,14 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     $('#list').innerHTML=part.length?part.map((r)=>{const isNew=t(r.created_at).getTime()>seen,c=!!r.contacted_at;
       return '<div class="row'+(isNew?' is-new':'')+'"><div class="who"><b>'+esc(r.name)+'</b><span class="ph">'+esc(r.phone)+'</span>'+(isNew?'<span class="tag">جديد</span>':'')+(c?'<span class="tag soft">تواصلنا</span>':'')+
       '<div class="meta">'+r.interests.split(',').filter(Boolean).map((i)=>'<span class="c">'+esc(labels[i]||i)+'</span>').join('')+'<span>'+esc(when(r.created_at))+'</span>'+(r.updated_at!==r.created_at?'<span>· حدّث بياناته '+esc(when(r.updated_at))+'</span>':'')+(c?'<span>· تواصلنا '+esc(when(r.contacted_at))+'</span>':'')+'</div></div>'+
-      '<div class="ra"><a class="btn" href="https://wa.me/'+esc(r.phone.replace('+',''))+'" target="_blank" rel="noopener">'+wa+'واتساب</a><button class="btn ct'+(c?' on':'')+'" data-p="'+esc(r.phone)+'" data-on="'+(c?'0':'1')+'">'+(c?'تواصلنا ✓':'تواصلنا معه')+'</button><button class="btn del" data-p="'+esc(r.phone)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>';}).join('')
+      '<div class="ra"><a class="btn" href="'+esc(waLink(r))+'" target="_blank" rel="noopener">'+wa+'واتساب</a><button class="btn ct'+(c?' on':'')+'" data-p="'+esc(r.phone)+'" data-on="'+(c?'0':'1')+'">'+(c?'تواصلنا ✓':'تواصلنا معه')+'</button><button class="btn del" data-p="'+esc(r.phone)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>';}).join('')
       :'<p class="empty">'+(rows.length?'ما فيه نتيجة لهذا البحث.':'ما سجّل أحد للحين.')+'</p>';
     $('#pager').innerHTML=list.length>PAGE?'<button class="btn line" data-pg="-1"'+(pg?'':' disabled')+'>السابق</button><span>'+(pg*PAGE+1)+'–'+(pg*PAGE+part.length)+' من '+list.length+'</span><button class="btn line" data-pg="1"'+(pg<pages-1?'':' disabled')+'>التالي</button>':(list.length?'<span>'+list.length+' مسجّل</span>':'');};
   const what={remove:(d)=>'حذف <bdi>'+esc(d)+'</bdi>',export:(d)=>'حمّل Excel ('+esc(d)+' مسجّل)',
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>','wa-text':()=>'عدّل رسالة واتساب الجاهزة',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
@@ -2341,7 +2359,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(tab==='ann'){loadAnn();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
-    rows=j.rows;labels=j.labels;$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
+    rows=j.rows;labels=j.labels;waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waText;$('#waT').readOnly=j.role!=='owner';$('#waSave').hidden=j.role!=='owner';$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
     $('#sNew').textContent=rows.filter((r)=>t(r.created_at).getTime()>seen).length;$('#sLast').textContent=rows.length?when(rows[0].created_at):'—';
     $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');
     const fi=$('#fInt');if(fi.options.length<2)Object.keys(labels).forEach((k)=>fi.append(new Option(labels[k],k)));draw();
@@ -2421,6 +2439,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   $('#ntBtn').addEventListener('click',async()=>{const j=await post('notify',{on:$('#ntBtn').dataset.on==='1'});if(j.ok)loadSys()});
   $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
   $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
+  $('#waSave').addEventListener('click',async()=>{const j=await post('watext',{text:$('#waT').value});
+    $('#waOk').textContent=j.ok?'انحفظت ✓':err(j);if(j.ok){waText=j.text;$('#waT').value=j.text;draw()}setTimeout(()=>{$('#waOk').textContent=''},3000)});
   $('#pager').addEventListener('click',(e)=>{const b=e.target.closest('[data-pg]');if(!b)return;pg+=+b.dataset.pg;draw();$('#subsBox').scrollIntoView({behavior:'smooth'})});
   document.addEventListener('click',(e)=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go,b.dataset.st)});
   $('#dlgOk').addEventListener('click',()=>dlgEnd(true));$('#dlgIn').addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();dlgEnd(true)}});$('#dlgNo').addEventListener('click',()=>dlgEnd(false));$('#dlg').addEventListener('click',(e)=>{if(e.target===$('#dlg'))dlgEnd(false)});

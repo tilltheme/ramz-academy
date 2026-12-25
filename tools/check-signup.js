@@ -65,7 +65,8 @@ server.listen(0, async () => {
   await p.waitForFunction(() => document.querySelector('#hTotal').textContent === '1');
   ok(await p.locator('#tabs button[data-t]:not([hidden])').count() === 7 && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its seven sections');
   await p.click('#tabs button[data-t=subs]'); await p.waitForSelector('.row');
-  ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href="https://wa.me/966501234567"]').count() === 1, 'admin: the person, the number and a WhatsApp button');
+  ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href^="https://wa.me/966501234567?text="]').count() === 1
+    && /الجزء الثاني/.test(decodeURIComponent((await p.getAttribute('.row a[href^="https://wa.me/"]', 'href')).split('text=')[1])), 'admin: the person, the number and a WhatsApp button that opens with the ready message');
   await p.click('.row .ct'); await p.waitForSelector('.row .ct.on');
   await p.selectOption('#fSt', 'waiting'); await p.waitForSelector('#list .empty');
   ok(/st=waiting/.test(await p.getAttribute('#xl', 'href')), 'admin: «تواصلنا معه» marks the person; the «بانتظار التواصل» filter hides them, and Excel follows the filter');
