@@ -172,7 +172,7 @@ if [ "${1:-}" = --whatsapp ]; then
   echo "   Phone number ID (رقم طويل)، ومفتاح دائم (System User access token)، واسم القالب اللي وافقت عليه Meta (حروف صغيرة و _)."
   if [ -t 0 ]; then read -r -t 0.3 -n 10000 _ || true; fi
   read -r -p "   Phone number ID: " pid || pid=""; pid=$(printf %s "$pid" | clean)
-  read -r -p "   اسم القالب [academy_new]: " tpl || tpl=""; tpl=$(printf %s "$tpl" | clean); tpl=${tpl:-academy_new}
+  read -r -p "   اسم القالب [academy_news]: " tpl || tpl=""; tpl=$(printf %s "$tpl" | clean); tpl=${tpl:-academy_news}
   read -r -p "   لغة القالب [ar]: " lg || lg=""; lg=$(printf %s "$lg" | clean); lg=${lg:-ar}
   read -r -s -p "   المفتاح (ما يطلع على الشاشة): " tk || tk=""; echo; tk=$(printf %s "$tk" | clean)
   [[ "$pid" =~ ^[0-9]{6,20}$ ]] && [[ "$tpl" =~ ^[a-z0-9_]{1,512}$ ]] && [[ "$lg" =~ ^[a-z]{2}(_[A-Z]{2})?$ ]] && [[ "$tk" =~ ^[A-Za-z0-9_-]{20,}$ ]] \
