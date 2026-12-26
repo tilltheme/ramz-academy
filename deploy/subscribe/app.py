@@ -2230,42 +2230,45 @@ body.nav-on .wrap{padding-bottom:120px}
 #tabs.nav .nb{min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--signal);color:var(--ink);font-size:12.5px;font-weight:900;display:grid;place-items:center;direction:ltr;line-height:1}
 #tabs.nav .nb[hidden]{display:none}
 @media(min-width:981px){
-  body.nav-on .wrap{margin-right:296px;max-width:none;padding:26px 40px 60px;transition:margin .25s}
-  body.nav-on.nav-mini .wrap{margin-right:120px}
-  #tabs.nav{top:14px;right:14px;bottom:14px;width:264px;flex-direction:column;border-radius:28px;padding:18px 12px 12px;transition:width .25s}
-  .navb{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;white-space:nowrap}
-  .navb img{width:30px;flex:none}.navb .nbt{font-size:17px;font-weight:800}
+  /* a computer: one floating bar across the top — the brand, the sections with a sliding paper pill, the account */
+  body.nav-on .wrap{max-width:1240px;margin:0 auto;padding:104px 32px 60px}
+  body.nav-on .top{display:none}body.nav-on .ptrow{margin-top:4px}
+  #tabs.nav{top:14px;left:24px;right:24px;max-width:1240px;margin:0 auto;height:68px;flex-direction:row;align-items:center;gap:6px;border-radius:999px;padding:8px 10px 8px 8px}
+  .navb{display:flex;align-items:center;gap:9px;padding:0 10px 0 14px;white-space:nowrap;flex:none}
+  .navb img{width:28px;flex:none}.navb .nbt{font-size:16px;font-weight:800}
   .navb small{font-size:11.5px;font-weight:800;color:var(--signal);border:1px solid rgba(255,90,31,.45);border-radius:99px;padding:1px 8px 3px}
-  .ncol{margin-inline-start:auto;width:34px;height:34px;border-radius:10px;display:grid!important;place-items:center;color:rgba(242,239,232,.55)!important}
-  .ncol:hover{background:rgba(242,239,232,.08);color:var(--paper)!important}
-  .nscroll{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px}
-  .ng{font-size:12px;font-weight:800;color:rgba(242,239,232,.42);padding:14px 12px 6px;letter-spacing:.01em}
-  .ng[hidden]{display:none}
-  #tabs.nav .nscroll button{min-height:48px;padding:6px;border-radius:16px;font-size:15.5px;color:rgba(242,239,232,.78);text-align:right}
-  #tabs.nav .nscroll button span{flex:1}
-  #tabs.nav .nscroll button:hover{background:rgba(242,239,232,.06);color:var(--paper)}
-  #tabs.nav .nscroll button:hover .ni{background:var(--ink-3);color:var(--paper)}
-  #tabs.nav .nscroll button[aria-selected=true]{background:var(--paper);color:var(--ink)}
-  #tabs.nav .nscroll button[aria-selected=true] .ni{background:var(--signal);color:var(--ink)}
+  .ncol{display:none!important}
+  .nscroll{flex:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px;min-width:0;position:relative;height:100%}
+  .ng{display:none}
+  .nind{display:block;position:absolute;z-index:0;top:8px;bottom:8px;right:0;width:0;border-radius:999px;background:var(--paper);box-shadow:0 6px 18px -8px rgba(0,0,0,.5);
+    transition:transform .45s cubic-bezier(.34,1.4,.55,1),width .45s cubic-bezier(.34,1.4,.55,1)}
+  .nind.still{transition:none}
+  #tabs.nav .nscroll button{z-index:1;height:52px;padding:0 14px 0 16px;border-radius:999px;font-size:15px;gap:8px;color:rgba(242,239,232,.72);white-space:nowrap;transition:color .25s}
+  #tabs.nav .nscroll button .ni{width:24px;height:24px;border-radius:0;background:none;transition:transform .3s}
+  #tabs.nav .nscroll button:hover{color:var(--paper)}
+  #tabs.nav .nscroll button:hover .ni{transform:translateY(-2px)}
+  #tabs.nav .nscroll button:active .ni{transform:scale(.88)}
+  #tabs.nav .nscroll button[aria-selected=true]{color:var(--ink)}
+  #tabs.nav .nscroll button[aria-selected=true] .ni{color:var(--signal)}
+  #tabs.nav .nb{min-width:20px;height:20px;font-size:11.5px;padding:0 6px}
   #tabs.nav .nscroll button[aria-selected=true] .nb{background:var(--ink);color:var(--paper)}
-  .navf{display:flex;align-items:center;gap:4px;margin-top:10px;padding:10px 6px 4px;border-top:1px solid rgba(242,239,232,.12)}
-  .navme{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
-  .navmt{min-width:0;font-size:14.5px;font-weight:800;line-height:1.45;overflow:hidden}.navmt small{display:block;font-size:12.5px;font-weight:700;color:rgba(242,239,232,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #tabs.nav .navf button{width:38px;height:38px;border-radius:12px;justify-content:center;color:rgba(242,239,232,.65);flex:none}
+  .navf{display:flex;align-items:center;gap:2px;flex:none;padding-inline-start:8px;border-inline-start:1px solid rgba(242,239,232,.12)}
+  .navme{display:flex;align-items:center}.navmt{display:none}
+  .nav-av{width:40px;height:40px;font-size:16px}
+  #tabs.nav .navf button{width:40px;height:40px;border-radius:50%;justify-content:center;color:rgba(242,239,232,.65);flex:none}
   #tabs.nav .navf button:hover{background:rgba(242,239,232,.08);color:var(--paper)}
   #tabs.nav .navf button svg{width:19px;height:19px;flex:none}
   #tabs.nav .nmore{display:none!important}
-  body.nav-on .top{display:none}body.nav-on .ptrow{margin-top:4px}
-  /* shrunk to icons */
-  body.nav-mini #tabs.nav{width:88px;padding-inline:12px}
-  body.nav-mini .navb .nbt,body.nav-mini .navb small,body.nav-mini .ng,body.nav-mini #tabs.nav .nscroll button span,body.nav-mini .navmt{display:none}
-  body.nav-mini .navb{flex-direction:column;gap:12px;padding-bottom:10px}body.nav-mini .ncol{margin:0}
-  body.nav-mini #tabs.nav .nscroll button{justify-content:center;padding:6px 0}
-  body.nav-mini #tabs.nav .nscroll .nb{position:absolute;top:2px;left:6px;min-width:18px;height:18px;font-size:11px;padding:0 5px}
-  body.nav-mini .navf{flex-direction:column}body.nav-mini .navme{justify-content:center}
-  body.nav-mini .ng+button{margin-top:10px}
+}
+@media(min-width:981px) and (max-width:1199px){
+  /* a narrow laptop: icons only, the selected one keeps its name */
+  .navb .nbt,.navb small{display:none}
+  #tabs.nav .nscroll button{padding:0 12px}
+  #tabs.nav .nscroll button span{display:none}
+  #tabs.nav .nscroll button[aria-selected=true] span{display:inline}
 }
 .nind{display:none}
+@media(min-width:981px){.nind{display:block}}
 @media(max-width:980px){
   .ncol{display:none!important}
   body.nav-on .top{display:none}
@@ -2903,7 +2906,7 @@ waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waTex
     document.querySelectorAll('#tabs .nscroll button[data-t]').forEach((b)=>b.classList.toggle('nx',navOver.includes(b.dataset.t)));
     $('#navMore').hidden=false;   // on a phone it is always there (the account is in it too); a computer hides it in CSS
     const nm=(me&&(NAMES[me.name]||me.name))||'';$('#navAv').textContent=(nm.trim()[0]||'؟').toUpperCase();
-    document.body.classList.toggle('nav-mini',localStorage.getItem('ramz-admin:mini')==='1');navBadges();navPill()};
+    navBadges();navPill()};
   // the phone bar: a paper pill slides to the section you are on
   let navFirst=true;
   const navPill=()=>{const i=$('#navInd'),b=document.querySelector('#tabs .nscroll button[aria-selected=true]');if(!i||!b||getComputedStyle(i).display==='none')return;
