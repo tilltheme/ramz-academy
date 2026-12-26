@@ -22,6 +22,10 @@ const server = http.createServer((req, res) => {
 const CAT = (() => { const c = {}; require('vm').runInNewContext(fs.readFileSync(path.join(DIST, 'assets', 'catalog.js'), 'utf8'), { window: c }); return c.CATALOG; })();
 const SOON = CAT.memos[0].parts.filter((p) => !(p.read && !p.soon)).length, P2LIVE = CAT.memos[0].parts.some((p) => p.n === 2 && p.read && !p.soon);
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
+// a section: from the side menu, or on a phone from «المزيد» when it is not on the bar
+const tabTo = async (p, t) => { const b = p.locator('#tabs button[data-t=' + t + ']');
+  if (await b.isVisible()) return b.click();
+  await p.click('#navMore'); await p.click('#navSheet [data-go=' + t + ']'); };
 fs.writeFileSync(path.join(TMPD, 'token'), TOKEN);
 const api = spawn('python3', ['-I', APP, 'serve', '--db', DB, '--port', String(API_PORT), '--admin-token-file', path.join(TMPD, 'token')], { stdio: 'ignore' });
 process.on('exit', () => { try { api.kill(); } catch (_) {} });   // never leave a receiver behind, even on a crash
@@ -64,7 +68,7 @@ server.listen(0, async () => {
   await p.fill('#jPass', 'Owner-Pass-2026!'); await p.fill('#jPass2', 'Owner-Pass-2026!'); await p.click('#jBtn'); await p.waitForSelector('#homeBox:not([hidden])');
   await p.waitForFunction(() => document.querySelector('#hTotal').textContent === '1');
   ok(await p.locator('#tabs button[data-t]:not([hidden])').count() === 7 && await p.isHidden('#tabs button[data-t=ann]') && /الرئيسية/.test(await text('#pageT')) && !(await p.isHidden('#hBackup')), 'owner: lands on «الرئيسية» (1 signed up), the side menu has its seven sections («الإعلانات» hidden until WhatsApp is linked)');
-  await p.click('#tabs button[data-t=subs]'); await p.waitForSelector('.row');
+  await tabTo(p, 'subs'); await p.waitForSelector('.row');
   ok(await p.locator('.row').count() === 1 && /سارة/.test(await text('.row .who b')) && /\+966501234567/.test(await text('.row .ph')) && await p.locator('.row a[href^="https://wa.me/966501234567?text="]').count() === 1
     && /الجزء الثاني/.test(decodeURIComponent((await p.getAttribute('.row a[href^="https://wa.me/"]', 'href')).split('text=')[1])), 'admin: the person, the number and a WhatsApp button that opens with the ready message');
   await p.click('.row .ct'); await p.waitForSelector('.row .ct.on');
@@ -80,16 +84,16 @@ server.listen(0, async () => {
   ok(/^academy-subscribers-\d{8}\.csv$/.test(dl.suggestedFilename()), 'admin: «حمّل Excel» downloads the list');
   await p.click('.row .del'); await p.waitForSelector('#dlg:not([hidden])'); await p.click('#dlgOk'); await p.waitForSelector('.empty');
   ok(/ما سجّل أحد/.test(await text('#list')), 'admin: «حذف» removes the person');
-  await p.click('#tabs button[data-t=home]'); await p.waitForFunction(() => /حذف/.test((document.querySelector('#log li') || {}).textContent || ''));
+  await tabTo(p, 'home'); await p.waitForFunction(() => /حذف/.test((document.querySelector('#log li') || {}).textContent || ''));
   ok(/mahdi/.test(await text('#me')) && /مالك/.test(await text('#me')) && /^mahdi · حذف \+96650•••4567/.test(await text('#log li')) && /^mahdi · حمّل Excel \(1 مسجّل\)/.test(await text('#log li:nth-child(2)')), 'admin: who is signed in (owner), and the log (who removed / downloaded what, number masked)');
   // the team: the owner invites a member, who opens the link on her own phone and chooses her password
   ok(!(await p.isVisible('#team')), 'owner: «الفريق» is its own tab, not under the list');
-  await p.click('#tabs button[data-t=log]'); await p.waitForSelector('#logList li');
+  await tabTo(p, 'log'); await p.waitForSelector('#logList li');
   await p.selectOption('#logKind', 'subs'); await p.waitForFunction(() => [...document.querySelectorAll('#logList li')].every((l) => /حذف|Excel|تواصل|جولة/.test(l.textContent)));
   ok(await p.locator('#logList li').count() === 4, '«السجل»: every action; the «المسجّلين» filter shows only its four');
-  await p.click('#tabs button[data-t=sys]'); await p.waitForSelector('#sysRows .sysr'); await p.click('#bkNow'); await p.waitForSelector('#bkList .row');
+  await tabTo(p, 'sys'); await p.waitForSelector('#sysRows .sysr'); await p.click('#bkNow'); await p.waitForSelector('#bkList .row');
   ok(await p.locator('#bkList a[href^="/api/admin/backup?f=academy-"]').count() >= 1, '«النظام»: «خذ نسخة الحين» → a backup to download');
-  await p.click('#tabs button[data-t=team]'); await p.waitForSelector('#team', { state: 'visible' });
+  await tabTo(p, 'team'); await p.waitForSelector('#team', { state: 'visible' });
   ok(await p.isHidden('#subsBox') && !(await p.isDisabled('#rOwner input')), 'owner: the «الفريق» tab, and can still add the second owner');
   await p.click('#gear'); await p.waitForSelector('#side', { state: 'visible' });
   ok(await p.isVisible('#fPw') && await p.isVisible('#out'), 'settings: the side menu has the password and «خروج»');

@@ -1422,7 +1422,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
                     '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job',
-                    '/api/admin/content/pdf', '/api/admin/content/img', '/api/admin/content/page', '/api/admin/tasks')
+                    '/api/admin/content/pdf', '/api/admin/content/img', '/api/admin/content/page', '/api/admin/tasks', '/api/admin/badges')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
             if path in STATIC:                                       # pdf.js, for reading the PDF in the browser
@@ -1445,6 +1445,14 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                                             'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
                 if path == '/api/admin/tasks':
                     return self.reply(200, tasks_view(con, me))
+                if path == '/api/admin/badges':                     # the side menu's counters, for whoever is signed in
+                    k = task_summary(con, me)
+                    out = {'ok': True, 'tasks': k['late'] + (k['nudged'] if me['role'] != 'owner' else 0)}
+                    if me['role'] in ('owner', 'member'):
+                        out['subs'] = con.execute('SELECT COUNT(*) FROM subscribers WHERE contacted_at IS NULL').fetchone()[0]
+                    if me['role'] in REVIEW_ROLES:
+                        out['content'] = con.execute("SELECT COUNT(*) FROM submissions WHERE status IN ('ai_ok','needs_work') AND reviewed_by IS NULL").fetchone()[0]
+                    return self.reply(200, out)
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
                         return self.reply(403, {'ok': False, 'error': 'role'})
@@ -2210,34 +2218,84 @@ ADMIN_HTML = r'''<!doctype html>
 [hidden]{display:none!important}
 button,input{font:inherit;color:inherit}a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
 .wrap{max-width:1040px;margin:0 auto;padding:22px 16px 60px}
-/* the side menu (a bar at the bottom on a phone) */
-.navb{display:none}
-body.nav-on .wrap{padding-bottom:110px}
-#tabs.nav{position:fixed;z-index:15;display:flex;margin:0;border:0}
-#tabs.nav button{display:flex;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font-weight:800;color:inherit}
-#tabs.nav button svg{flex:none}
+/* the side menu: a floating dark panel on a computer (grouped, with counters, can shrink to icons);
+   a floating pill at the bottom on a phone, with «المزيد» for the rest */
+.navb,.navf,.nmore{display:none}
+body.nav-on .wrap{padding-bottom:120px}
+#tabs.nav{position:fixed;z-index:15;display:flex;margin:0;border:0;color:var(--paper);
+  background:linear-gradient(170deg,#262624 0%,#141413 70%);box-shadow:0 18px 50px -20px rgba(20,20,19,.55)}
+#tabs.nav button{display:flex;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font-weight:800;color:inherit;font-family:inherit;position:relative}
+#tabs.nav .ni{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;color:rgba(242,239,232,.7);transition:background .2s,color .2s}
+#tabs.nav .ni svg{width:20px;height:20px}
+#tabs.nav .nb{min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--signal);color:var(--ink);font-size:12.5px;font-weight:900;display:grid;place-items:center;direction:ltr;line-height:1}
+#tabs.nav .nb[hidden]{display:none}
 @media(min-width:981px){
-  body.nav-on .wrap{margin-right:260px;max-width:none;padding:26px 40px 60px}
-  #tabs.nav{top:0;right:0;bottom:0;width:244px;flex-direction:column;gap:4px;background:linear-gradient(180deg,#262624,#141413);color:var(--paper);padding:22px 14px;overflow-y:auto}
-  .navb{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;padding:2px 10px 22px;white-space:nowrap}.navb img{width:34px}.navb small{color:var(--signal);font-size:13px;font-weight:800}
-  #tabs.nav button{min-height:48px;padding:10px 14px;border-radius:16px;font-size:16px;color:rgba(242,239,232,.72);text-align:right}
-  #tabs.nav button:hover{background:rgba(242,239,232,.07);color:var(--paper)}
-  #tabs.nav button[aria-selected=true]{background:var(--paper);color:var(--ink)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
-  body.nav-on .top .brand{display:none}
+  body.nav-on .wrap{margin-right:296px;max-width:none;padding:26px 40px 60px;transition:margin .25s}
+  body.nav-on.nav-mini .wrap{margin-right:120px}
+  #tabs.nav{top:14px;right:14px;bottom:14px;width:264px;flex-direction:column;border-radius:28px;padding:18px 12px 12px;transition:width .25s}
+  .navb{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;white-space:nowrap}
+  .navb img{width:30px;flex:none}.navb .nbt{font-size:17px;font-weight:800}
+  .navb small{font-size:11.5px;font-weight:800;color:var(--signal);border:1px solid rgba(255,90,31,.45);border-radius:99px;padding:1px 8px 3px}
+  .ncol{margin-inline-start:auto;width:34px;height:34px;border-radius:10px;display:grid!important;place-items:center;color:rgba(242,239,232,.55)!important}
+  .ncol:hover{background:rgba(242,239,232,.08);color:var(--paper)!important}
+  .nscroll{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px}
+  .ng{font-size:12px;font-weight:800;color:rgba(242,239,232,.42);padding:14px 12px 6px;letter-spacing:.01em}
+  .ng[hidden]{display:none}
+  #tabs.nav .nscroll button{min-height:48px;padding:6px;border-radius:16px;font-size:15.5px;color:rgba(242,239,232,.78);text-align:right}
+  #tabs.nav .nscroll button span{flex:1}
+  #tabs.nav .nscroll button:hover{background:rgba(242,239,232,.06);color:var(--paper)}
+  #tabs.nav .nscroll button:hover .ni{background:var(--ink-3);color:var(--paper)}
+  #tabs.nav .nscroll button[aria-selected=true]{background:var(--paper);color:var(--ink)}
+  #tabs.nav .nscroll button[aria-selected=true] .ni{background:var(--signal);color:var(--ink)}
+  #tabs.nav .nscroll button[aria-selected=true] .nb{background:var(--ink);color:var(--paper)}
+  .navf{display:flex;align-items:center;gap:4px;margin-top:10px;padding:10px 6px 4px;border-top:1px solid rgba(242,239,232,.12)}
+  .navme{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+  .navmt{min-width:0;font-size:14.5px;font-weight:800;line-height:1.45;overflow:hidden}.navmt small{display:block;font-size:12.5px;font-weight:700;color:rgba(242,239,232,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tabs.nav .navf button{width:38px;height:38px;border-radius:12px;justify-content:center;color:rgba(242,239,232,.65);flex:none}
+  #tabs.nav .navf button:hover{background:rgba(242,239,232,.08);color:var(--paper)}
+  #tabs.nav .navf button svg{width:19px;height:19px;flex:none}
+  #tabs.nav .nmore{display:none!important}
   body.nav-on .top{display:none}body.nav-on .ptrow{margin-top:4px}
-  .navf{display:grid;gap:4px;margin-top:auto;padding-top:16px;border-top:1px solid rgba(242,239,232,.14)}
-  .navme{padding:6px 14px 10px;font-size:15px;font-weight:800;color:var(--paper);line-height:1.5}.navme small{display:block;font-size:13px;color:rgba(242,239,232,.62)}
+  /* shrunk to icons */
+  body.nav-mini #tabs.nav{width:88px;padding-inline:12px}
+  body.nav-mini .navb .nbt,body.nav-mini .navb small,body.nav-mini .ng,body.nav-mini #tabs.nav .nscroll button span,body.nav-mini .navmt{display:none}
+  body.nav-mini .navb{flex-direction:column;gap:12px;padding-bottom:10px}body.nav-mini .ncol{margin:0}
+  body.nav-mini #tabs.nav .nscroll button{justify-content:center;padding:6px 0}
+  body.nav-mini #tabs.nav .nscroll .nb{position:absolute;top:2px;left:6px;min-width:18px;height:18px;font-size:11px;padding:0 5px}
+  body.nav-mini .navf{flex-direction:column}body.nav-mini .navme{justify-content:center}
+  body.nav-mini .ng+button{margin-top:10px}
 }
 @media(max-width:980px){
-  #tabs.nav{left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:2px}
-  #tabs.nav button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;min-height:58px;padding:6px 2px;border-radius:14px;font-size:11.5px;color:rgba(242,239,232,.62)}
-  #tabs.nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #tabs.nav button[aria-selected=true]{color:var(--paper);background:var(--ink-3)}#tabs.nav button[aria-selected=true] svg{color:var(--signal)}
+  .ncol{display:none!important}
+  #tabs.nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:999px;padding:6px;justify-content:space-between;gap:2px;max-width:520px;margin:0 auto}
+  .nscroll{display:contents}.ng{display:none}
+  #tabs.nav button{flex:1 1 0;min-width:0;justify-content:center;gap:6px;min-height:54px;padding:4px;border-radius:999px;font-size:13px;color:rgba(242,239,232,.7)}
+  #tabs.nav button span{display:none;white-space:nowrap}
+  #tabs.nav button .ni{width:32px;height:32px;background:none}
+  #tabs.nav button[aria-selected=true]{flex:1.9 1 0;background:var(--paper);color:var(--ink)}
+  #tabs.nav button[aria-selected=true] span{display:inline}
+  #tabs.nav button[aria-selected=true] .ni{color:var(--signal)}
+  #tabs.nav button.nx{display:none}
+  #tabs.nav .nmore{display:flex}#tabs.nav .nmore[hidden]{display:none}
+  #tabs.nav button .nb{position:absolute;top:4px;left:calc(50% - 22px);min-width:18px;height:18px;font-size:11px;padding:0 5px}
+  #tabs.nav button[aria-selected=true] .nb{position:static}
+  body.nav-on .toast{bottom:100px}
 }
+.nav-av{flex:none;width:38px;height:38px;border-radius:50%;background:var(--signal);color:var(--ink);display:grid;place-items:center;font-weight:900;font-size:16px}
+.nsme{align-items:center;font-size:15px;text-align:right}.nsme small{display:block;font-size:12.5px;color:rgba(242,239,232,.6);font-weight:700}
+.nsheet{position:fixed;z-index:40;left:0;right:0;bottom:0;background:linear-gradient(170deg,#262624,#141413);color:var(--paper);border-radius:28px 28px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));max-height:80vh;overflow-y:auto}
+.nsheet[hidden],.nscrim[hidden]{display:none}
+.nscrim{position:fixed;inset:0;z-index:39;background:rgba(20,20,19,.45)}
+.nsh{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 12px}.nsh b{font-size:17px}.nsh .ic{color:var(--paper);border-color:rgba(242,239,232,.2);background:none}
+.nsl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.nsl button{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--ink-3);border:0;border-radius:20px;padding:14px 6px;color:var(--paper);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;position:relative}
+.nsl button .ni{display:grid;place-items:center;color:var(--signal)}.nsl button .ni svg{width:22px;height:22px}
+.nsl button.on{background:var(--paper);color:var(--ink)}
+.nsl button .nb{position:absolute;top:8px;left:8px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--signal);color:var(--ink);font-size:12px;font-weight:900;display:grid;place-items:center}
+.nsl .nsme{grid-column:1/-1;display:flex;flex-direction:row;justify-content:flex-start;gap:10px;background:none;border-top:1px solid rgba(242,239,232,.12);border-radius:0;padding:14px 4px 4px;margin-top:6px}
 h1.pt{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.3}
 .ptrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
 .ic.sm{width:42px;height:42px;flex:none}
-@media(max-width:980px){.navf{display:none!important}}
 /* overview */
 .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:18px}
 .hc{background:#fff;border-radius:26px;padding:18px;box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:8px;align-content:start}
@@ -2263,7 +2321,7 @@ h1.pt{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.3}
 .dlgc{width:100%;max-width:420px;background:var(--paper);border-radius:28px;padding:22px 20px;display:grid;gap:16px;box-shadow:0 20px 60px rgba(20,20,19,.3)}
 .dlgc p{font-size:17px;font-weight:700;line-height:1.7}.dlgc input.f{margin-top:-4px}.dlgc .ra{justify-content:flex-start}.dlgc .btn.danger{background:var(--signal);color:var(--ink)}
 .toast{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--paper);border-radius:999px;padding:12px 20px 14px;font-weight:800;font-size:15px;box-shadow:0 10px 30px rgba(20,20,19,.25);max-width:calc(100% - 32px)}
-body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom:28px;left:calc(50% - 130px)}}
+@media(min-width:981px){body.nav-on .toast{bottom:28px;left:calc(50% - 148px)}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800}.brand img{width:36px}.brand small{font-size:14px;font-weight:800;color:var(--signal);margin-right:4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -2411,7 +2469,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="gear" title="حسابي" aria-label="حسابي: كلمة السر والخروج" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/></svg></button></div></div>
 
-<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="ann" aria-selected="false" title="الإعلانات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>الإعلانات</span></button><button data-t="tasks" aria-selected="false" title="المهام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><span>المهام</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
+<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt=""><span class="nbt">أكاديمية رمـز</span><small>الإدارة</small><button type="button" class="ncol" id="navCol" title="صغّر القائمة" aria-label="صغّر القائمة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M15 4v16"/></svg></button></div><div class="nscroll"><div class="ng" data-gl="0">نظرة عامة</div><button data-t="home" data-g="0" aria-selected="false" title="الرئيسية"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg></i><span>الرئيسية</span><b class="nb" data-nb="home" hidden></b></button><div class="ng" data-gl="1">الأكاديمية</div><button data-t="subs" data-g="1" aria-selected="false" title="المسجّلين"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg></i><span>المسجّلين</span><b class="nb" data-nb="subs" hidden></b></button><button data-t="content" data-g="1" aria-selected="false" title="المحتوى"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></i><span>المحتوى</span><b class="nb" data-nb="content" hidden></b></button><button data-t="tasks" data-g="1" aria-selected="false" title="المهام"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg></i><span>المهام</span><b class="nb" data-nb="tasks" hidden></b></button><button data-t="ann" data-g="1" aria-selected="false" title="الإعلانات"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></i><span>الإعلانات</span><b class="nb" data-nb="ann" hidden></b></button><div class="ng" data-gl="2">الإدارة</div><button data-t="team" data-g="2" aria-selected="false" title="الفريق"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg></i><span>الفريق</span><b class="nb" data-nb="team" hidden></b></button><button data-t="log" data-g="2" aria-selected="false" title="السجل"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span>السجل</span><b class="nb" data-nb="log" hidden></b></button><button data-t="sys" data-g="2" aria-selected="false" title="النظام"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span>النظام</span><b class="nb" data-nb="sys" hidden></b></button></div><button type="button" class="nmore" id="navMore" aria-expanded="false" aria-controls="navSheet" title="المزيد"><i class="ni"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></i><span>المزيد</span><b class="nb" id="nbMore" hidden></b></button><div class="navf"><div class="navme"><span class="nav-av" id="navAv">؟</span><span class="navmt" id="navMe"></span></div><button type="button" id="navSet" title="الإعدادات" aria-label="الإعدادات"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button><button type="button" id="navOut" title="تسجيل الخروج" aria-label="تسجيل الخروج"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg></button></div></nav><div class="nsheet" id="navSheet" hidden><div class="nsh"><b>كل الأقسام</b><button type="button" class="ic" id="navSheetX" aria-label="أغلق">✕</button></div><div class="nsl" id="navSheetL"></div></div><div class="nscrim" id="navScrim" hidden></div>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -2652,6 +2710,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const mine=(NAV[m.role]||[]).filter((t)=>t!=='ann'||m.wa);if(!mine.includes(tab))tab=mine[0];   // «الإعلانات» hides until WhatsApp is linked
     const many=mine.length>1;$('#tabs').hidden=!many;document.body.classList.toggle('nav-on',many);
     document.querySelectorAll('#tabs button[data-t]').forEach((b)=>{b.hidden=!mine.includes(b.dataset.t);b.setAttribute('aria-selected',String(b.dataset.t===tab));if(b.dataset.t===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    navDress(mine);
     Object.keys(BOX).forEach((k)=>{const e=$('#'+BOX[k]);if(e)e.hidden=k!==tab});$('#pageT').textContent=TITLE[tab]||'';$('#note').hidden=tab!=='subs';
     if(tab==='team'){loadTeam();return}
     if(tab==='content'){CP.open();return}
@@ -2822,6 +2881,32 @@ waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waTex
     else if(k==='edit')j=await post('tasks/edit',{id,title:f.t.value,notes:f.n.value,priority:f.pr.value,due:f.d.value,who:f.w?f.w.value:undefined});
     if(!j||!j.ok){toast(j&&j.error==='due'?'حدّد موعد التسليم.':j&&j.error==='text'?'اكتب شي أول.':'ما انحفظ. جرّب مرة ثانية.');return}
     tkMode[id]='';toast(k==='up'?(+f.p.value===100?'خلصت المهمة 🎉':'انحفظ تقدّمك.'):k==='com'?'انرسل تعليقك.':k==='nudge'?'نبّهته. يطلع له فوق المهمة لين يقراه.':'انحفظ التعديل.');loadTasks()});
+  // ---- the side menu: groups, the phone's «المزيد», counters, shrink to icons ----
+  const NAVL={home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',tasks:'المهام',ann:'الإعلانات',team:'الفريق',log:'السجل',sys:'النظام'};
+  let navOver=[];
+  const navDress=(mine)=>{document.querySelectorAll('#tabs .ng').forEach((g)=>{g.hidden=!document.querySelector('#tabs button[data-g="'+g.dataset.gl+'"]:not([hidden])')});
+    const vis=[...document.querySelectorAll('#tabs .nscroll button[data-t]')].filter((b)=>!b.hidden).map((b)=>b.dataset.t);
+    let keep=vis.length>5?vis.slice(0,4):vis;if(!keep.includes(tab)&&vis.length>5)keep=vis.slice(0,3).concat(tab);
+    navOver=vis.filter((t)=>!keep.includes(t));
+    document.querySelectorAll('#tabs .nscroll button[data-t]').forEach((b)=>b.classList.toggle('nx',navOver.includes(b.dataset.t)));
+    $('#navMore').hidden=!navOver.length;
+    const nm=(me&&(NAMES[me.name]||me.name))||'';$('#navAv').textContent=(nm.trim()[0]||'؟').toUpperCase();
+    document.body.classList.toggle('nav-mini',localStorage.getItem('ramz-admin:mini')==='1');navBadges()};
+  const navBadges=async()=>{let j;try{const r=await fetch('/api/admin/badges',{cache:'no-store'});if(!r.ok)return;j=await r.json()}catch(_){return}
+    let more=0;['subs','content','tasks'].forEach((k)=>{const e=document.querySelector('#tabs .nb[data-nb="'+k+'"]');if(!e)return;const n=j[k]||0;e.hidden=!n;e.textContent=n>99?'99+':n;
+      e.title=k==='subs'?'بانتظار التواصل':k==='content'?'تقارير تنتظر قرارك':'مهام متأخرة أو عليها تنبيه';if(navOver.includes(k))more+=n});
+    $('#nbMore').hidden=!more;$('#nbMore').textContent=more};
+  const sheet=(on)=>{$('#navSheet').hidden=$('#navScrim').hidden=!on;$('#navMore').setAttribute('aria-expanded',String(on));
+    if(!on)return;const nb=(t)=>{const e=document.querySelector('#tabs .nb[data-nb="'+t+'"]');return e&&!e.hidden?'<b class="nb">'+esc(e.textContent)+'</b>':''};
+    $('#navSheetL').innerHTML=navOver.map((t)=>'<button type="button" data-go="'+t+'"'+(t===tab?' class="on"':'')+'><span class="ni">'+document.querySelector('#tabs button[data-t="'+t+'"] .ni').innerHTML+'</span>'+NAVL[t]+nb(t)+'</button>').join('')+
+      '<button type="button" class="nsme" id="nsSet"><span class="nav-av">'+esc($('#navAv').textContent)+'</span>'+$('#navMe').innerHTML+'</button>';
+    $('#navSheetX').focus()};
+  $('#navMore').addEventListener('click',()=>sheet($('#navSheet').hidden));
+  $('#navSheetX').addEventListener('click',()=>sheet(false));$('#navScrim').addEventListener('click',()=>sheet(false));
+  $('#navSheet').addEventListener('click',(e)=>{if(e.target.closest('[data-go]'))sheet(false);if(e.target.closest('#nsSet')){sheet(false);side(true)}});
+  document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&!$('#navSheet').hidden)sheet(false)});
+  $('#navCol').addEventListener('click',()=>{const on=!document.body.classList.contains('nav-mini');document.body.classList.toggle('nav-mini',on);
+    localStorage.setItem('ramz-admin:mini',on?'1':'0');$('#navCol').title=$('#navCol').ariaLabel=on?'كبّر القائمة':'صغّر القائمة'});
   $('#rndNew').addEventListener('click',async()=>{const v=await sureIn('جولة تواصل جديدة: بخصوص وش؟ (مثل: الجزء الثالث، دورة جديدة). كل المسجّلين يرجعون «بانتظار التواصل»، واللي تواصلنا معهم قبل يبقى مكتوب عندهم.','ابدأ الجولة','اكتب الموضوع');
     if(!v)return;const j=await post('round',{label:v});toast(j.ok?'بدأت جولة جديدة.':'ما تغيّر شي (الموضوع فاضي أو نفس الحالي).');if(j.ok)load()});
   $('#waSave').addEventListener('click',async()=>{const j=await post('watext',{text:$('#waT').value});
