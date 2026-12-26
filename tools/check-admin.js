@@ -59,7 +59,7 @@ server.listen(0, async () => {
   ok(wUser === 'khaka' && rUser === 'nouma', 'usernames from the names, 3 letters of the first + 2 of the second: khaka (writer), nouma (reviewer)');
   const w = await device(390), r = await device(1280);
   await join(w, wLink, 'Writer-Pass-2026!'); await join(r, rLink, 'Review-Pass-2026!');
-  ok(await r.isHidden('#tabs') && await r.isVisible('#contentBox') && /مراجع محتوى/.test(await r.text('#me')), 'reviewer: «المحتوى» only, no menu');
+  ok(await r.isVisible('#contentBox') && await r.locator('#tabs button[data-t]:not([hidden])').count() === 2 && await r.isVisible('#tabs button[data-t=tasks]') && /مراجع محتوى/.test(await r.text('#me')), 'reviewer: «المحتوى» and «المهام» only');
   ok((await r.call('list')).status === 403 && (await r.call('team')).status === 403 && (await r.call('log')).status === 403, 'reviewer: the signup list, the team and the log are closed on the server');
   await myEmail(w, 'writer@example.com'); await myEmail(r, 'reviewer@example.com');
 
@@ -178,6 +178,32 @@ server.listen(0, async () => {
     'when the hour is up: WhatsApp to the two who asked for parts (not the courses one): the news, its short line, and «اكتشف الآن» to the page; the cancelled one never goes');
   await o.click('#tabs button[data-t=ann]'); await o.waitForFunction(() => /انرسل/.test(document.querySelector('#annList').textContent));
   ok(/وصل 2/.test(await o.text('#annList')), '«الإعلانات»: «انرسل · وصل 2»');
+
+  // ---- «المهام»: the owner gives a task to a tasks-only person, who updates it; the owner follows ----
+  await o.click('#tabs button[data-t=team]'); await o.waitForSelector('#fInv');
+  const [tLink, tUser] = await invite('سعد المنفذ', 'tasker');
+  const t = await device(390); await join(t, tLink, 'Tasker-Pass-2026!');
+  ok(await t.isHidden('#tabs') && await t.isVisible('#tasksBox') && (await t.call('list')).status === 403 && (await t.call('content')).status === 403,
+    '«مهام فقط»: lands on «المهام», no menu; the signup list and the content are closed on the server');
+  await o.click('#tabs button[data-t=tasks]'); await o.waitForSelector('#tasksBox:not([hidden])');
+  await o.click('#tkAdd'); await o.fill('#tkT', 'تصوير فيديو الجزء الثاني'); await o.selectOption('#tkFor', tUser); await o.fill('#tkDue', '2020-01-01'); await o.click('#tkNew .btn.sig');
+  await o.waitForSelector('#tkList .tk');
+  const mine = await t.call('tasks/new', { title: 'مراجعة الصور', who: 'mahdi' });
+  const tv = await t.call('tasks');
+  ok(mine.ok && tv.tasks.length === 2 && tv.tasks.every((x) => x.who === tUser) && !tv.people.length, 'a tasks-only person sees only their own tasks, and a task they add is theirs (not someone else\'s)');
+  await t.reload(); await t.waitForSelector('#tkList .tk');
+  const card = t.locator('.tk', { hasText: 'تصوير فيديو' });
+  await card.locator('button[data-act=up]').click(); await card.locator('input[name=p]').fill('60'); await card.locator('textarea[name=x]').fill('صوّرت نصه'); await card.locator('form .btn.sig').click();
+  await t.waitForFunction(() => /60%/.test(document.querySelector('#tkList').textContent));
+  const other = (await o.call('tasks')).tasks.find((x) => x.title === 'مراجعة الصور');
+  const notHers = await w.call('tasks/update', { id: other.id, progress: 100 });
+  await o.click('#tabs button[data-t=home]'); await o.click('#tabs button[data-t=tasks]'); await o.waitForSelector('#tkSum .tkP');
+  ok(notHers.status === 403 && /سعد/.test(await o.text('#tkSum')) && /متوسط 30%/.test(await o.text('#tkSum')) && /صوّرت نصه/.test(await o.text('#tkList')) && /متأخرة/.test(await o.text('#tkList')),
+    'the owner follows: «سعد» with his open tasks and average progress, his last update, and a late task marked; someone else can\'t update his task');
+  await card.locator('button[data-act=up]').click(); await card.locator('input[name=p]').fill('100'); await card.locator('form .btn.sig').click();
+  await t.waitForFunction(() => !/تصوير فيديو/.test(document.querySelector('#tkList').textContent));
+  await t.selectOption('#tkSt', 'done'); await t.waitForSelector('#tkList .tk .st.done');
+  ok(/تصوير فيديو/.test(await t.text('#tkList')) && /task-done/.test(JSON.stringify(await o.call('log?kind=tasks'))), '100% closes the task (it leaves «المفتوحة», shows under «خلصت»), and «السجل» has it');
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); fs.rmSync(TMPD, { recursive: true, force: true });

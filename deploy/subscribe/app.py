@@ -74,10 +74,11 @@ USER_RE = re.compile(r'[a-z0-9._-]{3,32}')
 CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'                     # no 0/O, 1/I/L: easy to read and type
 SERVER = 'الخادم'                                               # who did it, when it was done on the server
 
-ROLES = ('owner', 'member', 'writer', 'reviewer')
+ROLES = ('owner', 'member', 'writer', 'reviewer', 'tasker')
 CONTENT_ROLES = ('owner', 'writer', 'reviewer')                 # who sees «المحتوى»
 REVIEW_ROLES = ('owner', 'reviewer')                            # who sees every report, approves, sends back, sets a finding aside
-CONTENT_ONLY = ('writer', 'reviewer')                           # never the signup list, the team or the log
+CONTENT_ONLY = ('writer', 'reviewer', 'tasker')                 # never the signup list, the team or the log
+TASK_DAYS = 400                                                  # a done task stays this long, then goes
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
 ROUND0 = 'الجزء الثاني من «أتمتة الأعمال من الصفر»'     # the round «تواصلنا معه» began with (the part sent by hand on 25 Dec)
@@ -98,7 +99,7 @@ def wa_text_for(old, d, url, first):
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text', 'round'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
-             'announce': ('announce', 'announce-cancel')}
+             'announce': ('announce', 'announce-cancel'), 'tasks': ('task-new', 'task-done', 'task-delete')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 # beside the app on the server (install.sh copies it); in the repository, from studio/guidelines
 GUIDELINES = next((f for f in (os.path.join(HERE, 'guidelines.json'), os.path.join(HERE, '..', '..', 'studio', 'guidelines', 'guidelines.json')) if os.path.exists(f)), os.path.join(HERE, 'guidelines.json'))
@@ -210,16 +211,20 @@ def db_open(path):
     # who did what on the admin page (deletions keep only a masked number, so the person is really gone)
     con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     # the team: who can sign in, their one-time links (only a hash of the code is kept), and open sessions (hashed too)
-    users_sql = '''CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('owner','member','writer','reviewer')),
+    users_sql = '''CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('owner','member','writer','reviewer','tasker')),
         pw TEXT NOT NULL, created_at TEXT NOT NULL, created_by TEXT, display TEXT, last_login TEXT, disabled INTEGER NOT NULL DEFAULT 0, phone TEXT, email TEXT)'''
     old = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
-    if old and "'reviewer'" not in old[0]:        # a new role (or the columns after it): rebuild with the wider check, same rows
+    if old and "'tasker'" not in old[0]:        # a new role (or the columns after it): rebuild with the wider check, same rows
         cols = ','.join(r[1] for r in con.execute('PRAGMA table_info(users)'))
         con.executescript('BEGIN; ' + users_sql.replace('users (', 'users_new (', 1) + f'; INSERT INTO users_new ({cols}) SELECT {cols} FROM users; '
                           'DROP TABLE users; ALTER TABLE users_new RENAME TO users; COMMIT;')
     con.execute(users_sql)
     if 'email' not in [r[1] for r in con.execute('PRAGMA table_info(users)')]:   # alerts by email (owner, 23 Dec)
         con.execute('ALTER TABLE users ADD COLUMN email TEXT')
+    # «المهام» (owner, 26 Dec): each person's academy tasks, how far along, and the updates on the way
+    con.execute('''CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT, who TEXT NOT NULL, by TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL, due TEXT, progress INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'todo')''')
+    con.execute('CREATE TABLE IF NOT EXISTS task_notes (task INTEGER NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT, progress INTEGER)')
     # report comments between the writer and the reviewers, and what Claude spent (for the month's cap)
     con.execute('CREATE TABLE IF NOT EXISTS comments (sub TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS spend (at TEXT NOT NULL, user TEXT NOT NULL, cost REAL NOT NULL)')
@@ -551,6 +556,78 @@ def notify(con, who, subject, text, smtp_file=None):
 
 def reviewers(con, besides=''):
     return [n for (n,) in con.execute("SELECT name FROM users WHERE role IN ('owner','reviewer') AND disabled=0 AND name<>?", (besides,))]
+
+
+def tasks_view(con, me):
+    """«المهام»: owners see everyone's; everyone else their own"""
+    con.execute("DELETE FROM tasks WHERE status='done' AND updated_at < ?", (now_s(timedelta(days=-TASK_DAYS)),))
+    q = 'SELECT id,title,notes,who,by,created_at,updated_at,due,progress,status FROM tasks'
+    rows = con.execute(q + (' ORDER BY updated_at DESC' if me['role'] == 'owner' else ' WHERE who=? ORDER BY updated_at DESC'),
+                       () if me['role'] == 'owner' else (me['name'],)).fetchall()
+    keys = ('id', 'title', 'notes', 'who', 'by', 'created_at', 'updated_at', 'due', 'progress', 'status')
+    tasks = [dict(zip(keys, r)) for r in rows]
+    for t in tasks:
+        t['log'] = [dict(zip(('by', 'at', 'text', 'progress'), n)) for n in
+                    con.execute('SELECT by,at,text,progress FROM task_notes WHERE task=? ORDER BY rowid DESC LIMIT 30', (t['id'],))]
+    people = [dict(zip(('name', 'display', 'role'), r)) for r in con.execute('SELECT name, display, role FROM users WHERE disabled=0 ORDER BY created_at')] \
+        if me['role'] == 'owner' else []
+    return {'ok': True, 'tasks': tasks, 'people': people, 'names': names_of(con), 'me': me['name'], 'owner': me['role'] == 'owner'}
+
+
+def tasks_post(con, me, act, body):
+    """new / update / delete: a person adds and updates their own tasks; an owner gives tasks to anyone and follows them"""
+    owner = me['role'] == 'owner'
+    if act == 'tasks/new':
+        title = ' '.join(str(body.get('title') or '').split())[:140]
+        if len(title) < 2:
+            return 400, {'ok': False, 'error': 'title'}
+        who = str(body.get('who') or me['name']) if owner else me['name']
+        if not con.execute('SELECT 1 FROM users WHERE name=? AND disabled=0', (who,)).fetchone():
+            return 400, {'ok': False, 'error': 'who'}
+        due = str(body.get('due') or '')[:10]
+        due = due if re.fullmatch(r'\d{4}-\d{2}-\d{2}', due) else None
+        notes = str(body.get('notes') or '').replace('\r', '').strip()[:2000]
+        cur = con.execute("INSERT INTO tasks (title,notes,who,by,created_at,updated_at,due,progress,status) VALUES (?,?,?,?,?,?,?,0,'todo')",
+                          (title, notes, who, me['name'], now_s(), now_s(), due))
+        con.commit()
+        log(con, me['name'], 'task-new', f'{title} ← {who}')
+        return 200, {'ok': True, 'id': cur.lastrowid}
+    try:
+        tid = int(body.get('id'))
+    except (TypeError, ValueError):
+        return 400, {'ok': False}
+    t = con.execute('SELECT who, by, title, status FROM tasks WHERE id=?', (tid,)).fetchone()
+    if not t:
+        return 404, {'ok': False}
+    if act == 'tasks/delete':
+        if not (owner or t[1] == me['name']):
+            return 403, {'ok': False, 'error': 'role'}
+        con.execute('DELETE FROM tasks WHERE id=?', (tid,))
+        con.execute('DELETE FROM task_notes WHERE task=?', (tid,))
+        con.commit()
+        log(con, me['name'], 'task-delete', t[2])
+        return 200, {'ok': True}
+    if act == 'tasks/update':
+        if not (owner or t[0] == me['name']):
+            return 403, {'ok': False, 'error': 'role'}
+        try:
+            pr = max(0, min(100, int(body.get('progress'))))
+        except (TypeError, ValueError):
+            pr = None
+        text = str(body.get('text') or '').replace('\r', '').strip()[:1000]
+        if pr is None and not text:
+            return 400, {'ok': False, 'error': 'text'}
+        if pr is not None:
+            st = 'done' if pr == 100 else 'doing' if pr > 0 else 'todo'
+            con.execute('UPDATE tasks SET progress=?, status=?, updated_at=? WHERE id=?', (pr, st, now_s(), tid))
+        else:
+            con.execute('UPDATE tasks SET updated_at=? WHERE id=?', (now_s(), tid))
+        con.execute('INSERT INTO task_notes VALUES (?,?,?,?,?)', (tid, me['name'], now_s(), text, pr))
+        con.commit()
+        if pr == 100 and t[3] != 'done':
+            log(con, me['name'], 'task-done', t[2])
+        return 200, {'ok': True}
+    return 404, {'ok': False}
 
 
 def names_of(con):
@@ -1212,7 +1289,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             gets = ('/admin', '/admin/', '/api/admin/list', '/api/admin/export.csv', '/api/admin/team', '/api/admin/me', '/api/admin/login',
                     '/api/admin/overview', '/api/admin/log', '/api/admin/system', '/api/admin/backup', '/api/admin/username', '/api/admin/announce',
                     '/api/admin/content', '/api/admin/content/item', '/api/admin/content/guidelines', '/api/admin/content/job',
-                    '/api/admin/content/pdf', '/api/admin/content/img', '/api/admin/content/page')
+                    '/api/admin/content/pdf', '/api/admin/content/img', '/api/admin/content/page', '/api/admin/tasks')
             if (path not in gets and path not in STATIC) or not self.admin_ok():
                 return self.reply(404, {'ok': False})
             if path in STATIC:                                       # pdf.js, for reading the PDF in the browser
@@ -1233,6 +1310,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if path == '/api/admin/me':
                     return self.reply(200, {'ok': True, 'who': me['name'], 'display': me['display'], 'role': me['role'], 'ai': bool(load_api_key(api_key_file)), 'wa': bool(load_wa(wa_file)),
                                             'email': con.execute('SELECT email FROM users WHERE name=?', (me['name'],)).fetchone()[0]})
+                if path == '/api/admin/tasks':
+                    return self.reply(200, tasks_view(con, me))
                 if path.startswith('/api/admin/content'):
                     if me['role'] not in CONTENT_ROLES:
                         return self.reply(403, {'ok': False, 'error': 'role'})
@@ -1763,6 +1842,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 return self.reply(401, {'ok': False, 'error': 'login'})
             if act.startswith('content/'):
                 return self.content_post(act, body, con, me)
+            if act.startswith('tasks/'):
+                return self.reply(*tasks_post(con, me, act, body))
             if act == 'myemail':                                     # my own address, for the alerts
                 raw = str(body.get('email') or '').strip()
                 em = norm_email(raw) if raw else None
@@ -2063,6 +2144,14 @@ body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom
 .side .who2 b{font-size:20px;font-weight:800;direction:ltr;unicode-bidi:isolate}.side .who2 .tag{vertical-align:3px}
 .side .box{background:var(--sand);border-radius:24px;padding:16px}.side .box h3{font-size:17px;font-weight:800;margin-bottom:10px}
 .side form{display:grid;gap:10px}.side label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.tkSum{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0}.tkP{background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 14px;cursor:pointer;border:0;text-align:right;font:inherit}.tkP b{display:block;font-size:16px}.tkP small{color:rgba(242,239,232,.7);font-size:13px}.tkP.on{outline:3px solid var(--signal)}
+.bar{height:8px;border-radius:99px;background:rgba(20,20,19,.1);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--signal);border-radius:99px}.tkP .bar{background:rgba(242,239,232,.18)}
+.tkNew{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;display:grid;gap:10px}.tkRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.tkRow{grid-template-columns:1fr}}
+.tk{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px}.tk h3{margin:0;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tk .meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:13px;margin-top:4px}.tk .nt{white-space:pre-wrap;color:var(--ink-3);margin:8px 0 0;font-size:15px}
+.tk .pct{font-weight:800;font-size:14px}.tk.late{border-color:var(--signal)}.tk .st{border-radius:99px;padding:1px 10px 3px;font-size:12px;font-weight:800;background:var(--sand);color:var(--ink)}.tk .st.doing{background:var(--ink);color:var(--paper)}.tk .st.done{background:var(--signal);color:var(--ink)}
+.tk .up{display:grid;gap:8px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tk .up input[type=range]{width:100%;accent-color:var(--signal)}.tk .ups{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.tk .ups li{font-size:14px;color:var(--ink-3);background:var(--paper);border-radius:10px;padding:6px 10px}.tk .ups small{color:var(--muted)}
+.tk .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tl{display:block;font-size:14px;font-weight:800;color:var(--muted)}.tl .f,.tl input[type=range]{display:block;margin-top:6px}.tl .tkpv{color:var(--ink)}.tkNew .f,.tk .up .f{border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:var(--paper);color:var(--ink);box-sizing:border-box;width:100%}
 .rnd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 16px}.rnd b{color:var(--signal)}.rnd small{display:block;color:rgba(242,239,232,.7);font-size:13px;margin-top:2px}.rnd .btn.line{color:var(--paper);border-color:rgba(242,239,232,.4)}
 .watx{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.watx summary{cursor:pointer;font-weight:700;list-style:none}.watx summary::-webkit-details-marker{display:none}.watx summary::before{content:'＋ ';color:var(--signal)}.watx[open] summary::before{content:'－ '}.watx summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}.watx textarea{width:100%;margin-top:12px;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);resize:vertical}.watx .hint{font-size:13px;color:var(--muted);margin:8px 0}.watx .acts{display:flex;gap:10px;align-items:center}
 .xlrow{display:flex;gap:8px;align-items:center;margin-top:18px}.xlrow .search{flex:1;margin-top:0}
@@ -2180,7 +2269,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="top"><div class="brand"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div>
 <div class="acts" id="acts" hidden><button class="ic" id="gear" title="حسابي" aria-label="حسابي: كلمة السر والخروج" aria-expanded="false" aria-controls="side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/></svg></button></div></div>
 
-<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="ann" aria-selected="false" title="الإعلانات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>الإعلانات</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
+<nav class="tabs nav" id="tabs" aria-label="أقسام الإدارة" hidden><div class="navb"><img src="/assets/brand/ramz-mark-orange.png" alt="">أكاديمية رمـز<small>الإدارة</small></div><button data-t="home" aria-selected="false" title="الرئيسية"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button data-t="subs" aria-selected="false" title="المسجّلين"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.6.8 2.7 2.6 3 5.5"/></svg><span>المسجّلين</span></button><button data-t="content" aria-selected="false" title="المحتوى"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>المحتوى</span></button><button data-t="ann" aria-selected="false" title="الإعلانات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>الإعلانات</span></button><button data-t="tasks" aria-selected="false" title="المهام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><span>المهام</span></button><button data-t="team" aria-selected="false" title="الفريق"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5"/></svg><span>الفريق</span></button><button data-t="log" aria-selected="false" title="السجل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>السجل</span></button><button data-t="sys" aria-selected="false" title="النظام"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>النظام</span></button><div class="navf"><div class="navme" id="navMe"></div><button type="button" id="navSet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>الإعدادات</span></button><button type="button" id="navOut"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/></svg><span>تسجيل الخروج</span></button></div></nav>
 
 <section class="auth" id="vLogin" hidden><form class="card" id="fLogin" novalidate>
 <h1>دخول <span class="hl">الإدارة</span></h1>
@@ -2279,6 +2368,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <label><input type="radio" name="role" value="member" checked><span>عضو<small>يشوف المسجّلين، يتواصل معهم، يحذف من يطلب «إيقاف»، ويحمّل Excel</small></span></label>
 <label><input type="radio" name="role" value="writer"><span>كاتب محتوى<small>يرفع مذكراته ويفحصها ويشوف تقاريرها بس. ما يشوف المسجّلين ولا الفريق</small></span></label>
 <label><input type="radio" name="role" value="reviewer"><span>مراجع محتوى<small>يشوف تقارير كل الكتّاب، ويعتمدها أو يرجّعها، ويعلّق، ويتجاهل ملاحظة بسبب. ما يشوف المسجّلين ولا الفريق</small></span></label>
+<label><input type="radio" name="role" value="tasker"><span>مهام فقط<small>يشوف مهامه بس: يضيفها ويحدّث وين وصل. ما يشوف المسجّلين ولا المحتوى ولا الفريق</small></span></label>
 <label id="rOwner"><input type="radio" name="role" value="owner"><span>مالك<small id="rOwnerS">ويضيف أعضاء ويشيلهم. المالكين اثنين بالكثير</small></span></label></div>
 <p class="err" id="iErr" role="alert"></p>
 <button class="btn">أنشئ رابط دعوة</button></form>
@@ -2301,9 +2391,21 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 </section>
 <section id="logBox" hidden><p class="sub">كل عملية في هذي الصفحة: مين سوّاها ومتى. الأرقام تنكتب مخفية.</p>
 <div class="flt"><select id="logUser" aria-label="الشخص"><option value="">كل الفريق</option></select>
-<select id="logKind" aria-label="نوع العملية"><option value="">كل العمليات</option><option value="subs">المسجّلين</option><option value="content">المحتوى</option><option value="team">الفريق والدخول</option><option value="system">النظام</option><option value="announce">الإعلانات</option><option value="login">دخول القرّاء</option></select>
+<select id="logKind" aria-label="نوع العملية"><option value="">كل العمليات</option><option value="subs">المسجّلين</option><option value="content">المحتوى</option><option value="team">الفريق والدخول</option><option value="system">النظام</option><option value="announce">الإعلانات</option><option value="tasks">المهام</option><option value="login">دخول القرّاء</option></select>
 <select id="logDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option></select></div>
 <ul class="lg" id="logList"></ul><p class="empty" id="logEmpty" hidden>ما فيه عمليات بهذا الفلتر.</p><button class="btn line" id="logMore" hidden style="margin-top:12px">أقدم</button>
+</section>
+<section id="tasksBox" hidden>
+<p class="sub" id="tkLead">مهام الأكاديمية: كل شخص يضيف مهامه ويحدّث وين وصل، والمالك يتابع الكل.</p>
+<div class="tkSum" id="tkSum"></div>
+<div class="flt" id="tkFlt"><select id="tkWho" aria-label="الشخص"><option value="">كل الفريق</option></select>
+<select id="tkSt" aria-label="الحالة"><option value="open">المفتوحة</option><option value="">الكل</option><option value="todo">ما بدأت</option><option value="doing">شغّالة</option><option value="done">خلصت</option></select>
+<button class="btn sig" type="button" id="tkAdd">مهمة جديدة</button></div>
+<form class="tkNew" id="tkNew" hidden novalidate><label class="tl">المهمة<input class="f" id="tkT" maxlength="140" placeholder="مثل: كتابة الجزء الثالث"></label>
+<label class="tl">تفاصيل (اختياري)<textarea class="f" id="tkN" rows="3" maxlength="2000"></textarea></label>
+<div class="tkRow"><label class="tl">لمين؟<select class="f" id="tkFor"></select></label><label class="tl">موعد التسليم (اختياري)<input class="f" type="date" id="tkDue"></label></div>
+<p class="err" id="tkErr" role="alert"></p><div class="acts"><button class="btn sig">أضف المهمة</button><button class="btn line" type="button" id="tkCancel">إلغاء</button></div></form>
+<div id="tkList"></div>
 </section>
 <section id="sysBox" hidden><p class="sub">وش مربوط بصفحة الإدارة، والنسخ الاحتياطية.</p>
 <div id="sysRows"></div>
@@ -2346,12 +2448,12 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const t=(s)=>new Date(s.replace(' ','T')+'Z');
   const when=(s)=>t(s).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'});
-  const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى',reviewer:'مراجع محتوى'};let tab='',NAMES={};
+  const ROLE={owner:'مالك',member:'عضو',writer:'كاتب محتوى',reviewer:'مراجع محتوى',tasker:'مهام فقط'};let tab='',NAMES={};
   const who=(u)=>NAMES[u]?esc(NAMES[u]):'<bdi>'+esc(u)+'</bdi>';
   // each role's sections, in the menu's order; one section only → no menu
-  const NAV={owner:['home','subs','content','ann','team','log','sys'],member:['home','subs'],writer:['content'],reviewer:['content']};
-  const BOX={ann:'annBox',home:'homeBox',subs:'subsBox',content:'contentBox',team:'team',log:'logBox',sys:'sysBox',login:'loginBox'};
-  const TITLE={ann:'الإعلانات',home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',team:'الفريق',log:'السجل',sys:'النظام'};
+  const NAV={owner:['home','subs','content','tasks','ann','team','log','sys'],member:['home','subs','tasks'],writer:['content','tasks'],reviewer:['content','tasks'],tasker:['tasks']};
+  const BOX={ann:'annBox',home:'homeBox',subs:'subsBox',content:'contentBox',tasks:'tasksBox',team:'team',log:'logBox',sys:'sysBox',login:'loginBox'};
+  const TITLE={ann:'الإعلانات',home:'الرئيسية',subs:'المسجّلين',content:'المحتوى',tasks:'المهام',team:'الفريق',log:'السجل',sys:'النظام'};
   // the identity's own confirm and notice, instead of the browser's
   let dlgDone=null;
   const sure=(text,ok)=>new Promise((res)=>{$('#dlgT').textContent=text;$('#dlgOk').textContent=ok||'تأكيد';$('#dlgIn').hidden=true;$('#dlg').hidden=false;dlgDone=res;$('#dlgNo').focus()});
@@ -2391,7 +2493,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>','wa-text':()=>'عدّل رسالة واتساب الجاهزة',round:(d)=>'بدأ جولة تواصل جديدة: '+esc(d),disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>','wa-text':()=>'عدّل رسالة واتساب الجاهزة','task-new':(d)=>'أضاف مهمة: '+esc(d),'task-done':(d)=>'خلّص مهمة: '+esc(d),'task-delete':(d)=>'حذف مهمة: '+esc(d),round:(d)=>'بدأ جولة تواصل جديدة: '+esc(d),disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
@@ -2408,6 +2510,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(tab==='home'){loadHome();return}
     if(tab==='log'){loadLog(false);return}
     if(tab==='sys'){loadSys();return}
+    if(tab==='tasks'){loadTasks();return}
     if(tab==='ann'){loadAnn();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
@@ -2492,6 +2595,50 @@ waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waTex
   $('#ntBtn').addEventListener('click',async()=>{const j=await post('notify',{on:$('#ntBtn').dataset.on==='1'});if(j.ok)loadSys()});
   $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
   $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
+  // ---- «المهام» ----
+  let TK=null,tkOpen=new Set();
+  const tkName=(n)=>(TK&&TK.names&&TK.names[n])||n;
+  const tkStat={todo:'ما بدأت',doing:'شغّالة',done:'خلصت'};
+  const loadTasks=async()=>{let r;try{r=await fetch('/api/admin/tasks',{cache:'no-store'})}catch(_){toast(ERR.net);return}
+    if(r.status===401){me=null;show('vLogin');return}TK=await r.json();
+    $('#tkLead').textContent=TK.owner?'مهام الأكاديمية لكل الفريق: تضيف مهمة لأي شخص، وتشوف وين وصل كل واحد.':'مهامك في الأكاديمية: أضف اللي تشتغل عليه، وحدّث وين وصلت. المالك يشوف تقدّمك.';
+    $('#tkFlt').querySelector('#tkWho').hidden=!TK.owner;
+    const people=TK.owner?TK.people:[{name:TK.me}];
+    $('#tkFor').innerHTML=people.map((p)=>'<option value="'+esc(p.name)+'"'+(p.name===TK.me?' selected':'')+'>'+esc(tkName(p.name))+(p.name===TK.me?' (أنا)':'')+'</option>').join('');
+    $('#tkFor').closest('label').hidden=!TK.owner;
+    const w=$('#tkWho').value;$('#tkWho').innerHTML='<option value="">كل الفريق</option>'+people.map((p)=>'<option value="'+esc(p.name)+'">'+esc(tkName(p.name))+'</option>').join('');$('#tkWho').value=w;
+    drawTasks()};
+  const drawTasks=()=>{if(!TK)return;const who=$('#tkWho').value,st=$('#tkSt').value,today=new Date().toISOString().slice(0,10);
+    // a card for each person: open tasks and their average progress
+    if(TK.owner){const by={};TK.tasks.forEach((t)=>{(by[t.who]=by[t.who]||[]).push(t)});
+      $('#tkSum').innerHTML=TK.people.filter((p)=>by[p.name]).map((p)=>{const all=by[p.name],open=all.filter((t)=>t.status!=='done'),avg=open.length?Math.round(open.reduce((a,t)=>a+t.progress,0)/open.length):100;
+        return '<button type="button" class="tkP'+(who===p.name?' on':'')+'" data-who="'+esc(p.name)+'"><b>'+esc(tkName(p.name))+'</b><small>'+open.length+' مفتوحة · '+(all.length-open.length)+' خلصت'+(open.length?' · متوسط '+avg+'%':'')+'</small><div class="bar"><i style="width:'+avg+'%"></i></div></button>'}).join('')}
+    else $('#tkSum').innerHTML='';
+    const list=TK.tasks.filter((t)=>(!who||t.who===who)&&(st==='open'?t.status!=='done':!st||t.status===st));
+    $('#tkList').innerHTML=list.length?list.map((t)=>{const late=t.due&&t.due<today&&t.status!=='done',mine=t.who===TK.me,can=TK.owner||mine,open=tkOpen.has(t.id);
+      return '<article class="tk'+(late?' late':'')+'" data-id="'+t.id+'"><h3>'+esc(t.title)+' <span class="st '+t.status+'">'+tkStat[t.status]+'</span></h3>'+
+        '<div class="meta">'+(TK.owner?'<span>لـ <b>'+esc(tkName(t.who))+'</b></span>':'')+(t.due?'<span'+(late?' style="color:var(--signal);font-weight:800"':'')+'>التسليم '+esc(t.due)+(late?' (متأخرة)':'')+'</span>':'')+'<span>آخر تحديث '+esc(when(t.updated_at))+'</span>'+(t.by!==t.who?'<span>أضافها '+esc(tkName(t.by))+'</span>':'')+'</div>'+
+        '<div class="bar"><i style="width:'+t.progress+'%"></i></div><div class="meta"><span class="pct">'+t.progress+'%</span>'+(t.log[0]&&t.log[0].text?'<span>«'+esc(t.log[0].text.slice(0,90))+'»</span>':'')+'</div>'+
+        (t.notes?'<p class="nt">'+esc(t.notes)+'</p>':'')+
+        '<div class="acts">'+(can?'<button class="btn line" type="button" data-act="up">'+(open?'أخفِ':'حدّث وين وصلت')+'</button>':'')+(t.log.length?'<button class="btn line" type="button" data-act="hist">التحديثات ('+t.log.length+')</button>':'')+((TK.owner||t.by===TK.me)?'<button class="btn del" type="button" data-act="del">حذف</button>':'')+'</div>'+
+        (open&&can?'<form class="up" data-act="save" novalidate><label class="tl">وين وصلت؟ <b class="tkpv">'+t.progress+'%</b><input type="range" min="0" max="100" step="5" value="'+t.progress+'" name="p"></label><label class="tl">وش سويت؟ (اختياري)<textarea class="f" name="x" rows="2" maxlength="1000" placeholder="مثل: خلصت أول موضوعين"></textarea></label><div class="acts"><button class="btn sig">احفظ</button></div></form>':'')+
+        '<ul class="ups" hidden>'+t.log.map((n)=>'<li><b>'+esc(tkName(n.by))+'</b>'+(n.progress!=null?' · '+n.progress+'%':'')+(n.text?' · '+esc(n.text):'')+' <small>'+esc(when(n.at))+'</small></li>').join('')+'</ul></article>'}).join('')
+      :'<p class="empty">'+(TK.tasks.length?'ما فيه مهام بهالفلتر.':'ما فيه مهام للحين. اضغط «مهمة جديدة».')+'</p>'};
+  $('#tkWho').addEventListener('change',drawTasks);$('#tkSt').addEventListener('change',drawTasks);
+  $('#tkSum').addEventListener('click',(e)=>{const b=e.target.closest('[data-who]');if(!b)return;$('#tkWho').value=$('#tkWho').value===b.dataset.who?'':b.dataset.who;drawTasks()});
+  $('#tkAdd').addEventListener('click',()=>{$('#tkNew').hidden=false;$('#tkT').focus()});
+  $('#tkCancel').addEventListener('click',()=>{$('#tkNew').hidden=true;$('#tkErr').textContent=''});
+  $('#tkNew').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('tasks/new',{title:$('#tkT').value,notes:$('#tkN').value,due:$('#tkDue').value,who:$('#tkFor').value});
+    if(!j.ok){$('#tkErr').textContent=j.error==='title'?'اكتب اسم المهمة.':'ما انحفظت. جرّب مرة ثانية.';return}
+    $('#tkNew').reset();$('#tkNew').hidden=true;$('#tkErr').textContent='';toast('انضافت المهمة.');loadTasks()});
+  $('#tkList').addEventListener('input',(e)=>{if(e.target.name==='p'){const f=e.target.closest('form');f.querySelector('.tkpv').textContent=e.target.value+'%'}});
+  $('#tkList').addEventListener('click',async(e)=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.closest('.tk'),id=+a.dataset.id;
+    if(b.dataset.act==='up'){tkOpen.has(id)?tkOpen.delete(id):tkOpen.add(id);drawTasks();return}
+    if(b.dataset.act==='hist'){const u=a.querySelector('.ups');u.hidden=!u.hidden;return}
+    if(b.dataset.act==='del'){if(!await sure('تحذف المهمة «'+a.querySelector('h3').firstChild.textContent.trim()+'» وتحديثاتها؟','احذف'))return;const j=await post('tasks/delete',{id});toast(j.ok?'انحذفت.':'ما انحذفت.');loadTasks()}});
+  $('#tkList').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.target,id=+f.closest('.tk').dataset.id;
+    const j=await post('tasks/update',{id,progress:+f.p.value,text:f.x.value});if(!j.ok){toast('ما انحفظ. جرّب مرة ثانية.');return}
+    tkOpen.delete(id);toast(+f.p.value===100?'خلصت المهمة 🎉':'انحفظ تقدّمك.');loadTasks()});
   $('#rndNew').addEventListener('click',async()=>{const v=await sureIn('جولة تواصل جديدة: بخصوص وش؟ (مثل: الجزء الثالث، دورة جديدة). كل المسجّلين يرجعون «بانتظار التواصل»، واللي تواصلنا معهم قبل يبقى مكتوب عندهم.','ابدأ الجولة','اكتب الموضوع');
     if(!v)return;const j=await post('round',{label:v});toast(j.ok?'بدأت جولة جديدة.':'ما تغيّر شي (الموضوع فاضي أو نفس الحالي).');if(j.ok)load()});
   $('#waSave').addEventListener('click',async()=>{const j=await post('watext',{text:$('#waT').value});
