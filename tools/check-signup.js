@@ -23,6 +23,8 @@ const CAT = (() => { const c = {}; require('vm').runInNewContext(fs.readFileSync
 const SOON = CAT.memos[0].parts.filter((p) => !(p.read && !p.soon)).length, P2LIVE = CAT.memos[0].parts.some((p) => p.n === 2 && p.read && !p.soon);
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 // a section: from the side menu, or on a phone from «المزيد» when it is not on the bar
+const acct = async (p) => { await p.waitForFunction(() => ['#navSet', '#gear', '#navMore'].some((s) => { const e = document.querySelector(s); return e && e.getClientRects().length > 0; })); if (await p.isVisible('#navSet')) return p.click('#navSet'); if (await p.isVisible('#gear')) return p.click('#gear');
+  await p.click('#navMore'); await p.click('#nsSet'); };
 const tabTo = async (p, t) => { const b = p.locator('#tabs button[data-t=' + t + ']');
   if (await b.isVisible()) return b.click();
   await p.click('#navMore'); await p.click('#navSheet [data-go=' + t + ']'); };
@@ -95,7 +97,7 @@ server.listen(0, async () => {
   ok(await p.locator('#bkList a[href^="/api/admin/backup?f=academy-"]').count() >= 1, '«النظام»: «خذ نسخة الحين» → a backup to download');
   await tabTo(p, 'team'); await p.waitForSelector('#team', { state: 'visible' });
   ok(await p.isHidden('#subsBox') && !(await p.isDisabled('#rOwner input')), 'owner: the «الفريق» tab, and can still add the second owner');
-  await p.click('#gear'); await p.waitForSelector('#side', { state: 'visible' });
+  await acct(p); await p.waitForSelector('#side', { state: 'visible' });
   ok(await p.isVisible('#fPw') && await p.isVisible('#out'), 'settings: the side menu has the password and «خروج»');
   await p.keyboard.press('Escape'); await p.waitForSelector('#side', { state: 'hidden' });
   await p.fill('#iName', 'sara1'); await p.click('#fInv .btn'); await p.waitForFunction(() => document.querySelector('#iErr').textContent.length > 0);
@@ -111,7 +113,7 @@ server.listen(0, async () => {
   ok(await q.inputValue('#jUser') === 'sarot' && /سارة/.test(await q.textContent('#jTitle')), 'her link: «أهلًا سارة», and her username «sarot» to keep');
   await q.fill('#jPass', 'Sara-Strong-123'); await q.fill('#jPass2', 'Sara-Strong-123'); await q.click('#jBtn'); await q.waitForSelector('#vMain', { state: 'visible' });
   ok(/سارة العتيبي/.test(await q.textContent('#me')) && /sarot/.test(await q.textContent('#me')) && /عضو/.test(await q.textContent('#me')) && !(await q.isVisible('#team')) && (await q.locator('#tabs button[data-t]:not([hidden])').count()) === 3 && (await q.locator('#tabs button[data-t=team]:not([hidden])').count()) === 0, 'member: signed in with her own password; the menu has «الرئيسية» and «المسجّلين» and «المهام» only');
-  await q.click('#gear'); await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
+  await acct(q); await q.click('#out'); await q.waitForSelector('#fLogin', { state: 'visible' });
   await q.fill('#lName', 'sarot'); await q.fill('#lPass', 'Sara-Strong-123'); await q.click('#fLogin .btn'); await q.waitForSelector('#vMain', { state: 'visible' });
   ok(true, 'member: «خروج», then back in with her name and password');
   await p.click('#reload'); await p.waitForSelector('[data-a="remove-user"][data-n="sarot"]');

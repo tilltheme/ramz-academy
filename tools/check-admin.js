@@ -45,7 +45,7 @@ server.listen(0, async () => {
       return Object.assign({ status: r.status }, await r.json().catch(() => ({}))) }, [a, body]); return p; };
   const join = async (p, link, pw) => { await p.goto(B + '/admin/#join=' + link.split('#join=')[1]); await p.waitForSelector('#jPass', { state: 'visible' });
     await p.fill('#jPass', pw); await p.fill('#jPass2', pw); await p.click('#jBtn'); await p.waitForSelector('#vMain', { state: 'visible' }); };
-  const myEmail = async (p, em) => { await p.click(await p.isVisible('#navSet') ? '#navSet' : '#gear'); await p.fill('#myEm', em); await p.click('#fMyEm .btn');
+  const myEmail = async (p, em) => { await p.waitForFunction(() => ['#navSet', '#gear', '#navMore'].some((s) => { const e = document.querySelector(s); return e && e.getClientRects().length > 0; })); if (await p.isVisible('#navSet')) await p.click('#navSet'); else if (await p.isVisible('#gear')) await p.click('#gear'); else { await p.click('#navMore'); await p.click('#nsSet'); } await p.fill('#myEm', em); await p.click('#fMyEm .btn');
     await p.waitForSelector('#toast:not([hidden])'); await p.keyboard.press('Escape'); };
 
   // ---- the owner adds a writer and a reviewer by their names ----
