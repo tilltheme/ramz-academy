@@ -80,6 +80,7 @@ REVIEW_ROLES = ('owner', 'reviewer')                            # who sees every
 CONTENT_ONLY = ('writer', 'reviewer')                           # never the signup list, the team or the log
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
+ROUND0 = 'الجزء الثاني من «أتمتة الأعمال من الصفر»'     # the round «تواصلنا معه» began with (the part sent by hand on 25 Dec)
 # the ready message the «واتساب» button in the signup list opens with (the owner edits it from the list); {الاسم} = the person's first name
 WA_TEXT = ('صباح الخير ☀️\n\nيسعدنا نشاركك *الجزء الثاني* من مذكرة «أتمتة الأعمال من الصفر» ✨\n*تحليل العمليات وتصميم سير العمل*\n\n'
            'فيه تتعرّف على شغلك خطوة خطوة، وتلقى طريقة أسهل تريّحك من المهام المتكررة 😊\n\nتقدر تبدأ من هنا 👇\n'
@@ -94,7 +95,7 @@ def wa_text_for(old, d, url, first):
     return (f"{greet}\n\nيسعدنا نشاركك {what} ✨\n" + (f"*{sub}*\n" if sub else '') +
             f"\nخطوة جديدة تقرّبك من شغل أسهل وأذكى 😊\n\nتقدر تبدأ من هنا 👇\n{url}\n\nقراءة ممتعة 🧡\n*أكاديمية رمـز*")
 # the log's filter: each kind of action and the actions it holds
-LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
+LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text', 'round'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
              'announce': ('announce', 'announce-cancel')}
@@ -202,6 +203,10 @@ def db_open(path):
         consent_version TEXT NOT NULL, source TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
     if 'contacted_at' not in [r[1] for r in con.execute('PRAGMA table_info(subscribers)')]:   # «تواصلنا معه» (23 Dec)
         con.execute('ALTER TABLE subscribers ADD COLUMN contacted_at TEXT')
+    # «تواصلنا معه» by round (26 Dec): contacted_at = this round; contact_log keeps every round, so a new part opens a new round
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name='contact_log'").fetchone():
+        con.execute('CREATE TABLE contact_log (phone TEXT NOT NULL, round TEXT NOT NULL, at TEXT NOT NULL, by TEXT, PRIMARY KEY (phone, round))')
+        con.execute("INSERT OR IGNORE INTO contact_log SELECT phone, ?, contacted_at, '' FROM subscribers WHERE contacted_at IS NOT NULL", (ROUND0,))
     # who did what on the admin page (deletions keep only a masked number, so the person is really gone)
     con.execute('CREATE TABLE IF NOT EXISTS admin_log (at TEXT NOT NULL, user TEXT NOT NULL, action TEXT NOT NULL, detail TEXT)')
     # the team: who can sign in, their one-time links (only a hash of the code is kept), and open sessions (hashed too)
@@ -256,8 +261,27 @@ def db_open(path):
 
 
 def read_rows(con):
-    return [dict(zip(('phone', 'name', 'interests', 'source', 'created_at', 'updated_at', 'contacted_at'), r)) for r in
+    rnd = current_round(con)
+    before = {}
+    for ph, r in con.execute('SELECT phone, round FROM contact_log WHERE round<>? ORDER BY at', (rnd,)):
+        before.setdefault(ph, []).append(r)
+    return [dict(zip(('phone', 'name', 'interests', 'source', 'created_at', 'updated_at', 'contacted_at'), r), before=before.get(r[0], [])) for r in
             con.execute('SELECT phone,name,interests,source,created_at,updated_at,contacted_at FROM subscribers ORDER BY created_at DESC')]
+
+
+def current_round(con):
+    return setting(con, 'round', ROUND0)
+
+
+def new_round(con, label):
+    """a new thing to tell people about: everyone waits again; who was told about the last round stays in contact_log"""
+    label = ' '.join(str(label or '').split())[:80]
+    if not label or label == current_round(con):
+        return False
+    set_setting(con, 'round', label)
+    con.execute('UPDATE subscribers SET contacted_at=NULL')
+    con.commit()
+    return True
 
 
 def sub_filter(q):
@@ -1269,7 +1293,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     total, week, per = stats(con)
                     recent = [dict(zip(('at', 'user', 'action', 'detail'), r)) for r in con.execute('SELECT at,user,action,detail FROM admin_log ORDER BY rowid DESC LIMIT 15')]
                     return self.reply(200, {'ok': True, 'who': me['name'], 'role': me['role'], 'total': total, 'week': week, 'per': per, 'labels': INTERESTS, 'rows': read_rows(con), 'log': recent,
-                                            'wa_text': setting(con, 'wa_text', WA_TEXT)})
+                                            'wa_text': setting(con, 'wa_text', WA_TEXT), 'round': current_round(con)})
                 if path == '/api/admin/login':                         # readers' login: the lock, the SMS, the numbers
                     if me['role'] != 'owner':
                         return self.reply(403, {'ok': False})
@@ -1633,6 +1657,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                                                 f"{d.get('partName', '')} من مذكرة «{d.get('memoTitle', '')}»" if not first else f"مذكرة «{d.get('memoTitle', '')}»",
                                                 f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', me['name'], 'platform:' + sid)
                     # the «واتساب» button in the signup list now opens with this part's message and link
+                    new_round(con, f"{d.get('partName', '')} من «{d.get('memoTitle', '')}»" if not first else f"مذكرة «{d.get('memoTitle', '')}»")
                     set_setting(con, 'wa_text', wa_text_for(setting(con, 'wa_text', WA_TEXT), d, f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', first))
                     log(con, me['name'], 'page-publish', r[1])
                     return self.reply(200, {'ok': True, 'url': f'{SITE}/memos/read/?m={pg[0]}&p={pg[1]}', 'announce': aid, 'wa_text': True})
@@ -1753,6 +1778,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 if not phone:
                     return self.reply(400, {'ok': False, 'error': 'phone'})
                 n = con.execute('DELETE FROM subscribers WHERE phone=?', (phone,)).rowcount
+                con.execute('DELETE FROM contact_log WHERE phone=?', (phone,))   # gone means gone, rounds too
                 con.commit()
                 if n:
                     log(con, me['name'], 'remove', mask(phone))
@@ -1764,12 +1790,24 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                 set_setting(con, 'wa_text', text or WA_TEXT)
                 log(con, me['name'], 'wa-text', '')
                 return self.reply(200, {'ok': True, 'text': text or WA_TEXT})
+            if act == 'round':                                       # «جولة جديدة»: a new thing to tell people about (owners)
+                if me['role'] != 'owner':
+                    return self.reply(403, {'ok': False, 'error': 'owner'})
+                label = str(body.get('label') or '')
+                if not new_round(con, label):
+                    return self.reply(400, {'ok': False, 'error': 'round'})
+                log(con, me['name'], 'round', current_round(con))
+                return self.reply(200, {'ok': True, 'round': current_round(con)})
             if act == 'contacted':                                   # «تواصلنا معه» on/off
                 phone = norm_phone(body.get('phone'))
                 if not phone:
                     return self.reply(400, {'ok': False, 'error': 'phone'})
                 on = body.get('on') is True
                 n = con.execute('UPDATE subscribers SET contacted_at=? WHERE phone=?', (now_s() if on else None, phone)).rowcount
+                if n and on:
+                    con.execute('INSERT OR REPLACE INTO contact_log VALUES (?,?,?,?)', (phone, current_round(con), now_s(), me['name']))
+                elif n:
+                    con.execute('DELETE FROM contact_log WHERE phone=? AND round=?', (phone, current_round(con)))
                 con.commit()
                 if n and on:
                     log(con, me['name'], 'contacted', mask(phone))
@@ -2025,6 +2063,7 @@ body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom
 .side .who2 b{font-size:20px;font-weight:800;direction:ltr;unicode-bidi:isolate}.side .who2 .tag{vertical-align:3px}
 .side .box{background:var(--sand);border-radius:24px;padding:16px}.side .box h3{font-size:17px;font-weight:800;margin-bottom:10px}
 .side form{display:grid;gap:10px}.side label{display:grid;gap:6px;font-size:14px;font-weight:800;color:var(--muted)}
+.rnd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 16px}.rnd b{color:var(--signal)}.rnd small{display:block;color:rgba(242,239,232,.7);font-size:13px;margin-top:2px}.rnd .btn.line{color:var(--paper);border-color:rgba(242,239,232,.4)}
 .watx{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.watx summary{cursor:pointer;font-weight:700;list-style:none}.watx summary::-webkit-details-marker{display:none}.watx summary::before{content:'＋ ';color:var(--signal)}.watx[open] summary::before{content:'－ '}.watx summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}.watx textarea{width:100%;margin-top:12px;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);resize:vertical}.watx .hint{font-size:13px;color:var(--muted);margin:8px 0}.watx .acts{display:flex;gap:10px;align-items:center}
 .xlrow{display:flex;gap:8px;align-items:center;margin-top:18px}.xlrow .search{flex:1;margin-top:0}
 /* the reports, grouped by memo and part */
@@ -2181,6 +2220,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="stats"><div class="st"><small>كل المسجّلين</small><b id="sTotal">—</b></div><div class="st new"><small>جدد من آخر زيارة</small><b id="sNew">—</b></div>
 <div class="st"><small>آخر 7 أيام</small><b id="sWeek">—</b></div><div class="st"><small>آخر تسجيل</small><b id="sLast" style="font-size:17px;line-height:1.6;direction:rtl">—</b></div></div>
 <div class="ints" id="ints"></div>
+<div class="rnd" id="rnd"><span>نتواصل الحين بخصوص: <b id="rndL">—</b> <small id="rndN"></small></span><button class="btn line" type="button" id="rndNew" hidden>جولة جديدة</button></div>
 <div class="flt"><select id="fInt" aria-label="الاهتمام"><option value="">كل الاهتمامات</option></select>
 <select id="fDays" aria-label="الفترة"><option value="0">كل الأوقات</option><option value="1">آخر يوم</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option><option value="90">آخر 3 شهور</option></select>
 <select id="fSt" aria-label="التواصل"><option value="">الكل</option><option value="waiting">بانتظار التواصل</option><option value="contacted">تواصلنا معه</option></select></div>
@@ -2340,9 +2380,10 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     const pages=Math.max(1,Math.ceil(list.length/PAGE));if(pg>=pages)pg=pages-1;const part=list.slice(pg*PAGE,pg*PAGE+PAGE);
     // Excel downloads what the filter shows (the search box narrows the screen only)
     const qs=new URLSearchParams();if(f.i)qs.set('i',f.i);if(f.days)qs.set('days',f.days);if(f.st)qs.set('st',f.st);$('#xl').href='/api/admin/export.csv'+(qs.toString()?'?'+qs:'');
+    $('#rndN').textContent='تواصلنا مع '+rows.filter((r)=>r.contacted_at).length+' من '+rows.length+'. لما تنشر جزء من المنصة تبدأ جولة جديدة بنفسها.';
     $('#list').innerHTML=part.length?part.map((r)=>{const isNew=t(r.created_at).getTime()>seen,c=!!r.contacted_at;
       return '<div class="row'+(isNew?' is-new':'')+'"><div class="who"><b>'+esc(r.name)+'</b><span class="ph">'+esc(r.phone)+'</span>'+(isNew?'<span class="tag">جديد</span>':'')+(c?'<span class="tag soft">تواصلنا</span>':'')+
-      '<div class="meta">'+r.interests.split(',').filter(Boolean).map((i)=>'<span class="c">'+esc(labels[i]||i)+'</span>').join('')+'<span>'+esc(when(r.created_at))+'</span>'+(r.updated_at!==r.created_at?'<span>· حدّث بياناته '+esc(when(r.updated_at))+'</span>':'')+(c?'<span>· تواصلنا '+esc(when(r.contacted_at))+'</span>':'')+'</div></div>'+
+      '<div class="meta">'+r.interests.split(',').filter(Boolean).map((i)=>'<span class="c">'+esc(labels[i]||i)+'</span>').join('')+'<span>'+esc(when(r.created_at))+'</span>'+(r.updated_at!==r.created_at?'<span>· حدّث بياناته '+esc(when(r.updated_at))+'</span>':'')+(c?'<span>· تواصلنا '+esc(when(r.contacted_at))+'</span>':'')+((r.before||[]).length?'<span>· قبل: '+r.before.map(esc).join('، ')+'</span>':'')+'</div></div>'+
       '<div class="ra"><a class="btn" href="'+esc(waLink(r))+'" target="_blank" rel="noopener">'+wa+'واتساب</a><button class="btn ct'+(c?' on':'')+'" data-p="'+esc(r.phone)+'" data-on="'+(c?'0':'1')+'">'+(c?'تواصلنا ✓':'تواصلنا معه')+'</button><button class="btn del" data-p="'+esc(r.phone)+'" data-n="'+esc(r.name)+'">حذف</button></div></div>';}).join('')
       :'<p class="empty">'+(rows.length?'ما فيه نتيجة لهذا البحث.':'ما سجّل أحد للحين.')+'</p>';
     $('#pager').innerHTML=list.length>PAGE?'<button class="btn line" data-pg="-1"'+(pg?'':' disabled')+'>السابق</button><span>'+(pg*PAGE+1)+'–'+(pg*PAGE+part.length)+' من '+list.length+'</span><button class="btn line" data-pg="1"'+(pg<pages-1?'':' disabled')+'>التالي</button>':(list.length?'<span>'+list.length+' مسجّل</span>':'');};
@@ -2350,7 +2391,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     invite:(d)=>{const [n,r]=d.split(':');return 'أنشأ دعوة لـ'+'«'+who(n)+'»'+' ('+(ROLE[r]||'')+')'},join:(d)=>d==='reset'?'اختار كلمة سر جديدة':'فعّل حسابه',
     reset:(d)=>'أنشأ رابط كلمة سر جديدة لـ'+'«<bdi>'+esc(d)+'</bdi>»',cancel:(d)=>'ألغى رابط '+'«<bdi>'+esc(d)+'</bdi>»','remove-user':(d)=>'شال '+'«<bdi>'+esc(d)+'</bdi>»'+' من الفريق',
     password:()=>'غيّر كلمة سره','login-gate':(d)=>d==='on'?'شغّل طلب الدخول للأجزاء':'أوقف طلب الدخول (المذكرات مفتوحة)','login-sender':(d)=>'اسم المرسل: <bdi>'+esc(d)+'</bdi>',
-    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>','wa-text':()=>'عدّل رسالة واتساب الجاهزة',disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
+    'login-test':(d)=>d==='ok'?'أرسل رسالة تجربة':'رسالة تجربة ما انرسلت: '+esc(d),'login-cap':(d)=>'حد الرسائل في اليوم: '+esc(d),'content-check':(d)=>'فحص: '+esc(d),'content-approved':(d)=>'اعتمد: '+esc(d),'content-returned':(d)=>'رجّع للكاتب: '+esc(d),'content-delete':(d)=>'حذف تقرير: '+esc(d),contacted:(d)=>'تواصل مع <bdi>'+esc(d)+'</bdi>','wa-text':()=>'عدّل رسالة واتساب الجاهزة',round:(d)=>'بدأ جولة تواصل جديدة: '+esc(d),disable:(d)=>'أوقف حساب «'+who(d)+'»',enable:(d)=>'رجّع حساب «'+who(d)+'»',signout:(d)=>'طلّع «'+who(d)+'» من كل الأجهزة','mail-test':(d)=>d==='ok'?'أرسل إيميل تجربة':'إيميل تجربة ما انرسل: '+esc(d),announce:(d)=>'أنشأ إعلان «'+esc(d)+'»','page-draft':(d)=>'جهّز صفحة قراءة: '+esc(d),'page-publish':(d)=>'نشر في الموقع: '+esc(d),'page-unpublish':(d)=>'شال من الموقع: '+esc(d),'announce-cancel':(d)=>'ألغى إعلان «'+esc(d)+'»','claude-cap':(d)=>+d?'حد صرف Claude: $'+esc(d)+' في الشهر':'شال حد صرف Claude',notify:(d)=>d==='on'?'شغّل التنبيهات':'أوقف التنبيهات',backup:(d)=>'أخذ نسخة احتياطية','backup-download':(d)=>'نزّل نسخة احتياطية (<bdi>'+esc(d)+'</bdi>)','owner-link':(d)=>'رابط مالك لـ'+'«<bdi>'+esc(d)+'</bdi>»'};
   const logLi=(l)=>'<li><b>'+who(l.user)+'</b> · '+(what[l.action]?what[l.action](l.detail||''):esc(l.action))+'<time>'+esc(when(l.at))+'</time></li>';
   const load=async()=>{$('#msg').textContent='';let r;try{r=await fetch('/api/admin/me',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     if(r.status===401){me=null;show('vLogin');return}
@@ -2370,7 +2411,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
     if(tab==='ann'){loadAnn();return}
     try{r=await fetch('/api/admin/list',{cache:'no-store'})}catch(_){$('#msg').textContent=ERR.net;return}
     try{if(!r.ok)throw 0;const j=await r.json();
-    rows=j.rows;labels=j.labels;waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waText;$('#waT').readOnly=j.role!=='owner';$('#waSave').hidden=j.role!=='owner';$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
+    rows=j.rows;labels=j.labels;$('#rndL').textContent=j.round||'';$('#rndNew').hidden=j.role!=='owner';
+waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waText;$('#waT').readOnly=j.role!=='owner';$('#waSave').hidden=j.role!=='owner';$('#sTotal').textContent=j.total;$('#sWeek').textContent=j.week;
     $('#sNew').textContent=rows.filter((r)=>t(r.created_at).getTime()>seen).length;$('#sLast').textContent=rows.length?when(rows[0].created_at):'—';
     $('#ints').innerHTML=Object.keys(labels).map((k)=>'<span>'+esc(labels[k])+'<b>'+(j.per[k]||0)+'</b></span>').join('');
     const fi=$('#fInt');if(fi.options.length<2)Object.keys(labels).forEach((k)=>fi.append(new Option(labels[k],k)));draw();
@@ -2450,6 +2492,8 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
   $('#ntBtn').addEventListener('click',async()=>{const j=await post('notify',{on:$('#ntBtn').dataset.on==='1'});if(j.ok)loadSys()});
   $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
   $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
+  $('#rndNew').addEventListener('click',async()=>{const v=await sureIn('جولة تواصل جديدة: بخصوص وش؟ (مثل: الجزء الثالث، دورة جديدة). كل المسجّلين يرجعون «بانتظار التواصل»، واللي تواصلنا معهم قبل يبقى مكتوب عندهم.','ابدأ الجولة','اكتب الموضوع');
+    if(!v)return;const j=await post('round',{label:v});toast(j.ok?'بدأت جولة جديدة.':'ما تغيّر شي (الموضوع فاضي أو نفس الحالي).');if(j.ok)load()});
   $('#waSave').addEventListener('click',async()=>{const j=await post('watext',{text:$('#waT').value});
     $('#waOk').textContent=j.ok?'انحفظت ✓':err(j);if(j.ok){waText=j.text;$('#waT').value=j.text;draw()}setTimeout(()=>{$('#waOk').textContent=''},3000)});
   $('#pager').addEventListener('click',(e)=>{const b=e.target.closest('[data-pg]');if(!b)return;pg+=+b.dataset.pg;draw();$('#subsBox').scrollIntoView({behavior:'smooth'})});
@@ -2929,6 +2973,7 @@ def cmd_remove(a):
         sys.exit('رقم غير صحيح.')
     con = db_open(a.db)
     n = con.execute('DELETE FROM subscribers WHERE phone=?', (phone,)).rowcount
+    con.execute('DELETE FROM contact_log WHERE phone=?', (phone,))
     con.commit()
     print(f'انحذف {phone}.' if n else f'{phone} مو مسجّل.')
 

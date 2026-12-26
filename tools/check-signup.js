@@ -71,6 +71,11 @@ server.listen(0, async () => {
   await p.selectOption('#fSt', 'waiting'); await p.waitForSelector('#list .empty');
   ok(/st=waiting/.test(await p.getAttribute('#xl', 'href')), 'admin: «تواصلنا معه» marks the person; the «بانتظار التواصل» filter hides them, and Excel follows the filter');
   await p.selectOption('#fSt', ''); await p.waitForSelector('.row');
+  ok(/الجزء الثاني/.test(await text('#rndL')) && /تواصلنا مع 1 من 1/.test(await text('#rndN')), 'admin: the bar says what this round is about and how many were told');
+  await p.click('#rndNew'); await p.waitForSelector('#dlgIn:visible'); await p.fill('#dlgIn', 'الجزء الثالث'); await p.click('#dlgOk');
+  await p.waitForFunction(() => /الجزء الثالث/.test(document.querySelector('#rndL').textContent));
+  await p.waitForSelector('.row .ct:not(.on)');
+  ok(/قبل: الجزء الثاني/.test(await text('.row .meta')) && /تواصلنا مع 0 من 1/.test(await text('#rndN')), '«جولة جديدة»: everyone waits again for the next thing, and the last round stays written on each person');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('a[href="/api/admin/export.csv"]')]);
   ok(/^academy-subscribers-\d{8}\.csv$/.test(dl.suggestedFilename()), 'admin: «حمّل Excel» downloads the list');
   await p.click('.row .del'); await p.waitForSelector('#dlg:not([hidden])'); await p.click('#dlgOk'); await p.waitForSelector('.empty');
@@ -80,8 +85,8 @@ server.listen(0, async () => {
   // the team: the owner invites a member, who opens the link on her own phone and chooses her password
   ok(!(await p.isVisible('#team')), 'owner: «الفريق» is its own tab, not under the list');
   await p.click('#tabs button[data-t=log]'); await p.waitForSelector('#logList li');
-  await p.selectOption('#logKind', 'subs'); await p.waitForFunction(() => [...document.querySelectorAll('#logList li')].every((l) => /حذف|Excel|تواصل/.test(l.textContent)));
-  ok(await p.locator('#logList li').count() === 3, '«السجل»: every action; the «المسجّلين» filter shows only its three');
+  await p.selectOption('#logKind', 'subs'); await p.waitForFunction(() => [...document.querySelectorAll('#logList li')].every((l) => /حذف|Excel|تواصل|جولة/.test(l.textContent)));
+  ok(await p.locator('#logList li').count() === 4, '«السجل»: every action; the «المسجّلين» filter shows only its four');
   await p.click('#tabs button[data-t=sys]'); await p.waitForSelector('#sysRows .sysr'); await p.click('#bkNow'); await p.waitForSelector('#bkList .row');
   ok(await p.locator('#bkList a[href^="/api/admin/backup?f=academy-"]').count() >= 1, '«النظام»: «خذ نسخة الحين» → a backup to download');
   await p.click('#tabs button[data-t=team]'); await p.waitForSelector('#team', { state: 'visible' });
