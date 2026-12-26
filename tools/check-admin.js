@@ -188,9 +188,9 @@ server.listen(0, async () => {
   await o.click('#tabs button[data-t=tasks]'); await o.waitForSelector('#tasksBox:not([hidden])');
   await o.click('#tkAdd'); await o.fill('#tkT', 'تصوير فيديو الجزء الثاني'); await o.selectOption('#tkFor', tUser); await o.fill('#tkDue', '2020-01-01'); await o.click('#tkNew .btn.sig');
   await o.waitForSelector('#tkList .tk');
-  const mine = await t.call('tasks/new', { title: 'مراجعة الصور', who: 'mahdi' });
+  const noDue = await t.call('tasks/new', { title: 'بدون موعد' }), mine = await t.call('tasks/new', { title: 'مراجعة الصور', who: 'mahdi', due: '2099-01-01' });
   const tv = await t.call('tasks');
-  ok(mine.ok && tv.tasks.length === 2 && tv.tasks.every((x) => x.who === tUser) && !tv.people.length, 'a tasks-only person sees only their own tasks, and a task they add is theirs (not someone else\'s)');
+  ok(noDue.status === 400 && mine.ok && tv.tasks.length === 2 && tv.tasks.every((x) => x.who === tUser) && !tv.people.length, 'a tasks-only person sees only their own tasks, and a task they add is theirs (not someone else\'s)');
   await t.reload(); await t.waitForSelector('#tkList .tk');
   const card = t.locator('.tk', { hasText: 'تصوير فيديو' });
   await card.locator('button[data-act=up]').click(); await card.locator('input[name=p]').fill('60'); await card.locator('textarea[name=x]').fill('صوّرت نصه'); await card.locator('form .btn.sig').click();
@@ -198,12 +198,31 @@ server.listen(0, async () => {
   const other = (await o.call('tasks')).tasks.find((x) => x.title === 'مراجعة الصور');
   const notHers = await w.call('tasks/update', { id: other.id, progress: 100 });
   await o.click('#tabs button[data-t=home]'); await o.click('#tabs button[data-t=tasks]'); await o.waitForSelector('#tkSum .tkP');
-  ok(notHers.status === 403 && /سعد/.test(await o.text('#tkSum')) && /متوسط 30%/.test(await o.text('#tkSum')) && /صوّرت نصه/.test(await o.text('#tkList')) && /متأخرة/.test(await o.text('#tkList')),
+  ok(notHers.status === 403 && /سعد/.test(await o.text('#tkSum')) && /متوسط التقدّم 30%/.test(await o.text('#tkSum')) && /1 متأخرة/.test(await o.text('#tkSum')) && /صوّرت نصه/.test(await o.text('#tkList')) && /متأخرة/.test(await o.text('#tkList')),
     'the owner follows: «سعد» with his open tasks and average progress, his last update, and a late task marked; someone else can\'t update his task');
   await card.locator('button[data-act=up]').click(); await card.locator('input[name=p]').fill('100'); await card.locator('form .btn.sig').click();
   await t.waitForFunction(() => !/تصوير فيديو/.test(document.querySelector('#tkList').textContent));
   await t.selectOption('#tkSt', 'done'); await t.waitForSelector('#tkList .tk .st.done');
   ok(/تصوير فيديو/.test(await t.text('#tkList')) && /task-done/.test(JSON.stringify(await o.call('log?kind=tasks'))), '100% closes the task (it leaves «المفتوحة», shows under «خلصت»), and «السجل» has it');
+
+  // the owner nudges; the person sees it on the task until they read it
+  const vid = (await o.call('tasks')).tasks.find((x) => x.title === 'مراجعة الصور').id;
+  const ndg = await o.call('tasks/nudge', { id: vid, text: 'وش يعيقك؟' }), ndgW = await w.call('tasks/nudge', { id: vid, text: 'x' });
+  await t.reload(); await t.waitForSelector('.tk .ndg');
+  ok(ndg.ok && ndgW.status === 403 && /تنبيه من مهدي: وش يعيقك؟/.test(await t.text('.tk .ndg')), '«نبّهه» (owners only): the note shows on the person\'s task');
+  await t.click('.tk .ndg button[data-act=seen]'); await t.waitForFunction(() => !document.querySelector('.tk .ndg'));
+  // steps: ticking them moves the progress; the owner edits the date and the task moves on
+  const st = await o.call('tasks/new', { title: 'تجهيز الجزء الثالث', who: tUser, due: '2099-02-01', priority: 'high', checklist: 'كتابة\nمراجعة\nرفع\nنشر' });
+  await t.reload(); await t.waitForSelector('.tk .cl input');
+  const steps = t.locator('.tk', { hasText: 'تجهيز الجزء الثالث' }).locator('.cl input');
+  await steps.nth(0).check(); await t.waitForFunction(() => /25%/.test(document.querySelector('.tk .pct') ? [...document.querySelectorAll('.tk')].find((a) => /تجهيز الجزء الثالث/.test(a.textContent)).textContent : ''));
+  const ed = await o.call('tasks/edit', { id: st.id, title: 'تجهيز الجزء الثالث', due: '2099-03-01', priority: 'high', who: tUser }), edT = await t.call('tasks/edit', { id: st.id, title: 'x', due: '2099-03-01' });
+  const stNow = (await o.call('tasks')).tasks.find((x) => x.id === st.id);
+  ok(stNow.progress === 25 && stNow.status === 'doing' && stNow.due === '2099-03-01' && ed.ok && edT.status === 403 && stNow.log.some((n) => n.kind === 'edit' && /2099-03-01/.test(n.text)) && /عاجلة/.test(await t.text('#tkList')),
+    'steps: 1 of 4 ticked = 25%; the owner changes the date (written in the updates); the person can\'t edit a task the owner gave');
+  const ov = (await o.call('overview')).tasks;
+  await o.click('#tabs button[data-t=tasks]'); await o.click('#tabs button[data-t=home]'); await o.waitForFunction(() => /متأخرة 0/.test(document.querySelector('#hTkP').textContent));
+  ok(ov.open === 2 && ov.late === 0 && /مهام الفريق/.test(await o.text('#hTkH')), '«الرئيسية»: a «مهام الفريق» card with the open, late, due-soon and not-updated counts');
 
   ok(!errs.length, 'no script errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); server.close(); fs.rmSync(TMPD, { recursive: true, force: true });

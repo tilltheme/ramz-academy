@@ -79,6 +79,8 @@ CONTENT_ROLES = ('owner', 'writer', 'reviewer')                 # who sees «ا�
 REVIEW_ROLES = ('owner', 'reviewer')                            # who sees every report, approves, sends back, sets a finding aside
 CONTENT_ONLY = ('writer', 'reviewer', 'tasker')                 # never the signup list, the team or the log
 TASK_DAYS = 400                                                  # a done task stays this long, then goes
+TASK_STALE = 3                                                   # days without an update before a task «needs follow-up»
+PRIORITIES = ('high', 'normal', 'low')
 BACKUP_KEEP = 14                                                 # daily copies of the database kept beside it
 LOG_PAGE = 50
 ROUND0 = 'الجزء الثاني من «أتمتة الأعمال من الصفر»'     # the round «تواصلنا معه» began with (the part sent by hand on 25 Dec)
@@ -99,7 +101,7 @@ def wa_text_for(old, d, url, first):
 LOG_KINDS = {'subs': ('remove', 'export', 'contacted', 'wa-text', 'round'), 'content': ('content-check', 'content-approved', 'content-returned', 'content-delete', 'page-draft', 'page-publish', 'page-unpublish'),
              'team': ('invite', 'join', 'reset', 'cancel', 'remove-user', 'owner-link', 'password', 'disable', 'enable', 'signout'),
              'login': ('login-gate', 'login-sender', 'login-test', 'login-cap'), 'system': ('backup', 'backup-download', 'claude-cap', 'notify', 'mail-test'),
-             'announce': ('announce', 'announce-cancel'), 'tasks': ('task-new', 'task-done', 'task-delete')}
+             'announce': ('announce', 'announce-cancel'), 'tasks': ('task-new', 'task-done', 'task-delete', 'task-nudge', 'task-edit')}
 HERE = os.path.dirname(os.path.abspath(__file__))
 # beside the app on the server (install.sh copies it); in the repository, from studio/guidelines
 GUIDELINES = next((f for f in (os.path.join(HERE, 'guidelines.json'), os.path.join(HERE, '..', '..', 'studio', 'guidelines', 'guidelines.json')) if os.path.exists(f)), os.path.join(HERE, 'guidelines.json'))
@@ -225,6 +227,13 @@ def db_open(path):
     con.execute('''CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT, who TEXT NOT NULL, by TEXT NOT NULL,
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, due TEXT, progress INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'todo')''')
     con.execute('CREATE TABLE IF NOT EXISTS task_notes (task INTEGER NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT, progress INTEGER)')
+    tcols = [r[1] for r in con.execute('PRAGMA table_info(tasks)')]
+    for col, typ in (('priority', "TEXT NOT NULL DEFAULT 'normal'"), ('start', 'TEXT'), ('checklist', 'TEXT'), ('nudge', 'TEXT'), ('nudge_at', 'TEXT'),
+                     ('nudge_by', 'TEXT'), ('done_at', 'TEXT')):
+        if col not in tcols:
+            con.execute(f'ALTER TABLE tasks ADD COLUMN {col} {typ}')
+    if 'kind' not in [r[1] for r in con.execute('PRAGMA table_info(task_notes)')]:
+        con.execute("ALTER TABLE task_notes ADD COLUMN kind TEXT NOT NULL DEFAULT 'update'")   # update | comment | nudge | edit
     # report comments between the writer and the reviewers, and what Claude spent (for the month's cap)
     con.execute('CREATE TABLE IF NOT EXISTS comments (sub TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL)')
     con.execute('CREATE TABLE IF NOT EXISTS spend (at TEXT NOT NULL, user TEXT NOT NULL, cost REAL NOT NULL)')
@@ -558,58 +567,164 @@ def reviewers(con, besides=''):
     return [n for (n,) in con.execute("SELECT name FROM users WHERE role IN ('owner','reviewer') AND disabled=0 AND name<>?", (besides,))]
 
 
+def task_date(v):
+    v = str(v or '')[:10]
+    return v if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) else None
+
+
+def task_list(raw):
+    """the steps of a task: one per line (or a list), at most 30, each ≤ 120 letters; ticks kept by text"""
+    items = raw if isinstance(raw, list) else str(raw or '').split('\n')
+    out = []
+    for it in items:
+        t = ' '.join(str(it.get('t') if isinstance(it, dict) else it).split())[:120]
+        if t:
+            out.append({'t': t, 'done': bool(it.get('done')) if isinstance(it, dict) else False})
+    return out[:30]
+
+
 def tasks_view(con, me):
-    """«المهام»: owners see everyone's; everyone else their own"""
+    """«المهام»: owners see everyone's; everyone else their own. Each task carries what a follower needs: days left, late,
+    no update for a while, the owner's nudge"""
     con.execute("DELETE FROM tasks WHERE status='done' AND updated_at < ?", (now_s(timedelta(days=-TASK_DAYS)),))
-    q = 'SELECT id,title,notes,who,by,created_at,updated_at,due,progress,status FROM tasks'
-    rows = con.execute(q + (' ORDER BY updated_at DESC' if me['role'] == 'owner' else ' WHERE who=? ORDER BY updated_at DESC'),
-                       () if me['role'] == 'owner' else (me['name'],)).fetchall()
-    keys = ('id', 'title', 'notes', 'who', 'by', 'created_at', 'updated_at', 'due', 'progress', 'status')
-    tasks = [dict(zip(keys, r)) for r in rows]
-    for t in tasks:
-        t['log'] = [dict(zip(('by', 'at', 'text', 'progress'), n)) for n in
-                    con.execute('SELECT by,at,text,progress FROM task_notes WHERE task=? ORDER BY rowid DESC LIMIT 30', (t['id'],))]
+    con.commit()
+    keys = ('id', 'title', 'notes', 'who', 'by', 'created_at', 'updated_at', 'due', 'progress', 'status', 'priority', 'start', 'checklist',
+            'nudge', 'nudge_at', 'nudge_by', 'done_at')
+    q = 'SELECT ' + ','.join(keys) + ' FROM tasks'
+    rows = con.execute(q + ('' if me['role'] == 'owner' else ' WHERE who=?'), () if me['role'] == 'owner' else (me['name'],)).fetchall()
+    today = datetime.now(timezone(timedelta(hours=3))).date()          # Riyadh
+    stale_before = now_s(timedelta(days=-TASK_STALE))
+    tasks = []
+    for r in rows:
+        t = dict(zip(keys, r))
+        t['checklist'] = json.loads(t['checklist'] or '[]')
+        t['days_left'] = (datetime.strptime(t['due'], '%Y-%m-%d').date() - today).days if t['due'] else None
+        t['late'] = t['status'] != 'done' and t['days_left'] is not None and t['days_left'] < 0
+        t['stale'] = t['status'] != 'done' and t['updated_at'] < stale_before
+        t['on_time'] = None if t['status'] != 'done' or not t['due'] else (t['done_at'] or t['updated_at'])[:10] <= t['due']
+        t['log'] = [dict(zip(('by', 'at', 'text', 'progress', 'kind'), n)) for n in
+                    con.execute('SELECT by,at,text,progress,kind FROM task_notes WHERE task=? ORDER BY rowid DESC LIMIT 40', (t['id'],))]
+        tasks.append(t)
+    order = {'high': 0, 'normal': 1, 'low': 2}
+    tasks.sort(key=lambda t: (t['status'] == 'done', not t['late'], t['due'] or '9999', order.get(t['priority'], 1)))
     people = [dict(zip(('name', 'display', 'role'), r)) for r in con.execute('SELECT name, display, role FROM users WHERE disabled=0 ORDER BY created_at')] \
         if me['role'] == 'owner' else []
-    return {'ok': True, 'tasks': tasks, 'people': people, 'names': names_of(con), 'me': me['name'], 'owner': me['role'] == 'owner'}
+    return {'ok': True, 'tasks': tasks, 'people': people, 'names': names_of(con), 'me': me['name'], 'owner': me['role'] == 'owner',
+            'today': today.isoformat(), 'stale_days': TASK_STALE}
 
 
-def tasks_post(con, me, act, body):
-    """new / update / delete: a person adds and updates their own tasks; an owner gives tasks to anyone and follows them"""
+def task_summary(con, me):
+    """the numbers for «الرئيسية»"""
+    v = tasks_view(con, me)
+    open_ = [t for t in v['tasks'] if t['status'] != 'done']
+    return {'open': len(open_), 'late': sum(t['late'] for t in open_), 'stale': sum(t['stale'] for t in open_),
+            'soon': sum(1 for t in open_ if t['days_left'] is not None and 0 <= t['days_left'] <= 2),
+            'nudged': sum(1 for t in open_ if t['nudge'] and t['who'] == me['name'])}
+
+
+def tasks_post(con, me, act, body, smtp_file=None):
+    """new / edit / update / check / comment / nudge / seen / delete.
+    A person adds and updates their own tasks; an owner gives tasks to anyone, edits them, nudges and follows."""
     owner = me['role'] == 'owner'
+    nm = lambda n: names_of(con).get(n, n)
     if act == 'tasks/new':
         title = ' '.join(str(body.get('title') or '').split())[:140]
         if len(title) < 2:
             return 400, {'ok': False, 'error': 'title'}
+        due = task_date(body.get('due'))
+        if not due:
+            return 400, {'ok': False, 'error': 'due'}
         who = str(body.get('who') or me['name']) if owner else me['name']
         if not con.execute('SELECT 1 FROM users WHERE name=? AND disabled=0', (who,)).fetchone():
             return 400, {'ok': False, 'error': 'who'}
-        due = str(body.get('due') or '')[:10]
-        due = due if re.fullmatch(r'\d{4}-\d{2}-\d{2}', due) else None
+        pr = body.get('priority') if body.get('priority') in PRIORITIES else 'normal'
         notes = str(body.get('notes') or '').replace('\r', '').strip()[:2000]
-        cur = con.execute("INSERT INTO tasks (title,notes,who,by,created_at,updated_at,due,progress,status) VALUES (?,?,?,?,?,?,?,0,'todo')",
-                          (title, notes, who, me['name'], now_s(), now_s(), due))
+        steps = task_list(body.get('checklist'))
+        cur = con.execute('INSERT INTO tasks (title,notes,who,by,created_at,updated_at,due,progress,status,priority,start,checklist) '
+                          "VALUES (?,?,?,?,?,?,?,0,'todo',?,?,?)",
+                          (title, notes, who, me['name'], now_s(), now_s(), due, pr, task_date(body.get('start')), json.dumps(steps, ensure_ascii=False)))
         con.commit()
-        log(con, me['name'], 'task-new', f'{title} ← {who}')
+        log(con, me['name'], 'task-new', f'{title} ← {nm(who)}')
+        if who != me['name']:
+            notify(con, [who], f'مهمة جديدة: «{title}»', f'{nm(me["name"])} أضاف لك مهمة: «{title}»، التسليم {due}.', smtp_file)
         return 200, {'ok': True, 'id': cur.lastrowid}
     try:
         tid = int(body.get('id'))
     except (TypeError, ValueError):
         return 400, {'ok': False}
-    t = con.execute('SELECT who, by, title, status FROM tasks WHERE id=?', (tid,)).fetchone()
+    t = con.execute('SELECT who, by, title, status, progress, checklist FROM tasks WHERE id=?', (tid,)).fetchone()
     if not t:
         return 404, {'ok': False}
+    who, by, title, status, progress, checklist = t
+    mine = who == me['name']
+
+    def note(text, pr=None, kind='update'):
+        con.execute('INSERT INTO task_notes (task,by,at,text,progress,kind) VALUES (?,?,?,?,?,?)', (tid, me['name'], now_s(), text, pr, kind))
+
+    def set_progress(pr):
+        st = 'done' if pr >= 100 else 'doing' if pr > 0 else 'todo'
+        con.execute('UPDATE tasks SET progress=?, status=?, updated_at=?, done_at=? WHERE id=?',
+                    (pr, st, now_s(), now_s() if st == 'done' else None, tid))
+        if st == 'done' and status != 'done':
+            log(con, me['name'], 'task-done', title)
+            if by != me['name']:
+                notify(con, [by], f'خلصت مهمة «{title}»', f'{nm(me["name"])} خلّص «{title}».', smtp_file)
     if act == 'tasks/delete':
-        if not (owner or t[1] == me['name']):
+        if not (owner or by == me['name']):
             return 403, {'ok': False, 'error': 'role'}
         con.execute('DELETE FROM tasks WHERE id=?', (tid,))
         con.execute('DELETE FROM task_notes WHERE task=?', (tid,))
         con.commit()
-        log(con, me['name'], 'task-delete', t[2])
+        log(con, me['name'], 'task-delete', title)
         return 200, {'ok': True}
-    if act == 'tasks/update':
-        if not (owner or t[0] == me['name']):
+    if act == 'tasks/edit':                                   # the owner (or whoever added it): title, details, dates, priority, who
+        if not (owner or by == me['name']):
             return 403, {'ok': False, 'error': 'role'}
+        new_title = ' '.join(str(body.get('title') or title).split())[:140]
+        due = task_date(body.get('due'))
+        if len(new_title) < 2 or not due:
+            return 400, {'ok': False, 'error': 'due' if not due else 'title'}
+        new_who = str(body.get('who') or who) if owner else who
+        if not con.execute('SELECT 1 FROM users WHERE name=? AND disabled=0', (new_who,)).fetchone():
+            return 400, {'ok': False, 'error': 'who'}
+        pr = body.get('priority') if body.get('priority') in PRIORITIES else 'normal'
+        old_due = con.execute('SELECT due FROM tasks WHERE id=?', (tid,)).fetchone()[0]
+        con.execute('UPDATE tasks SET title=?, notes=?, due=?, priority=?, who=?, updated_at=? WHERE id=?',
+                    (new_title, str(body.get('notes') or '').replace('\r', '').strip()[:2000], due, pr, new_who, now_s(), tid))
+        what = []
+        if due != old_due:
+            what.append(f'التسليم صار {due}')
+        if new_who != who:
+            what.append(f'انتقلت لـ{nm(new_who)}')
+        note('، '.join(what) or 'عدّل المهمة', None, 'edit')
+        con.commit()
+        log(con, me['name'], 'task-edit', new_title)
+        if new_who != who:
+            notify(con, [new_who], f'مهمة جديدة: «{new_title}»', f'{nm(me["name"])} حوّل لك «{new_title}»، التسليم {due}.', smtp_file)
+        return 200, {'ok': True}
+    if act in ('tasks/update', 'tasks/check', 'tasks/seen'):
+        if not (owner or mine):
+            return 403, {'ok': False, 'error': 'role'}
+    if act == 'tasks/seen':                                   # the person read the owner's nudge
+        if not mine:
+            return 403, {'ok': False, 'error': 'role'}
+        con.execute('UPDATE tasks SET nudge=NULL WHERE id=?', (tid,))
+        con.commit()
+        return 200, {'ok': True}
+    if act == 'tasks/check':                                  # tick a step: the progress follows the steps
+        steps = json.loads(checklist or '[]')
+        try:
+            i = int(body.get('i'))
+            steps[i]['done'] = bool(body.get('done'))
+        except (TypeError, ValueError, IndexError):
+            return 400, {'ok': False}
+        con.execute('UPDATE tasks SET checklist=? WHERE id=?', (json.dumps(steps, ensure_ascii=False), tid))
+        pr = round(100 * sum(1 for x in steps if x['done']) / len(steps))
+        note(('✓ ' if steps[i]['done'] else '↺ ') + steps[i]['t'], pr)
+        set_progress(pr)
+        con.commit()
+        return 200, {'ok': True, 'progress': pr}
+    if act == 'tasks/update':
         try:
             pr = max(0, min(100, int(body.get('progress'))))
         except (TypeError, ValueError):
@@ -617,15 +732,33 @@ def tasks_post(con, me, act, body):
         text = str(body.get('text') or '').replace('\r', '').strip()[:1000]
         if pr is None and not text:
             return 400, {'ok': False, 'error': 'text'}
+        note(text, pr)
         if pr is not None:
-            st = 'done' if pr == 100 else 'doing' if pr > 0 else 'todo'
-            con.execute('UPDATE tasks SET progress=?, status=?, updated_at=? WHERE id=?', (pr, st, now_s(), tid))
+            set_progress(pr)
         else:
             con.execute('UPDATE tasks SET updated_at=? WHERE id=?', (now_s(), tid))
-        con.execute('INSERT INTO task_notes VALUES (?,?,?,?,?)', (tid, me['name'], now_s(), text, pr))
         con.commit()
-        if pr == 100 and t[3] != 'done':
-            log(con, me['name'], 'task-done', t[2])
+        return 200, {'ok': True}
+    if act == 'tasks/comment':                                # a note between the owner and the person, no progress change
+        if not (owner or mine or by == me['name']):
+            return 403, {'ok': False, 'error': 'role'}
+        text = str(body.get('text') or '').replace('\r', '').strip()[:1000]
+        if not text:
+            return 400, {'ok': False, 'error': 'text'}
+        note(text, None, 'comment')
+        con.commit()
+        to = [x for x in {who, by} if x != me['name']]
+        notify(con, to, f'تعليق على «{title}»', f'{nm(me["name"])} علّق على «{title}»:\n\n{text}', smtp_file)
+        return 200, {'ok': True}
+    if act == 'tasks/nudge':                                  # the owner: «نبّهه» — shows on the person's task until they read it
+        if not owner:
+            return 403, {'ok': False, 'error': 'role'}
+        text = str(body.get('text') or '').replace('\r', '').strip()[:500] or 'وين وصلت في هالمهمة؟ حدّثنا لو سمحت.'
+        con.execute('UPDATE tasks SET nudge=?, nudge_at=?, nudge_by=? WHERE id=?', (text, now_s(), me['name'], tid))
+        note(text, None, 'nudge')
+        con.commit()
+        log(con, me['name'], 'task-nudge', f'{title} ← {nm(who)}')
+        notify(con, [who], f'تنبيه على مهمتك «{title}»', f'{nm(me["name"])}: {text}', smtp_file)
         return 200, {'ok': True}
     return 404, {'ok': False}
 
@@ -1386,7 +1519,8 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
                     total, week, per = stats(con)
                     out = {'ok': True, 'role': me['role'], 'subs': {'total': total, 'week': week, 'per': per, 'labels': INTERESTS,
                            'today': con.execute("SELECT COUNT(*) FROM subscribers WHERE created_at >= date('now')").fetchone()[0],
-                           'waiting': con.execute('SELECT COUNT(*) FROM subscribers WHERE contacted_at IS NULL').fetchone()[0]}}
+                           'waiting': con.execute('SELECT COUNT(*) FROM subscribers WHERE contacted_at IS NULL').fetchone()[0]},
+                           'tasks': task_summary(con, me)}
                     if me['role'] == 'owner':
                         month = datetime.now(timezone.utc).strftime('%Y-%m-01')
                         spent, checks = 0.0, 0
@@ -1843,7 +1977,7 @@ def make_handler(db_path, token, api_key_file=None, sms_key_file=None, smtp_file
             if act.startswith('content/'):
                 return self.content_post(act, body, con, me)
             if act.startswith('tasks/'):
-                return self.reply(*tasks_post(con, me, act, body))
+                return self.reply(*tasks_post(con, me, act, body, smtp_file))
             if act == 'myemail':                                     # my own address, for the alerts
                 raw = str(body.get('email') or '').strip()
                 em = norm_email(raw) if raw else None
@@ -2151,6 +2285,14 @@ body.nav-on .toast{bottom:96px}@media(min-width:981px){body.nav-on .toast{bottom
 .tk .pct{font-weight:800;font-size:14px}.tk.late{border-color:var(--signal)}.tk .st{border-radius:99px;padding:1px 10px 3px;font-size:12px;font-weight:800;background:var(--sand);color:var(--ink)}.tk .st.doing{background:var(--ink);color:var(--paper)}.tk .st.done{background:var(--signal);color:var(--ink)}
 .tk .up{display:grid;gap:8px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tk .up input[type=range]{width:100%;accent-color:var(--signal)}.tk .ups{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.tk .ups li{font-size:14px;color:var(--ink-3);background:var(--paper);border-radius:10px;padding:6px 10px}.tk .ups small{color:var(--muted)}
 .tk .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tkFol{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.tkFol button{font:inherit;font-weight:800;font-size:14px;border:0;border-radius:99px;padding:8px 14px 10px;background:var(--sand);color:var(--ink);cursor:pointer}.tkFol button.hot{background:var(--signal)}.tkFol button b{font-size:16px;margin-inline-start:4px}.tkFol span{align-self:center;font-weight:800;color:var(--muted);font-size:14px}
+.tkFh{margin:0;font-size:18px}.tkRow{grid-template-columns:1fr 1fr 1fr!important}@media(max-width:700px){.tkRow{grid-template-columns:1fr!important}}
+.tk .pr{border-radius:99px;padding:1px 10px 3px;font-size:12px;font-weight:800;background:var(--signal);color:var(--ink)}.tk .pr.low{background:var(--sand);color:var(--muted)}
+.tk .cd{font-weight:800;font-size:14px;margin-top:6px}.tk .cd.bad{color:var(--signal)}.tk .cd.ok{color:var(--ink)}
+.tk .tag2{border:1px solid var(--line);border-radius:99px;padding:0 8px 2px;font-size:12px;font-weight:800}
+.tk .ndg{background:var(--ink);color:var(--paper);border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}.tk .ndg .btn{min-height:36px;padding:4px 14px 6px;font-size:14px}
+.tk .cl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}.tk .cl label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}.tk .cl input{width:18px;height:18px;accent-color:var(--signal)}.tk .cl .dn{text-decoration:line-through;color:var(--muted)}
+.tk .ups li.k-nudge{background:var(--ink);color:var(--paper)}.tk .ups li.k-nudge small{color:rgba(242,239,232,.7)}.tk .ups li.k-comment{background:#fff;border:1px solid var(--line)}
 .tl{display:block;font-size:14px;font-weight:800;color:var(--muted)}.tl .f,.tl input[type=range]{display:block;margin-top:6px}.tl .tkpv{color:var(--ink)}.tkNew .f,.tk .up .f{border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:var(--paper);color:var(--ink);box-sizing:border-box;width:100%}
 .rnd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px;background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 16px}.rnd b{color:var(--signal)}.rnd small{display:block;color:rgba(242,239,232,.7);font-size:13px;margin-top:2px}.rnd .btn.line{color:var(--paper);border-color:rgba(242,239,232,.4)}
 .watx{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px}.watx summary{cursor:pointer;font-weight:700;list-style:none}.watx summary::-webkit-details-marker{display:none}.watx summary::before{content:'＋ ';color:var(--signal)}.watx[open] summary::before{content:'－ '}.watx summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}.watx textarea{width:100%;margin-top:12px;font:inherit;font-size:15px;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);resize:vertical}.watx .hint{font-size:13px;color:var(--muted);margin:8px 0}.watx .acts{display:flex;gap:10px;align-items:center}
@@ -2298,6 +2440,7 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <div class="hgrid">
 <div class="hc dk" id="hSubs"><h3>المسجّلين</h3><div class="big" id="hTotal">—</div><p id="hSubsP"></p><button class="btn line go" data-go="subs" data-st="waiting" id="hWait">بانتظار التواصل</button></div>
 <div class="hc" id="hContent" hidden><h3>المحتوى</h3><div class="big o" id="hCw">—</div><p>تقارير تنتظر قرارك: تعتمدها أو ترجّعها للكاتب.</p><p id="hCost"></p><button class="btn go" data-go="content">افتح المحتوى</button></div>
+<div class="hc" id="hTasks"><h3 id="hTkH">المهام</h3><div class="big" id="hTk">—</div><p id="hTkP"></p><button class="btn line go" data-go="tasks">المهام</button></div>
 <div class="hc" id="hTeam" hidden><h3>الفريق</h3><div class="big" id="hPeople">—</div><p id="hTeamP"></p><button class="btn line go" data-go="team">الفريق</button></div>
 <div class="hc warn" id="hAnn" hidden><h3>إعلانات بتطلع قريب</h3><div id="hAnnL"></div><button class="btn line go" data-go="ann">الإعلانات</button></div>
 <div class="hc" id="hBackup" hidden><h3>النسخة الاحتياطية</h3><p id="hBk"></p><button class="btn line go" data-go="sys">النظام</button></div>
@@ -2396,14 +2539,19 @@ h3.grp{font-size:19px;font-weight:800;margin-top:22px}
 <ul class="lg" id="logList"></ul><p class="empty" id="logEmpty" hidden>ما فيه عمليات بهذا الفلتر.</p><button class="btn line" id="logMore" hidden style="margin-top:12px">أقدم</button>
 </section>
 <section id="tasksBox" hidden>
-<p class="sub" id="tkLead">مهام الأكاديمية: كل شخص يضيف مهامه ويحدّث وين وصل، والمالك يتابع الكل.</p>
+<p class="sub" id="tkLead"></p>
+<div class="tkFol" id="tkFol" hidden></div>
 <div class="tkSum" id="tkSum"></div>
 <div class="flt" id="tkFlt"><select id="tkWho" aria-label="الشخص"><option value="">كل الفريق</option></select>
-<select id="tkSt" aria-label="الحالة"><option value="open">المفتوحة</option><option value="">الكل</option><option value="todo">ما بدأت</option><option value="doing">شغّالة</option><option value="done">خلصت</option></select>
+<select id="tkSt" aria-label="الحالة"><option value="open">المفتوحة</option><option value="follow">تحتاج متابعة</option><option value="late">المتأخرة</option><option value="soon">تسليمها خلال يومين</option><option value="todo">ما بدأت</option><option value="doing">شغّالة</option><option value="done">خلصت</option><option value="">الكل</option></select>
 <button class="btn sig" type="button" id="tkAdd">مهمة جديدة</button></div>
-<form class="tkNew" id="tkNew" hidden novalidate><label class="tl">المهمة<input class="f" id="tkT" maxlength="140" placeholder="مثل: كتابة الجزء الثالث"></label>
-<label class="tl">تفاصيل (اختياري)<textarea class="f" id="tkN" rows="3" maxlength="2000"></textarea></label>
-<div class="tkRow"><label class="tl">لمين؟<select class="f" id="tkFor"></select></label><label class="tl">موعد التسليم (اختياري)<input class="f" type="date" id="tkDue"></label></div>
+<form class="tkNew" id="tkNew" hidden novalidate><h3 class="tkFh">مهمة جديدة</h3>
+<label class="tl">المهمة<input class="f" id="tkT" maxlength="140" placeholder="مثل: كتابة الجزء الثالث"></label>
+<label class="tl">تفاصيل (اختياري)<textarea class="f" id="tkN" rows="2" maxlength="2000" placeholder="وش المطلوب بالضبط، وأي رابط أو ملاحظة"></textarea></label>
+<label class="tl">خطوات المهمة (اختياري): كل خطوة في سطر، والتقدّم يُحسب منها بنفسه<textarea class="f" id="tkC" rows="3" placeholder="كتابة المسودة&#10;مراجعة اللغة&#10;رفعها على المنصة"></textarea></label>
+<div class="tkRow"><label class="tl" id="tkForL">لمين؟<select class="f" id="tkFor"></select></label>
+<label class="tl">الأولوية<select class="f" id="tkPr"><option value="normal">عادية</option><option value="high">عاجلة</option><option value="low">على مهل</option></select></label>
+<label class="tl">موعد التسليم<input class="f" type="date" id="tkDue" required></label></div>
 <p class="err" id="tkErr" role="alert"></p><div class="acts"><button class="btn sig">أضف المهمة</button><button class="btn line" type="button" id="tkCancel">إلغاء</button></div></form>
 <div id="tkList"></div>
 </section>
@@ -2526,6 +2674,9 @@ waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waTex
   const loadHome=async()=>{let j;try{const r=await fetch('/api/admin/overview',{cache:'no-store'});if(r.status===401)return load();j=await r.json()}catch(_){return}
     const s=j.subs;$('#hTotal').textContent=s.total;$('#hSubsP').innerHTML='اليوم <b>'+s.today+'</b> · آخر 7 أيام <b>'+s.week+'</b> · بانتظار التواصل <b>'+s.waiting+'</b>';
     $('#hInts').innerHTML=Object.keys(s.labels).map((k)=>'<span>'+esc(s.labels[k])+'<b>'+(s.per[k]||0)+'</b></span>').join('');
+    {const k=j.tasks||{};$('#hTkH').textContent=j.role==='owner'?'مهام الفريق':'مهامك';$('#hTk').textContent=k.open;
+      $('#hTkP').innerHTML='مفتوحة · متأخرة <b>'+k.late+'</b> · تسليمها خلال يومين <b>'+k.soon+'</b> · بدون تحديث <b>'+k.stale+'</b>'+(k.nudged?' · تنبيهات لك <b>'+k.nudged+'</b>':'');
+      $('#hTasks').classList.toggle('warn',!!(k.late||k.nudged))}
     const own=j.role==='owner';['#hContent','#hTeam','#hBackup','#hLogW'].forEach((x)=>{$(x).hidden=!own});if(!own)return;
     $('#hCw').textContent=j.content.waiting;$('#hContent').classList.toggle('warn',j.content.waiting>0);
     $('#hCost').innerHTML='هالشهر: <b>'+j.content.month_checks+'</b> فحص، وصرف Claude <b>'+money(j.content.month_cost)+'</b>'+(j.content.cap?' من حد <b>'+money(j.content.cap)+'</b>':'');
@@ -2596,49 +2747,81 @@ waText=j.wa_text||'';if(document.activeElement!==$('#waT'))$('#waT').value=waTex
   $('#bkNow').addEventListener('click',async()=>{$('#bkNow').disabled=true;const j=await post('backup/now');$('#bkNow').disabled=false;toast(j.ok?'انحفظت نسخة جديدة.':'ما قدرنا ناخذ نسخة. جرّب مرة ثانية.');loadSys()});
   $('#q').addEventListener('input',()=>{pg=0;draw()});['#fInt','#fDays','#fSt'].forEach((x)=>$(x).addEventListener('change',()=>{pg=0;draw()}));
   // ---- «المهام» ----
-  let TK=null,tkOpen=new Set();
+  let TK=null,tkMode={},tkFocus='';
   const tkName=(n)=>(TK&&TK.names&&TK.names[n])||n;
-  const tkStat={todo:'ما بدأت',doing:'شغّالة',done:'خلصت'};
+  const tkStat={todo:'ما بدأت',doing:'شغّالة',done:'خلصت'},tkPri={high:'عاجلة',low:'على مهل'};
+  const days=(n)=>n===1?'يوم':n===2?'يومين':n<=10?n+' أيام':n+' يوم';
+  const tkCd=(t)=>{if(t.status==='done')return t.on_time===false?['bad','خلصت بعد موعد التسليم']:['ok','خلصت'+(t.due?' في الموعد':'')];
+    if(t.days_left==null)return['',''];if(t.days_left<0)return['bad','متأخرة '+days(-t.days_left)];if(t.days_left===0)return['bad','اليوم آخر يوم'];
+    return[t.days_left<=2?'bad':'','باقي '+days(t.days_left)+' على التسليم']};
+  const tkFollow=(t)=>t.status!=='done'&&(t.late||t.stale||(t.days_left!=null&&t.days_left<=2));
   const loadTasks=async()=>{let r;try{r=await fetch('/api/admin/tasks',{cache:'no-store'})}catch(_){toast(ERR.net);return}
     if(r.status===401){me=null;show('vLogin');return}TK=await r.json();
-    $('#tkLead').textContent=TK.owner?'مهام الأكاديمية لكل الفريق: تضيف مهمة لأي شخص، وتشوف وين وصل كل واحد.':'مهامك في الأكاديمية: أضف اللي تشتغل عليه، وحدّث وين وصلت. المالك يشوف تقدّمك.';
-    $('#tkFlt').querySelector('#tkWho').hidden=!TK.owner;
+    $('#tkLead').textContent=TK.owner?'مهام الأكاديمية لكل الفريق: تعطي أي شخص مهمة بموعد تسليم، وتتابع تقدّمه، وتنبّهه لو تأخر.':'مهامك في الأكاديمية: أضف اللي تشتغل عليه بموعد تسليمه، وحدّث وين وصلت أول بأول. المالك يشوف تقدّمك.';
+    $('#tkWho').hidden=!TK.owner;$('#tkForL').hidden=!TK.owner;
     const people=TK.owner?TK.people:[{name:TK.me}];
     $('#tkFor').innerHTML=people.map((p)=>'<option value="'+esc(p.name)+'"'+(p.name===TK.me?' selected':'')+'>'+esc(tkName(p.name))+(p.name===TK.me?' (أنا)':'')+'</option>').join('');
-    $('#tkFor').closest('label').hidden=!TK.owner;
     const w=$('#tkWho').value;$('#tkWho').innerHTML='<option value="">كل الفريق</option>'+people.map((p)=>'<option value="'+esc(p.name)+'">'+esc(tkName(p.name))+'</option>').join('');$('#tkWho').value=w;
+    if(!$('#tkDue').value){const d=new Date(Date.now()+7*864e5);$('#tkDue').value=d.toISOString().slice(0,10)}
     drawTasks()};
-  const drawTasks=()=>{if(!TK)return;const who=$('#tkWho').value,st=$('#tkSt').value,today=new Date().toISOString().slice(0,10);
-    // a card for each person: open tasks and their average progress
+  const drawTasks=()=>{if(!TK)return;const who=$('#tkWho').value,st=$('#tkSt').value,all=TK.tasks.filter((t)=>!who||t.who===who),open=all.filter((t)=>t.status!=='done');
+    const late=open.filter((t)=>t.late).length,soon=open.filter((t)=>!t.late&&t.days_left!=null&&t.days_left<=2).length,stale=open.filter((t)=>t.stale).length;
+    $('#tkFol').hidden=!open.length;
+    $('#tkFol').innerHTML='<span>يحتاج متابعة:</span><button type="button" data-f="late" class="'+(late?'hot':'')+'">متأخرة<b>'+late+'</b></button><button type="button" data-f="soon">تسليمها خلال يومين<b>'+soon+'</b></button><button type="button" data-f="follow">بدون تحديث من '+days(TK.stale_days)+'<b>'+stale+'</b></button>';
     if(TK.owner){const by={};TK.tasks.forEach((t)=>{(by[t.who]=by[t.who]||[]).push(t)});
-      $('#tkSum').innerHTML=TK.people.filter((p)=>by[p.name]).map((p)=>{const all=by[p.name],open=all.filter((t)=>t.status!=='done'),avg=open.length?Math.round(open.reduce((a,t)=>a+t.progress,0)/open.length):100;
-        return '<button type="button" class="tkP'+(who===p.name?' on':'')+'" data-who="'+esc(p.name)+'"><b>'+esc(tkName(p.name))+'</b><small>'+open.length+' مفتوحة · '+(all.length-open.length)+' خلصت'+(open.length?' · متوسط '+avg+'%':'')+'</small><div class="bar"><i style="width:'+avg+'%"></i></div></button>'}).join('')}
+      $('#tkSum').innerHTML=TK.people.filter((p)=>by[p.name]).map((p)=>{const a=by[p.name],o=a.filter((t)=>t.status!=='done'),d=a.filter((t)=>t.status==='done'),lt=o.filter((t)=>t.late).length,
+          avg=o.length?Math.round(o.reduce((x,t)=>x+t.progress,0)/o.length):100,ontime=d.filter((t)=>t.on_time!==false).length;
+        return '<button type="button" class="tkP'+(who===p.name?' on':'')+'" data-who="'+esc(p.name)+'"><b>'+esc(tkName(p.name))+'</b><small>'+o.length+' مفتوحة'+(lt?' · <span style="color:var(--signal);font-weight:800">'+lt+' متأخرة</span>':'')+' · '+d.length+' خلصت'+(d.length?' ('+ontime+' في الموعد)':'')+'</small><div class="bar"><i style="width:'+avg+'%"></i></div><small>متوسط التقدّم '+avg+'%</small></button>'}).join('')}
     else $('#tkSum').innerHTML='';
-    const list=TK.tasks.filter((t)=>(!who||t.who===who)&&(st==='open'?t.status!=='done':!st||t.status===st));
-    $('#tkList').innerHTML=list.length?list.map((t)=>{const late=t.due&&t.due<today&&t.status!=='done',mine=t.who===TK.me,can=TK.owner||mine,open=tkOpen.has(t.id);
-      return '<article class="tk'+(late?' late':'')+'" data-id="'+t.id+'"><h3>'+esc(t.title)+' <span class="st '+t.status+'">'+tkStat[t.status]+'</span></h3>'+
-        '<div class="meta">'+(TK.owner?'<span>لـ <b>'+esc(tkName(t.who))+'</b></span>':'')+(t.due?'<span'+(late?' style="color:var(--signal);font-weight:800"':'')+'>التسليم '+esc(t.due)+(late?' (متأخرة)':'')+'</span>':'')+'<span>آخر تحديث '+esc(when(t.updated_at))+'</span>'+(t.by!==t.who?'<span>أضافها '+esc(tkName(t.by))+'</span>':'')+'</div>'+
-        '<div class="bar"><i style="width:'+t.progress+'%"></i></div><div class="meta"><span class="pct">'+t.progress+'%</span>'+(t.log[0]&&t.log[0].text?'<span>«'+esc(t.log[0].text.slice(0,90))+'»</span>':'')+'</div>'+
-        (t.notes?'<p class="nt">'+esc(t.notes)+'</p>':'')+
-        '<div class="acts">'+(can?'<button class="btn line" type="button" data-act="up">'+(open?'أخفِ':'حدّث وين وصلت')+'</button>':'')+(t.log.length?'<button class="btn line" type="button" data-act="hist">التحديثات ('+t.log.length+')</button>':'')+((TK.owner||t.by===TK.me)?'<button class="btn del" type="button" data-act="del">حذف</button>':'')+'</div>'+
-        (open&&can?'<form class="up" data-act="save" novalidate><label class="tl">وين وصلت؟ <b class="tkpv">'+t.progress+'%</b><input type="range" min="0" max="100" step="5" value="'+t.progress+'" name="p"></label><label class="tl">وش سويت؟ (اختياري)<textarea class="f" name="x" rows="2" maxlength="1000" placeholder="مثل: خلصت أول موضوعين"></textarea></label><div class="acts"><button class="btn sig">احفظ</button></div></form>':'')+
-        '<ul class="ups" hidden>'+t.log.map((n)=>'<li><b>'+esc(tkName(n.by))+'</b>'+(n.progress!=null?' · '+n.progress+'%':'')+(n.text?' · '+esc(n.text):'')+' <small>'+esc(when(n.at))+'</small></li>').join('')+'</ul></article>'}).join('')
-      :'<p class="empty">'+(TK.tasks.length?'ما فيه مهام بهالفلتر.':'ما فيه مهام للحين. اضغط «مهمة جديدة».')+'</p>'};
+    const f={open:(t)=>t.status!=='done',follow:tkFollow,late:(t)=>t.late,soon:(t)=>t.status!=='done'&&!t.late&&t.days_left!=null&&t.days_left<=2,todo:(t)=>t.status==='todo',doing:(t)=>t.status==='doing',done:(t)=>t.status==='done','':()=>true}[st]||(()=>true);
+    const list=all.filter(f);
+    $('#tkList').innerHTML=list.length?list.map(tkCard).join(''):'<p class="empty">'+(TK.tasks.length?'ما فيه مهام بهالفلتر.':'ما فيه مهام للحين. اضغط «مهمة جديدة».')+'</p>';
+    if(tkFocus){const e=document.querySelector('.tk[data-id="'+tkFocus+'"] textarea, .tk[data-id="'+tkFocus+'"] input.f');if(e)e.focus();tkFocus=''}};
+  const tkCard=(t)=>{const mine=t.who===TK.me,can=TK.owner||mine,ed=TK.owner||t.by===TK.me,m=tkMode[t.id]||'',[cdc,cdt]=tkCd(t),last=t.log.find((n)=>n.kind==='update'&&(n.text||n.progress!=null));
+    const opts=(TK.owner?TK.people:[{name:t.who}]).map((p)=>'<option value="'+esc(p.name)+'"'+(p.name===t.who?' selected':'')+'>'+esc(tkName(p.name))+'</option>').join('');
+    return '<article class="tk'+(t.late?' late':'')+'" data-id="'+t.id+'"><h3>'+esc(t.title)+' <span class="st '+t.status+'">'+tkStat[t.status]+'</span>'+(tkPri[t.priority]?' <span class="pr '+t.priority+'">'+tkPri[t.priority]+'</span>':'')+'</h3>'+
+      (cdt?'<div class="cd '+cdc+'">'+cdt+'</div>':'')+
+      '<div class="meta">'+(TK.owner?'<span>لـ <b>'+esc(tkName(t.who))+'</b></span>':'')+(t.due?'<span>التسليم '+esc(t.due)+'</span>':'')+'<span>آخر تحديث '+esc(when(t.updated_at))+'</span>'+(t.stale?'<span class="tag2">ما تحدّثت من '+days(TK.stale_days)+' أو أكثر</span>':'')+(t.by!==t.who?'<span>أضافها '+esc(tkName(t.by))+'</span>':'')+'</div>'+
+      (t.nudge?'<div class="ndg"><span>🔔 '+(mine?'تنبيه من '+esc(tkName(t.nudge_by))+': ':'نبّهته ('+esc(when(t.nudge_at))+'): ')+esc(t.nudge)+'</span>'+(mine?'<button class="btn sig" type="button" data-act="seen">تمام، شفته</button>':'')+'</div>':'')+
+      '<div class="bar"><i style="width:'+t.progress+'%"></i></div><div class="meta"><span class="pct">'+t.progress+'%</span>'+(last&&last.text?'<span>آخر تحديث: «'+esc(last.text.slice(0,90))+'»</span>':'')+'</div>'+
+      (t.notes?'<p class="nt">'+esc(t.notes)+'</p>':'')+
+      (t.checklist.length?'<ul class="cl">'+t.checklist.map((c,i)=>'<li><label><input type="checkbox" data-i="'+i+'"'+(c.done?' checked':'')+(can?'':' disabled')+'><span class="'+(c.done?'dn':'')+'">'+esc(c.t)+'</span></label></li>').join('')+'</ul>':'')+
+      '<div class="acts">'+(can&&t.status!=='done'&&!t.checklist.length?'<button class="btn line" type="button" data-act="up">'+(m==='up'?'أخفِ':'حدّث وين وصلت')+'</button>':'')+
+        (can&&t.status==='done'&&!t.checklist.length?'<button class="btn line" type="button" data-act="up">'+(m==='up'?'أخفِ':'رجّعها شغّالة')+'</button>':'')+
+        ((can||ed)?'<button class="btn line" type="button" data-act="com">'+(m==='com'?'أخفِ':'علّق')+'</button>':'')+
+        (TK.owner&&!mine&&t.status!=='done'?'<button class="btn line" type="button" data-act="nudge">'+(m==='nudge'?'أخفِ':'نبّهه')+'</button>':'')+
+        (ed?'<button class="btn line" type="button" data-act="edit">'+(m==='edit'?'أخفِ':'عدّل')+'</button>':'')+
+        (t.log.length?'<button class="btn line" type="button" data-act="hist">'+(m==='hist'?'أخفِ التحديثات':'التحديثات ('+t.log.length+')')+'</button>':'')+
+        (ed?'<button class="btn del" type="button" data-act="del">حذف</button>':'')+'</div>'+
+      (m==='up'?'<form class="up" data-form="up" novalidate><label class="tl">وين وصلت؟ <b class="tkpv">'+t.progress+'%</b><input type="range" min="0" max="100" step="5" value="'+t.progress+'" name="p"></label><label class="tl">وش سويت؟ (اختياري)<textarea class="f" name="x" rows="2" maxlength="1000" placeholder="مثل: خلصت أول موضوعين"></textarea></label><div class="acts"><button class="btn sig">احفظ</button></div></form>':'')+
+      (m==='com'?'<form class="up" data-form="com" novalidate><label class="tl">تعليقك<textarea class="f" name="x" rows="2" maxlength="1000"></textarea></label><div class="acts"><button class="btn sig">أرسل</button></div></form>':'')+
+      (m==='nudge'?'<form class="up" data-form="nudge" novalidate><label class="tl">التنبيه يطلع له فوق مهمته لين يقراه'+'<textarea class="f" name="x" rows="2" maxlength="500">'+(t.late?'المهمة تأخرت عن موعدها. وين وصلت؟ وش يعيقك؟':'وين وصلت في هالمهمة؟ حدّثنا لو سمحت.')+'</textarea></label><div class="acts"><button class="btn sig">نبّهه</button></div></form>':'')+
+      (m==='edit'?'<form class="up" data-form="edit" novalidate><label class="tl">المهمة<input class="f" name="t" maxlength="140" value="'+esc(t.title)+'"></label><label class="tl">تفاصيل<textarea class="f" name="n" rows="2" maxlength="2000">'+esc(t.notes||'')+'</textarea></label><div class="tkRow">'+(TK.owner?'<label class="tl">لمين؟<select class="f" name="w">'+opts+'</select></label>':'')+'<label class="tl">الأولوية<select class="f" name="pr">'+['normal','high','low'].map((k)=>'<option value="'+k+'"'+(t.priority===k?' selected':'')+'>'+({normal:'عادية',high:'عاجلة',low:'على مهل'})[k]+'</option>').join('')+'</select></label><label class="tl">موعد التسليم<input class="f" type="date" name="d" value="'+esc(t.due||'')+'"></label></div><div class="acts"><button class="btn sig">احفظ التعديل</button></div></form>':'')+
+      (m==='hist'?'<ul class="ups">'+t.log.map((n)=>'<li class="k-'+n.kind+'"><b>'+esc(tkName(n.by))+'</b>'+(n.kind==='comment'?' علّق':n.kind==='nudge'?' نبّه':n.kind==='edit'?' عدّل':'')+(n.progress!=null?' · '+n.progress+'%':'')+(n.text?' · '+esc(n.text):'')+' <small>'+esc(when(n.at))+'</small></li>').join('')+'</ul>':'')+
+      '</article>'};
   $('#tkWho').addEventListener('change',drawTasks);$('#tkSt').addEventListener('change',drawTasks);
+  $('#tkFol').addEventListener('click',(e)=>{const b=e.target.closest('[data-f]');if(!b)return;$('#tkSt').value=b.dataset.f;drawTasks()});
   $('#tkSum').addEventListener('click',(e)=>{const b=e.target.closest('[data-who]');if(!b)return;$('#tkWho').value=$('#tkWho').value===b.dataset.who?'':b.dataset.who;drawTasks()});
   $('#tkAdd').addEventListener('click',()=>{$('#tkNew').hidden=false;$('#tkT').focus()});
   $('#tkCancel').addEventListener('click',()=>{$('#tkNew').hidden=true;$('#tkErr').textContent=''});
-  $('#tkNew').addEventListener('submit',async(e)=>{e.preventDefault();const j=await post('tasks/new',{title:$('#tkT').value,notes:$('#tkN').value,due:$('#tkDue').value,who:$('#tkFor').value});
-    if(!j.ok){$('#tkErr').textContent=j.error==='title'?'اكتب اسم المهمة.':'ما انحفظت. جرّب مرة ثانية.';return}
-    $('#tkNew').reset();$('#tkNew').hidden=true;$('#tkErr').textContent='';toast('انضافت المهمة.');loadTasks()});
-  $('#tkList').addEventListener('input',(e)=>{if(e.target.name==='p'){const f=e.target.closest('form');f.querySelector('.tkpv').textContent=e.target.value+'%'}});
-  $('#tkList').addEventListener('click',async(e)=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.closest('.tk'),id=+a.dataset.id;
-    if(b.dataset.act==='up'){tkOpen.has(id)?tkOpen.delete(id):tkOpen.add(id);drawTasks();return}
-    if(b.dataset.act==='hist'){const u=a.querySelector('.ups');u.hidden=!u.hidden;return}
-    if(b.dataset.act==='del'){if(!await sure('تحذف المهمة «'+a.querySelector('h3').firstChild.textContent.trim()+'» وتحديثاتها؟','احذف'))return;const j=await post('tasks/delete',{id});toast(j.ok?'انحذفت.':'ما انحذفت.');loadTasks()}});
-  $('#tkList').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.target,id=+f.closest('.tk').dataset.id;
-    const j=await post('tasks/update',{id,progress:+f.p.value,text:f.x.value});if(!j.ok){toast('ما انحفظ. جرّب مرة ثانية.');return}
-    tkOpen.delete(id);toast(+f.p.value===100?'خلصت المهمة 🎉':'انحفظ تقدّمك.');loadTasks()});
+  $('#tkNew').addEventListener('submit',async(e)=>{e.preventDefault();
+    const j=await post('tasks/new',{title:$('#tkT').value,notes:$('#tkN').value,checklist:$('#tkC').value,due:$('#tkDue').value,who:$('#tkFor').value,priority:$('#tkPr').value});
+    if(!j.ok){$('#tkErr').textContent=j.error==='title'?'اكتب اسم المهمة.':j.error==='due'?'حدّد موعد التسليم.':'ما انحفظت. جرّب مرة ثانية.';return}
+    $('#tkNew').reset();$('#tkDue').value='';$('#tkNew').hidden=true;$('#tkErr').textContent='';toast('انضافت المهمة.');loadTasks()});
+  $('#tkList').addEventListener('input',(e)=>{if(e.target.name==='p'){e.target.closest('form').querySelector('.tkpv').textContent=e.target.value+'%'}});
+  $('#tkList').addEventListener('change',async(e)=>{const c=e.target.closest('.cl input[type=checkbox]');if(!c)return;const id=+c.closest('.tk').dataset.id;
+    const j=await post('tasks/check',{id,i:+c.dataset.i,done:c.checked});if(!j.ok){toast('ما انحفظ.');c.checked=!c.checked;return}if(j.progress===100)toast('خلصت المهمة 🎉');loadTasks()});
+  $('#tkList').addEventListener('click',async(e)=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.closest('.tk'),id=+a.dataset.id,act=b.dataset.act;
+    if(act==='seen'){const j=await post('tasks/seen',{id});if(j.ok)loadTasks();return}
+    if(act==='del'){if(!await sure('تحذف المهمة «'+a.querySelector('h3').firstChild.textContent.trim()+'» وكل تحديثاتها؟','احذف'))return;const j=await post('tasks/delete',{id});toast(j.ok?'انحذفت.':'ما انحذفت.');loadTasks();return}
+    tkMode[id]=tkMode[id]===act?'':act;if(tkMode[id]&&act!=='hist')tkFocus=String(id);drawTasks()});
+  $('#tkList').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.target,id=+f.closest('.tk').dataset.id,k=f.dataset.form;let j;
+    if(k==='up')j=await post('tasks/update',{id,progress:+f.p.value,text:f.x.value});
+    else if(k==='com')j=await post('tasks/comment',{id,text:f.x.value});
+    else if(k==='nudge')j=await post('tasks/nudge',{id,text:f.x.value});
+    else if(k==='edit')j=await post('tasks/edit',{id,title:f.t.value,notes:f.n.value,priority:f.pr.value,due:f.d.value,who:f.w?f.w.value:undefined});
+    if(!j||!j.ok){toast(j&&j.error==='due'?'حدّد موعد التسليم.':j&&j.error==='text'?'اكتب شي أول.':'ما انحفظ. جرّب مرة ثانية.');return}
+    tkMode[id]='';toast(k==='up'?(+f.p.value===100?'خلصت المهمة 🎉':'انحفظ تقدّمك.'):k==='com'?'انرسل تعليقك.':k==='nudge'?'نبّهته. يطلع له فوق المهمة لين يقراه.':'انحفظ التعديل.');loadTasks()});
   $('#rndNew').addEventListener('click',async()=>{const v=await sureIn('جولة تواصل جديدة: بخصوص وش؟ (مثل: الجزء الثالث، دورة جديدة). كل المسجّلين يرجعون «بانتظار التواصل»، واللي تواصلنا معهم قبل يبقى مكتوب عندهم.','ابدأ الجولة','اكتب الموضوع');
     if(!v)return;const j=await post('round',{label:v});toast(j.ok?'بدأت جولة جديدة.':'ما تغيّر شي (الموضوع فاضي أو نفس الحالي).');if(j.ok)load()});
   $('#waSave').addEventListener('click',async()=>{const j=await post('watext',{text:$('#waT').value});
